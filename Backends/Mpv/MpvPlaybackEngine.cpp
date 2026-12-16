@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace tempest {
 namespace {
@@ -14,6 +15,19 @@ namespace {
 Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
 
 enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack };
+
+// Tells replies about the next item from those about the current one.
+constexpr quint64 kNextReply = quint64(1) << 63;
+
+QByteArray mpvTarget(const QUrl &source)
+{
+    return source.isLocalFile() ? QDir::toNativeSeparators(source.toLocalFile()).toUtf8() : source.toEncoded();
+}
+
+bool isWebAddress(const QUrl &source)
+{
+    return source.scheme() == u"https" || source.scheme() == u"http";
+}
 
 PlaybackErrorKind errorKind(int mpvError, bool isLocal)
 {
@@ -60,8 +74,7 @@ void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
 {
     unload(PlaybackState::Loading);
 
-    const bool isWeb = source.scheme() == u"https" || source.scheme() == u"http";
-    if (!source.isLocalFile() && !isWeb) {
+    if (!source.isLocalFile() && !isWebAddress(source)) {
         command({"stop"});
         QMetaObject::invokeMethod(this, [this, id = m_loadId] {
             if (id == m_loadId)
@@ -85,11 +98,20 @@ void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
     m_isLocal = source.isLocalFile();
     m_paused = options.startPaused;
     setFlag("pause", m_paused);
-    const QByteArray target = source.isLocalFile()
-        ? QDir::toNativeSeparators(source.toLocalFile()).toUtf8()
-        : source.toEncoded();
     const QByteArray start = "start=" + QByteArray::number(std::max<qint64>(0, options.startMs) / 1000.0, 'f', 3);
-    command({"loadfile", target, "replace", "-1", start}, m_loadId);
+    command({"loadfile", mpvTarget(source), "replace", "-1", start}, m_loadId);
+}
+
+void MpvPlaybackEngine::setNext(const std::optional<QUrl> &source)
+{
+    if (m_expectedEntry < 0 && m_state != PlaybackState::Loading)
+        return;
+    ++m_nextId;
+    m_nextEntry = -1;
+    command({"playlist-clear"}); // Keeps the current item.
+    if (!source || (source->isLocalFile() ? !QFileInfo(source->toLocalFile()).isFile() : !isWebAddress(*source)))
+        return;
+    command({"loadfile", mpvTarget(*source), "append"}, kNextReply | m_nextId);
 }
 
 void MpvPlaybackEngine::play()
@@ -135,6 +157,12 @@ void MpvPlaybackEngine::setSpeed(double speed)
     mpv_set_property_async(m_mpv.get(), 0, "speed", MPV_FORMAT_DOUBLE, &m_speed);
 }
 
+void MpvPlaybackEngine::setLoudnessMode(LoudnessMode mode)
+{
+    const char *value = mode == LoudnessMode::Track ? "track" : mode == LoudnessMode::Album ? "album" : "no";
+    mpv_set_property_async(m_mpv.get(), 0, "replaygain", MPV_FORMAT_STRING, &value);
+}
+
 void MpvPlaybackEngine::processEvents()
 {
     for (;;) {
@@ -143,6 +171,7 @@ void MpvPlaybackEngine::processEvents()
         case MPV_EVENT_NONE:
             return;
         case MPV_EVENT_PROPERTY_CHANGE:
+        case MPV_EVENT_GET_PROPERTY_REPLY:
             handlePropertyChange(*event);
             break;
         case MPV_EVENT_COMMAND_REPLY:
@@ -152,10 +181,7 @@ void MpvPlaybackEngine::processEvents()
             m_startedEntry = static_cast<mpv_event_start_file *>(event->data)->playlist_entry_id;
             break;
         case MPV_EVENT_FILE_LOADED:
-            if (m_startedEntry == m_expectedEntry) {
-                m_loaded = true;
-                updateLoadedState();
-            }
+            handleFileLoaded();
             break;
         case MPV_EVENT_PLAYBACK_RESTART:
             m_seeking = false;
@@ -174,10 +200,21 @@ void MpvPlaybackEngine::processEvents()
     }
 }
 
+void MpvPlaybackEngine::handleFileLoaded()
+{
+    if (m_startedEntry != m_expectedEntry)
+        return;
+    m_loaded = true;
+    updateLoadedState();
+    // mpv reports no change if two items in a row have the same value.
+    requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);
+    requestProperty(VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
+}
+
 void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
 {
     const auto &property = *static_cast<mpv_event_property *>(event.data);
-    const bool hasValue = property.format != MPV_FORMAT_NONE;
+    const bool hasValue = event.error >= 0 && property.format != MPV_FORMAT_NONE;
 
     switch (event.reply_userdata) {
     case TimePos:
@@ -208,9 +245,12 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
 
 void MpvPlaybackEngine::handleLoadReply(const mpv_event &event)
 {
-    if (event.reply_userdata != m_loadId || m_state != PlaybackState::Loading)
+    const bool isNext = event.reply_userdata == (kNextReply | m_nextId);
+    if (!isNext && (event.reply_userdata != m_loadId || m_state != PlaybackState::Loading))
         return;
     if (event.error < 0) {
+        if (isNext)
+            return; // The current item then simply ends.
         fail(PlaybackErrorKind::Internal, QString::fromUtf8(mpv_error_string(event.error)));
         return;
     }
@@ -219,7 +259,7 @@ void MpvPlaybackEngine::handleLoadReply(const mpv_event &event)
         return;
     for (int i = 0; i < result.u.list->num; ++i) {
         if (std::strcmp(result.u.list->keys[i], "playlist_entry_id") == 0)
-            m_expectedEntry = result.u.list->values[i].u.int64;
+            (isNext ? m_nextEntry : m_expectedEntry) = result.u.list->values[i].u.int64;
     }
 }
 
@@ -228,11 +268,30 @@ void MpvPlaybackEngine::handleEndOfFile(const mpv_event_end_file &end)
     if (m_expectedEntry < 0 || end.playlist_entry_id != m_expectedEntry)
         return;
     if (end.reason == MPV_END_FILE_REASON_EOF) {
+        if (m_nextEntry >= 0) {
+            advance();
+            return;
+        }
+        // mpv may just have begun an item that was replaced at this moment.
+        command({"stop"});
         unload(PlaybackState::Stopped);
         emit finished();
     } else if (end.reason == MPV_END_FILE_REASON_ERROR) {
+        command({"stop"}); // Otherwise mpv goes on with the next item.
         fail(errorKind(end.error, m_isLocal), QString::fromUtf8(mpv_error_string(end.error)));
     }
+}
+
+/// Follows mpv to the next item, which it has begun by itself.
+void MpvPlaybackEngine::advance()
+{
+    ++m_loadId;
+    m_expectedEntry = std::exchange(m_nextEntry, -1);
+    m_loaded = false;
+    m_seeking = false;
+    setPosition(0);
+    setDuration(-1);
+    emit advanced();
 }
 
 void MpvPlaybackEngine::fail(PlaybackErrorKind kind, const QString &message)
@@ -247,6 +306,8 @@ void MpvPlaybackEngine::unload(PlaybackState state)
     ++m_loadId;
     m_expectedEntry = -1;
     m_startedEntry = -2; // Never equal to m_expectedEntry.
+    ++m_nextId;
+    m_nextEntry = -1;
     m_loaded = false;
     m_buffering = false;
     m_seeking = false;
@@ -273,6 +334,11 @@ void MpvPlaybackEngine::command(const QList<QByteArray> &arguments, quint64 repl
     raw.append(nullptr);
     if (const int error = mpv_command_async(m_mpv.get(), replyId, raw.data()); error < 0)
         qCWarning(lcEngine, "%s: %s", raw[0], mpv_error_string(error));
+}
+
+void MpvPlaybackEngine::requestProperty(quint64 id, const char *name, mpv_format format)
+{
+    mpv_get_property_async(m_mpv.get(), id, name, format);
 }
 
 void MpvPlaybackEngine::setFlag(const char *property, bool value)

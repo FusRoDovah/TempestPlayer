@@ -6,6 +6,9 @@
 
 #include <QObject>
 #include <QUrl>
+#include <QVariant>
+
+#include <optional>
 
 namespace tempest {
 
@@ -16,6 +19,11 @@ class PlaybackController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString title READ title NOTIFY mediaChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY mediaChanged)
+    Q_PROPERTY(QString album READ album NOTIFY mediaChanged)
+    /// For example "FLAC 24-bit · 96 kHz".
+    Q_PROPERTY(QString quality READ quality NOTIFY mediaChanged)
+    /// The volume change in dB that evens out this track; undefined if none.
+    Q_PROPERTY(QVariant gain READ gain NOTIFY gainChanged)
     /// Library details of the current item; empty if it was opened as a file.
     Q_PROPERTY(QString trackId READ trackId NOTIFY mediaChanged)
     Q_PROPERTY(QString artworkKey READ artworkKey NOTIFY mediaChanged)
@@ -25,6 +33,7 @@ class PlaybackController : public QObject {
     Q_PROPERTY(bool shuffle READ shuffle WRITE setShuffle NOTIFY shuffleChanged)
     /// Applies to the queue, not to single files.
     Q_PROPERTY(Repeat repeat READ repeat WRITE setRepeat NOTIFY repeatChanged)
+    Q_PROPERTY(Loudness loudness READ loudness WRITE setLoudness NOTIFY loudnessChanged)
     Q_PROPERTY(bool playing READ isPlaying NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
     Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY hasVideoChanged)
@@ -38,6 +47,9 @@ class PlaybackController : public QObject {
 public:
     enum Repeat { RepeatOff, RepeatAll, RepeatOne };
     Q_ENUM(Repeat)
+    /// How to even out loudness; see LoudnessMode.
+    enum Loudness { LoudnessOff, LoudnessTrack, LoudnessAlbum };
+    Q_ENUM(Loudness)
 
     /// Both objects must outlive the controller.
     PlaybackController(IPlaybackEngine &engine, ISettingsStore &settings, QObject *parent = nullptr);
@@ -45,6 +57,9 @@ public:
     QString title() const { return m_title; }
     QUrl source() const { return m_source; }
     QString artist() const { return m_current.artist; }
+    QString album() const { return m_current.album; }
+    QString quality() const { return qualityText(m_current); }
+    QVariant gain() const;
     QString trackId() const { return m_current.id; }
     QString artworkKey() const { return m_current.artworkKey; }
     /// True once something was opened, also after it finished.
@@ -53,6 +68,7 @@ public:
     bool hasNext() const;
     bool shuffle() const { return m_queue.isShuffled(); }
     Repeat repeat() const { return m_repeat; }
+    Loudness loudness() const { return m_loudness; }
     bool isPlaying() const { return m_engine.state() == PlaybackState::Playing || isBusy(); }
     /// Loading or waiting for data.
     bool isBusy() const;
@@ -69,6 +85,7 @@ public:
     void setSpeed(double speed);
     void setShuffle(bool shuffle);
     void setRepeat(Repeat repeat);
+    void setLoudness(Loudness loudness);
 
     /// Plays a single item and clears the queue.
     Q_INVOKABLE void open(const QUrl &source);
@@ -100,6 +117,8 @@ signals:
     void hasNextChanged();
     void shuffleChanged();
     void repeatChanged();
+    void loudnessChanged();
+    void gainChanged();
     void stateChanged();
     void hasVideoChanged();
     void positionChanged();
@@ -115,6 +134,12 @@ private:
     void setMedia(const QUrl &source, const QString &title, const TrackItem &track);
     void setMediaFromQueue(int row);
     void restart();
+    void load();
+    /// The row that plays after the current one, or -1.
+    int rowAfterEnd() const;
+    /// Tells the engine what follows, so that it can continue without a gap.
+    void prepareNext();
+    void applyLoudness();
     void applyVolume();
     void setErrorText(const QString &text);
 
@@ -125,6 +150,8 @@ private:
     TrackItem m_current;
     PlayQueue m_queue;
     Repeat m_repeat = RepeatOff;
+    Loudness m_loudness = LoudnessOff;
+    std::optional<QUrl> m_next; ///< What the engine was told.
     QString m_errorText;
     double m_volume = 1.0;
     bool m_muted = false;

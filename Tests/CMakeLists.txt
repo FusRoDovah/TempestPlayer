@@ -38,6 +38,8 @@ tempest_add_test(tst_mpvengine
     LIBRARIES tempest_backend_mpv
 )
 tempest_deploy_mpv(tst_mpvengine)
+tempest_add_test(tst_gapless LIBRARIES tempest_backend_mpv)
+tempest_deploy_mpv(tst_gapless)
 tempest_add_test(tst_playbackcontroller
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application

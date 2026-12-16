@@ -2,6 +2,7 @@
 #include "Support/FakePlaybackEngine.h"
 
 #include <QHash>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace tempest;
@@ -52,6 +53,77 @@ private slots:
         QVERIFY(controller.hasMedia());
         controller.togglePlay();
         QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+    }
+
+    void tellsTheEngineWhatFollows()
+    {
+        FakePlaybackEngine engine;
+        MemorySettings settings;
+        PlaybackController controller(engine, settings);
+        QTemporaryDir dir;
+        QList<TrackItem> tracks;
+        for (const QString &name : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}) {
+            QFile file(dir.filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            tracks.append({.id = name, .title = name.toUpper(), .path = file.fileName()});
+        }
+        const auto urlOf = [&](int i) { return std::optional(QUrl::fromLocalFile(tracks.at(i).path)); };
+        QStringList started;
+        connect(&controller, &PlaybackController::mediaChanged, this, [&] { started << controller.trackId(); });
+
+        controller.playTracks(tracks, 0);
+        QCOMPARE(engine.next(), urlOf(1));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        controller.moveInQueue(2, 1);
+        QCOMPARE(engine.next(), urlOf(2));
+        controller.setRepeat(PlaybackController::RepeatOne);
+        QCOMPARE(engine.next(), urlOf(0));
+        controller.setRepeat(PlaybackController::RepeatOff);
+        QCOMPARE(engine.next(), urlOf(2));
+
+        engine.advance(60'000); // Goes on by itself, without loading.
+        QCOMPARE(engine.state(), PlaybackState::Playing);
+        QCOMPARE(controller.title(), QStringLiteral("C"));
+        QCOMPARE(controller.queue()->currentIndex(), 1);
+        QCOMPARE(engine.next(), urlOf(1));
+        controller.removeFromQueue(2);
+        QVERIFY(!engine.next());
+        controller.setRepeat(PlaybackController::RepeatAll);
+        QCOMPARE(engine.next(), urlOf(0));
+        controller.setRepeat(PlaybackController::RepeatOne);
+        engine.advance(60'000); // Each repetition counts as a new play.
+        engine.advance(60'000);
+        QCOMPARE(started, QStringLiteral("a c c c").split(u' '));
+        QCOMPARE(controller.queue()->currentIndex(), 1);
+        controller.clearQueue();
+        QVERIFY(!engine.next());
+    }
+
+    void evensOutLoudness()
+    {
+        FakePlaybackEngine engine;
+        MemorySettings settings;
+        const QString path = QCoreApplication::applicationFilePath();
+        {
+            PlaybackController controller(engine, settings);
+            controller.playTracks({{.id = QStringLiteral("a"), .path = path, .trackGain = -2.4, .albumGain = -5},
+                                   {.id = QStringLiteral("b"), .path = path, .trackGain = 1.5},
+                                   {.id = QStringLiteral("c"), .path = path}}, 0);
+            QVERIFY(!controller.gain().isValid());
+            QCOMPARE(engine.loudnessMode(), LoudnessMode::Off);
+            controller.setLoudness(PlaybackController::LoudnessTrack);
+            QCOMPARE(engine.loudnessMode(), LoudnessMode::Track);
+            QCOMPARE(controller.gain().toDouble(), -2.4);
+            controller.setLoudness(PlaybackController::LoudnessAlbum);
+            QCOMPARE(controller.gain().toDouble(), -5.0);
+            controller.next();
+            QCOMPARE(controller.gain().toDouble(), 1.5);
+            controller.next();
+            QVERIFY(!controller.gain().isValid());
+        }
+        const PlaybackController restarted(engine, settings);
+        QCOMPARE(restarted.loudness(), PlaybackController::LoudnessAlbum);
+        QCOMPARE(engine.loudnessMode(), LoudnessMode::Album);
     }
 
     void playsTracksInOrder()

@@ -9,6 +9,7 @@ namespace tempest {
 void FakePlaybackEngine::load(const QUrl &source, const LoadOptions &options)
 {
     const int id = ++m_loadId;
+    m_next.reset();
     setPosition(0);
     setDuration(-1);
     setState(PlaybackState::Loading);
@@ -43,6 +44,7 @@ void FakePlaybackEngine::pause()
 void FakePlaybackEngine::stop()
 {
     ++m_loadId;
+    m_next.reset();
     setPosition(0);
     setDuration(-1);
     setState(PlaybackState::Stopped);
@@ -70,6 +72,12 @@ void FakePlaybackEngine::advance(qint64 realTimeMs)
         return;
     setPosition(std::min(m_durationMs, m_positionMs + qRound64(double(realTimeMs) * m_speed)));
     if (m_positionMs == m_durationMs) {
+        if (m_next && QFile::exists(m_next->toLocalFile())) {
+            m_next.reset();
+            setPosition(0);
+            emit advanced();
+            return;
+        }
         stop();
         emit finished();
     }

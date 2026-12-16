@@ -13,12 +13,14 @@ public:
     ~MpvPlaybackEngine() override;
 
     void load(const QUrl &source, const LoadOptions &options = {}) override;
+    void setNext(const std::optional<QUrl> &source) override;
     void play() override;
     void pause() override;
     void stop() override;
     void seek(qint64 positionMs) override;
     void setVolume(double volume) override;
     void setSpeed(double speed) override;
+    void setLoudnessMode(LoudnessMode mode) override;
 
     PlaybackState state() const override { return m_state; }
     qint64 positionMs() const override { return m_positionMs; }
@@ -29,14 +31,17 @@ public:
 
 private:
     void processEvents();
+    void handleFileLoaded();
     void handlePropertyChange(const mpv_event &event);
     void handleLoadReply(const mpv_event &event);
+    void advance();
     void handleEndOfFile(const mpv_event_end_file &end);
     void fail(PlaybackErrorKind kind, const QString &message);
     void unload(PlaybackState state);
     void updateLoadedState();
 
     void command(const QList<QByteArray> &arguments, quint64 replyId = 0);
+    void requestProperty(quint64 id, const char *name, mpv_format format);
     void setFlag(const char *property, bool value);
 
     void setState(PlaybackState state);
@@ -57,6 +62,8 @@ private:
     quint64 m_loadId = 0;
     qint64 m_expectedEntry = -1;
     qint64 m_startedEntry = -1;
+    quint64 m_nextId = 0;
+    qint64 m_nextEntry = -1; ///< Waiting in mpv's playlist, or -1.
     bool m_loaded = false;
     bool m_isLocal = true;
 

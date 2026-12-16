@@ -81,6 +81,8 @@ struct TrackItem {
     int sampleRate = 0;
     int bitDepth = 0;
     qint64 durationMs = 0;
+    std::optional<double> trackGain; ///< ReplayGain in dB.
+    std::optional<double> albumGain;
 };
 
 struct LibraryFilter {

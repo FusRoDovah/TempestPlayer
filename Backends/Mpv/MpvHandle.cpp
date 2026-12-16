@@ -27,10 +27,12 @@ MpvHandle createMpv(MpvMode mode)
         {"audio-display", "no"}, // Cover art is shown by our own interface.
         {"hwdec", "d3d11va"},
         {"idle", "yes"},
+        {"prefetch-playlist", "yes"}, // Opens the next track early, for no gap.
         {"config", "no"},
         {"load-scripts", "no"},
         {"ytdl", "no"},
         {"osc", "no"},
+        {"media-controls", "no"}, // Our own cover the whole application.
         {"osd-level", "0"},
         {"input-default-bindings", "no"},
         {"terminal", "no"},

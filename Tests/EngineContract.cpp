@@ -118,6 +118,51 @@ private slots:
         QCOMPARE(engine->speed(), 4.0);
     }
 
+    void continuesWithTheNextItem()
+    {
+        const auto engine = makeEngine();
+        QSignalSpy advanced(engine.get(), &IPlaybackEngine::advanced);
+        QSignalSpy finished(engine.get(), &IPlaybackEngine::finished);
+        QSignalSpy states(engine.get(), &IPlaybackEngine::stateChanged);
+        engine->load(m_tone, {.startMs = 9000});
+        QTRY_COMPARE(engine->state(), PlaybackState::Playing);
+        engine->setNext(QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("missing.flac"))));
+        engine->setNext(m_tone); // Replaces the earlier choice.
+        states.clear();
+        QTRY_COMPARE(advanced.count(), 1);
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(engine->positionMs() < 1000);
+        QTRY_COMPARE(engine->durationMs(), 10'000);
+        QTRY_VERIFY(engine->positionMs() > 200);
+        QCOMPARE(engine->state(), PlaybackState::Playing);
+        QCOMPARE(states.count(), 0);
+
+        // Nothing was named for after this one.
+        engine->seek(9500);
+        QTRY_COMPARE(finished.count(), 1);
+        QCOMPARE(advanced.count(), 1);
+    }
+
+    void forgetsTheNextItem()
+    {
+        const auto engine = makeEngine();
+        QSignalSpy advanced(engine.get(), &IPlaybackEngine::advanced);
+        QSignalSpy finished(engine.get(), &IPlaybackEngine::finished);
+        engine->load(m_tone, {.startMs = 9000});
+        QTRY_COMPARE(engine->state(), PlaybackState::Playing);
+        engine->setNext(m_tone);
+        engine->setNext({});
+        QTRY_COMPARE(finished.count(), 1);
+
+        engine->load(m_tone);
+        engine->setNext(m_tone);
+        engine->load(m_tone, {.startMs = 9500}); // Forgets it as well.
+        QTRY_COMPARE(finished.count(), 2);
+        QTest::qWait(300);
+        QCOMPARE(engine->state(), PlaybackState::Stopped);
+        QCOMPARE(advanced.count(), 0);
+    }
+
     void finishesOnceAtTheEnd()
     {
         const auto engine = makeEngine();

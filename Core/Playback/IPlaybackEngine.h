@@ -4,6 +4,8 @@
 #include <QString>
 #include <QUrl>
 
+#include <optional>
+
 namespace tempest {
 
 enum class PlaybackState {
@@ -28,6 +30,13 @@ struct PlaybackError {
     QString message;
 };
 
+/// Evens out loudness using the ReplayGain values stored in the files.
+enum class LoudnessMode {
+    Off,
+    Track, ///< Every track is equally loud.
+    Album, ///< Keeps quiet tracks quiet within their album.
+};
+
 struct LoadOptions {
     qint64 startMs = 0;
     bool startPaused = false;
@@ -47,6 +56,11 @@ public:
 
     /// Replaces the current item and starts it unless startPaused is set.
     virtual void load(const QUrl &source, const LoadOptions &options = {}) = 0;
+    /// Names the item to continue with when the current one ends, so that music
+    /// plays on without a gap; advanced() reports it. Forgotten after that, and
+    /// by load() and stop(). Meant for audio. An engine may ignore an item it
+    /// cannot prepare and report finished() instead.
+    virtual void setNext(const std::optional<QUrl> &source) = 0;
     virtual void play() = 0;
     virtual void pause() = 0;
     virtual void stop() = 0;
@@ -59,6 +73,8 @@ public:
 
     /// 1.0 is normal speed. Values are clamped to 0.25 through 4.0.
     virtual void setSpeed(double speed) = 0;
+
+    virtual void setLoudnessMode(LoudnessMode mode) = 0;
 
     virtual PlaybackState state() const = 0;
     virtual qint64 positionMs() const = 0;
@@ -74,7 +90,10 @@ signals:
     void positionChanged(qint64 positionMs);
     void durationChanged(qint64 durationMs);
     void hasVideoChanged(bool hasVideo);
-    /// The item played to its end. Not emitted by stop() or load().
+    /// The item ended and the one from setNext() is playing now.
+    void advanced();
+    /// The item played to its end and nothing follows. Not emitted by stop() or
+    /// load().
     void finished();
     void errorOccurred(const tempest::PlaybackError &error);
 };

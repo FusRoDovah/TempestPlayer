@@ -11,6 +11,7 @@ namespace {
 const QString kVolumeKey = QStringLiteral("playback.volume");
 const QString kShuffleKey = QStringLiteral("playback.shuffle");
 const QString kRepeatKey = QStringLiteral("playback.repeat");
+const QString kLoudnessKey = QStringLiteral("playback.loudness");
 
 QString titleFor(const QUrl &source)
 {
@@ -31,12 +32,19 @@ PlaybackController::PlaybackController(IPlaybackEngine &engine, ISettingsStore &
     connect(&engine, &IPlaybackEngine::durationChanged, this, &PlaybackController::durationChanged);
     connect(&engine, &IPlaybackEngine::hasVideoChanged, this, &PlaybackController::hasVideoChanged);
     connect(&engine, &IPlaybackEngine::finished, this, [this] {
-        if (m_repeat == RepeatOne && m_queue.currentIndex() >= 0)
-            playQueueRow(m_queue.currentIndex());
-        else if (hasNext())
-            next();
+        if (const int row = rowAfterEnd(); row >= 0)
+            playQueueRow(row);
         else
             emit finished();
+    });
+    connect(&engine, &IPlaybackEngine::advanced, this, [this] {
+        const int row = rowAfterEnd();
+        if (row < 0)
+            return;
+        setMediaFromQueue(row);
+        m_next.reset(); // The engine has used it up.
+        m_queue.setCurrentIndex(row);
+        prepareNext();
     });
     connect(&engine, &IPlaybackEngine::errorOccurred, this, [this](const PlaybackError &error) {
         switch (error.kind) {
@@ -55,9 +63,15 @@ PlaybackController::PlaybackController(IPlaybackEngine &engine, ISettingsStore &
     connect(&m_queue, &PlayQueue::currentIndexChanged, this, &PlaybackController::hasNextChanged);
     connect(&m_queue, &PlayQueue::contentChanged, this, &PlaybackController::hasNextChanged);
     connect(this, &PlaybackController::repeatChanged, this, &PlaybackController::hasNextChanged);
+    connect(this, &PlaybackController::hasNextChanged, this, &PlaybackController::prepareNext);
+    connect(this, &PlaybackController::mediaChanged, this, &PlaybackController::gainChanged);
+    connect(this, &PlaybackController::loudnessChanged, this, &PlaybackController::gainChanged);
     m_queue.setShuffled(settings.value(kShuffleKey, false).toBool());
     m_repeat = static_cast<Repeat>(std::clamp(settings.value(kRepeatKey, RepeatOff).toInt(), 0, int(RepeatOne)));
+    m_loudness = static_cast<Loudness>(
+        std::clamp(settings.value(kLoudnessKey, LoudnessOff).toInt(), 0, int(LoudnessAlbum)));
     applyVolume();
+    applyLoudness();
 }
 
 bool PlaybackController::hasNext() const
@@ -81,6 +95,25 @@ void PlaybackController::setRepeat(Repeat repeat)
     m_repeat = repeat;
     m_settings.setValue(kRepeatKey, int(repeat));
     emit repeatChanged();
+}
+
+void PlaybackController::setLoudness(Loudness loudness)
+{
+    if (loudness == m_loudness)
+        return;
+    m_loudness = loudness;
+    m_settings.setValue(kLoudnessKey, int(loudness));
+    applyLoudness();
+    emit loudnessChanged();
+}
+
+QVariant PlaybackController::gain() const
+{
+    if (m_loudness == LoudnessOff)
+        return {};
+    // Like the engine: without an album value the track's own is used.
+    const auto gain = m_loudness == LoudnessAlbum && m_current.albumGain ? m_current.albumGain : m_current.trackGain;
+    return gain ? QVariant(*gain) : QVariant();
 }
 
 bool PlaybackController::isBusy() const
@@ -119,7 +152,7 @@ void PlaybackController::open(const QUrl &source)
 {
     m_queue.clear();
     setMedia(source, titleFor(source), {});
-    m_engine.load(source);
+    load();
 }
 
 void PlaybackController::playTracks(const QList<TrackItem> &tracks, int index)
@@ -160,7 +193,32 @@ void PlaybackController::playQueueRow(int row)
         return;
     m_queue.setCurrentIndex(row);
     setMediaFromQueue(row);
+    load();
+}
+
+void PlaybackController::load()
+{
     m_engine.load(m_source);
+    m_next.reset(); // Loading makes the engine forget it.
+    prepareNext();
+}
+
+int PlaybackController::rowAfterEnd() const
+{
+    if (m_repeat == RepeatOne && m_queue.currentIndex() >= 0)
+        return m_queue.currentIndex();
+    return hasNext() ? (m_queue.currentIndex() + 1) % m_queue.count() : -1;
+}
+
+void PlaybackController::prepareNext()
+{
+    std::optional<QUrl> next;
+    if (const int row = rowAfterEnd(); row >= 0)
+        next = QUrl::fromLocalFile(m_queue.items().at(row).path);
+    if (next == m_next)
+        return;
+    m_next = next;
+    m_engine.setNext(next);
 }
 
 void PlaybackController::moveInQueue(int from, int to)
@@ -242,7 +300,7 @@ void PlaybackController::restart()
 {
     setErrorText({});
     emit mediaChanged(); // Counts as playing it again.
-    m_engine.load(m_source);
+    load();
 }
 
 void PlaybackController::stop()
@@ -263,6 +321,13 @@ void PlaybackController::seekBy(qint64 offsetMs)
 void PlaybackController::applyVolume()
 {
     m_engine.setVolume(m_muted ? 0.0 : m_volume);
+}
+
+void PlaybackController::applyLoudness()
+{
+    m_engine.setLoudnessMode(m_loudness == LoudnessTrack   ? LoudnessMode::Track
+                             : m_loudness == LoudnessAlbum ? LoudnessMode::Album
+                                                           : LoudnessMode::Off);
 }
 
 void PlaybackController::setErrorText(const QString &text)
