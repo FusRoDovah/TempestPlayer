@@ -2,6 +2,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/TrackController.h"
 #include "JsonSettingsStore.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
@@ -26,6 +27,7 @@ private slots:
         JsonSettingsStore settings{QString()};
         PlaybackController player(engine, settings);
         AudioController audio(engine, settings);
+        TrackController tracks(engine, player);
         TestLibraryServices services;
         LibraryController library(services.services());
         PlaylistController playlists(services.runner);
@@ -42,7 +44,8 @@ private slots:
              {QStringLiteral("library"), QVariant::fromValue(&library)},
              {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
              {QStringLiteral("history"), QVariant::fromValue(&history)},
-             {QStringLiteral("audio"), QVariant::fromValue(&audio)}}));
+             {QStringLiteral("audio"), QVariant::fromValue(&audio)},
+             {QStringLiteral("tracks"), QVariant::fromValue(&tracks)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);
@@ -122,6 +125,12 @@ private slots:
         QCOMPARE(shell->property("page").toString(), QStringLiteral("video"));
         QTest::keyClick(&window, Qt::Key_Right);
         QCOMPARE(engine.positionMs(), 5000);
+        engine.setTracks({{.kind = TrackKind::Audio, .id = 1, .language = QStringLiteral("ja"), .selected = true},
+                          {.kind = TrackKind::Subtitle, .id = 1, .language = QStringLiteral("en")}});
+        QTest::keyClick(&window, Qt::Key_C);
+        QCOMPARE(tracks.subtitleTrack(), 1);
+        QTest::keyClick(&window, Qt::Key_H);
+        QCOMPARE(tracks.subtitleDelay(), 50);
         QTest::qWait(300); // Let animations and bindings settle.
     }
 };

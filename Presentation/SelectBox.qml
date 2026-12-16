@@ -3,7 +3,10 @@ import QtQuick.Templates as T
 
 // A drop-down list.
 T.ComboBox {
+    focusPolicy: Qt.TabFocus
     id: root
+
+    property bool opensUpwards: false
 
     implicitWidth: 176
     implicitHeight: 32
@@ -49,7 +52,7 @@ T.ComboBox {
         }
     }
     popup: T.Popup {
-        y: root.height + Theme.xs
+        y: root.opensUpwards ? -height - Theme.xs : root.height + Theme.xs
         width: root.width
         height: Math.min(contentItem.implicitHeight + 2 * padding, 300)
         padding: Theme.xs

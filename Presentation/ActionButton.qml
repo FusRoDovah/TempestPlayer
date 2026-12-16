@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 // A bordered button with an icon and text.
 T.AbstractButton {
+    focusPolicy: Qt.TabFocus
     id: root
 
     property bool highlighted: false

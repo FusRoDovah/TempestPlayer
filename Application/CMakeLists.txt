@@ -9,10 +9,14 @@ tempest_add_layer(tempest_application
     Controllers/PlaybackController.h
     Controllers/PlaylistController.cpp
     Controllers/PlaylistController.h
+    Controllers/TrackController.cpp
+    Controllers/TrackController.h
     Models/LibraryModels.cpp
     Models/LibraryModels.h
     Models/PlayQueue.cpp
     Models/PlayQueue.h
+    Services/DisplayKeeper.cpp
+    Services/DisplayKeeper.h
     Services/HistoryRecorder.cpp
     Services/HistoryRecorder.h
     Services/LibraryScanner.cpp

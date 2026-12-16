@@ -12,6 +12,7 @@ void FakePlaybackEngine::load(const QUrl &source, const LoadOptions &options)
     m_next.reset();
     setPosition(0);
     setDuration(-1);
+    setTracks({});
     setState(PlaybackState::Loading);
 
     // Finish later, as a real engine would.
@@ -47,6 +48,7 @@ void FakePlaybackEngine::stop()
     m_next.reset();
     setPosition(0);
     setDuration(-1);
+    setTracks({});
     setState(PlaybackState::Stopped);
 }
 
@@ -54,6 +56,37 @@ void FakePlaybackEngine::seek(qint64 positionMs)
 {
     if (isLoaded())
         setPosition(std::clamp<qint64>(positionMs, 0, m_durationMs));
+}
+
+void FakePlaybackEngine::selectTrack(TrackKind kind, int id)
+{
+    QList<MediaTrack> tracks = m_tracks;
+    for (MediaTrack &track : tracks) {
+        if (track.kind == kind)
+            track.selected = track.id == id;
+    }
+    setTracks(tracks);
+}
+
+void FakePlaybackEngine::addSubtitles(const QUrl &file)
+{
+    if (!QFile::exists(file.toLocalFile())) {
+        emit subtitlesRejected();
+        return;
+    }
+    QList<MediaTrack> tracks = m_tracks;
+    const auto id = 1 + static_cast<int>(std::ranges::count(tracks, TrackKind::Subtitle, &MediaTrack::kind));
+    tracks.append({.kind = TrackKind::Subtitle, .id = id, .title = file.fileName(), .codec = QStringLiteral("subrip")});
+    setTracks(tracks);
+    selectTrack(TrackKind::Subtitle, id);
+}
+
+void FakePlaybackEngine::setTracks(const QList<MediaTrack> &tracks)
+{
+    if (m_tracks == tracks)
+        return;
+    m_tracks = tracks;
+    emit tracksChanged();
 }
 
 void FakePlaybackEngine::setVolume(double volume)

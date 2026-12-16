@@ -10,6 +10,7 @@ Item {
     required property PlaylistController playlists
     required property HistoryController history
     required property AudioController audio
+    required property TrackController tracks
     property bool fullscreen: false
     property string page: "home"
     property string pageBeforeNowPlaying: "home"
@@ -42,6 +43,7 @@ Item {
     Shortcuts {
         id: shortcuts
         player: root.player
+        tracks: root.tracks
         onVideo: root.page === "video"
         onPageRequested: page => {
             root.fullscreenRequested(false);
@@ -70,7 +72,7 @@ Item {
                 root.playlists.setFavorite(trackId, !root.playlists.isFavorite(trackId));
         }
         onHelpRequested: shortcutsDialog.open()
-        onSpeedShown: text => toast.show(text)
+        onNoticeShown: text => toast.show(text)
     }
 
     Connections {
@@ -190,7 +192,9 @@ Item {
         visible: root.page === "video"
         anchors.fill: parent
         player: root.player
+        tracks: root.tracks
         fullscreen: root.fullscreen
+        onSubtitlesRequested: subtitleDialog.open()
         onBackRequested: root.page = "home"
         onFullscreenRequested: fullscreen => root.fullscreenRequested(fullscreen)
     }
@@ -225,7 +229,13 @@ Item {
     }
     Toast {
         id: toast
-        anchors { horizontalCenter: pageArea.horizontalCenter; bottom: pageArea.bottom; bottomMargin: Theme.md }
+        anchors.horizontalCenter: root.page === "video" ? root.horizontalCenter : pageArea.horizontalCenter
+        // Above the video's controls.
+        y: root.page === "video" ? 72 : pageArea.y + pageArea.height - height - Theme.md
+    }
+    Connections {
+        target: root.tracks
+        function onSubtitlesRejected() { toast.show(qsTr("This subtitle file could not be read.")); }
     }
     Connections {
         target: root.playlists
@@ -236,7 +246,12 @@ Item {
         id: dropArea
         anchors.fill: parent
         onEntered: drag => drag.accepted = drag.hasUrls
-        onDropped: drop => root.player.open(drop.urls[0])
+        onDropped: drop => {
+            if (root.player.hasVideo && TrackController.isSubtitleFile(drop.urls[0]))
+                root.tracks.addSubtitles(drop.urls[0]);
+            else
+                root.player.open(drop.urls[0]);
+        }
         Rectangle {
             anchors { fill: parent; margins: Theme.sm }
             visible: dropArea.containsDrag
@@ -249,6 +264,12 @@ Item {
         id: folderDialog
         title: qsTr("Choose a music folder")
         onAccepted: root.library.addFolder(selectedFolder)
+    }
+    FileDialog {
+        id: subtitleDialog
+        title: qsTr("Load a subtitle file")
+        nameFilters: [qsTr("Subtitles") + " (*.srt *.ass *.ssa *.vtt *.sub *.sup)", qsTr("All files") + " (*)"]
+        onAccepted: root.tracks.addSubtitles(selectedFile)
     }
     FileDialog {
         id: fileDialog

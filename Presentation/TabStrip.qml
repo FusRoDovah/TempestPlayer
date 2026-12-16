@@ -24,6 +24,7 @@ Rectangle {
         Repeater {
             model: root.options
             T.AbstractButton {
+                focusPolicy: Qt.TabFocus
                 id: tab
                 required property int index
                 required property var modelData

@@ -5,6 +5,7 @@
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/TrackController.h"
 
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -14,6 +15,13 @@ struct AudioControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::AudioController)
     QML_NAMED_ELEMENT(AudioController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct TrackControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::TrackController)
+    QML_NAMED_ELEMENT(TrackController)
     QML_UNCREATABLE("Provided by the application")
 };
 

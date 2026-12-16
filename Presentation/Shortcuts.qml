@@ -5,6 +5,7 @@ QtObject {
     id: root
 
     required property PlaybackController player
+    required property TrackController tracks
     required property bool onVideo
     signal pageRequested(string page)
     signal searchRequested()
@@ -14,7 +15,8 @@ QtObject {
     signal nowPlayingRequested()
     signal favoriteRequested()
     signal helpRequested()
-    signal speedShown(string text)
+    /// For changes that are not visible otherwise.
+    signal noticeShown(string text)
 
     readonly property var speeds: [0.5, 0.75, 1, 1.25, 1.5, 2]
     function changeSpeed(step: int): void {
@@ -25,7 +27,12 @@ QtObject {
     }
     function setSpeed(speed: real): void {
         player.speed = speed;
-        speedShown(qsTr("Speed: %1x").arg(speed));
+        noticeShown(qsTr("Speed: %1x").arg(speed));
+    }
+
+    function moveSubtitles(step: int): void {
+        tracks.subtitleDelay = tracks.subtitleDelay + step;
+        noticeShown(qsTr("Subtitle delay: %1 ms").arg(tracks.subtitleDelay));
     }
 
     /// A key that "repeats" keeps working while it is held down.
@@ -46,7 +53,8 @@ QtObject {
                 { keys: qsTr("Ctrl+0"), text: qsTr("Normal speed"), key: Qt.Key_0, ctrl: true, run: () => setSpeed(1) },
                 { keys: "S", text: qsTr("Shuffle"), key: Qt.Key_S, run: () => player.shuffle = !player.shuffle },
                 { keys: "R", text: qsTr("Repeat"), key: Qt.Key_R, run: () => player.repeat = (player.repeat + 1) % 3 },
-                { keys: "L", text: qsTr("Add or remove favorite"), key: Qt.Key_L, run: () => favoriteRequested() }
+                { keys: "L", text: qsTr("Add or remove favorite"), key: Qt.Key_L, run: () => favoriteRequested() },
+                { keys: qsTr("Home"), text: qsTr("Start over"), key: Qt.Key_Home, run: () => player.seek(0) }
             ]
         },
         {
@@ -63,6 +71,10 @@ QtObject {
                 { keys: "N", text: qsTr("Now Playing"), key: Qt.Key_N, run: () => nowPlayingRequested() },
                 { keys: "F", text: qsTr("Fullscreen video"), key: Qt.Key_F, videoOnly: true, run: () => fullscreenRequested() },
                 { keys: qsTr("Esc"), text: qsTr("Leave fullscreen or Now Playing"), key: Qt.Key_Escape, run: () => escapeRequested() },
+                { keys: "C", text: qsTr("Next subtitles (video)"), key: Qt.Key_C, videoOnly: true, run: () => noticeShown(qsTr("Subtitles: %1").arg(tracks.nextSubtitleTrack())) },
+                { keys: "A", text: qsTr("Next audio track (video)"), key: Qt.Key_A, videoOnly: true, run: () => noticeShown(qsTr("Audio: %1").arg(tracks.nextAudioTrack())) },
+                { keys: "G / H", text: qsTr("Subtitles earlier or later"), key: Qt.Key_G, videoOnly: true, repeats: true, run: () => moveSubtitles(-50) },
+                { hidden: true, key: Qt.Key_H, videoOnly: true, repeats: true, run: () => moveSubtitles(50) },
                 { keys: "F1", text: qsTr("Show this list"), key: Qt.Key_F1, run: () => helpRequested() }
             ]
         }

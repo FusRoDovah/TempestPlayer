@@ -29,7 +29,7 @@ Panel {
                     color: Theme.accent
                 }
                 Repeater {
-                    model: group.modelData.shortcuts
+                    model: group.modelData.shortcuts.filter(shortcut => !shortcut.hidden)
                     RowLayout {
                         id: entry
                         required property var modelData

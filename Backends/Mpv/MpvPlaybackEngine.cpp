@@ -16,10 +16,11 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
 
-enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices };
+enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList };
 
 // Tells replies about the next item from those about the current one.
 constexpr quint64 kNextReply = quint64(1) << 63;
+constexpr quint64 kSubtitleReply = quint64(1) << 62;
 
 QByteArray mpvTarget(const QUrl &source)
 {
@@ -29,6 +30,65 @@ QByteArray mpvTarget(const QUrl &source)
 bool isWebAddress(const QUrl &source)
 {
     return source.scheme() == u"https" || source.scheme() == u"http";
+}
+
+/// The value of a key in mpv's data, or null.
+const mpv_node *valueIn(const mpv_node &map, const char *key)
+{
+    for (int i = 0; i < map.u.list->num; ++i) {
+        if (std::strcmp(map.u.list->keys[i], key) == 0)
+            return &map.u.list->values[i];
+    }
+    return nullptr;
+}
+
+QString textIn(const mpv_node &map, const char *key)
+{
+    const mpv_node *value = valueIn(map, key);
+    return value && value->format == MPV_FORMAT_STRING ? QString::fromUtf8(value->u.string) : QString();
+}
+
+int numberIn(const mpv_node &map, const char *key)
+{
+    const mpv_node *value = valueIn(map, key);
+    return value && value->format == MPV_FORMAT_INT64 ? static_cast<int>(value->u.int64) : 0;
+}
+
+bool flagIn(const mpv_node &map, const char *key)
+{
+    const mpv_node *value = valueIn(map, key);
+    return value && value->format == MPV_FORMAT_FLAG && value->u.flag;
+}
+
+template <typename Visit>
+void forEachMap(const mpv_node &list, Visit visit)
+{
+    if (list.format != MPV_FORMAT_NODE_ARRAY)
+        return;
+    for (int i = 0; i < list.u.list->num; ++i) {
+        if (list.u.list->values[i].format == MPV_FORMAT_NODE_MAP)
+            visit(list.u.list->values[i]);
+    }
+}
+
+QList<MediaTrack> readTracks(const mpv_node &list)
+{
+    QList<MediaTrack> tracks;
+    forEachMap(list, [&](const mpv_node &entry) {
+        const QString type = textIn(entry, "type");
+        if (type != u"audio" && type != u"sub")
+            return;
+        tracks.append({
+            .kind = type == u"audio" ? TrackKind::Audio : TrackKind::Subtitle,
+            .id = numberIn(entry, "id"),
+            .title = textIn(entry, "title"),
+            .language = textIn(entry, "lang"),
+            .codec = textIn(entry, "codec"),
+            .channels = numberIn(entry, "demux-channel-count"),
+            .selected = flagIn(entry, "selected"),
+        });
+    });
+    return tracks;
 }
 
 PlaybackErrorKind errorKind(int mpvError, bool isLocal)
@@ -56,6 +116,7 @@ MpvPlaybackEngine::MpvPlaybackEngine(MpvHandle mpv, QObject *parent)
     mpv_observe_property(m_mpv.get(), PausedForCache, "paused-for-cache", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv.get(), VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
     mpv_observe_property(m_mpv.get(), AudioDevices, "audio-device-list", MPV_FORMAT_NODE);
+    mpv_observe_property(m_mpv.get(), TrackList, "track-list", MPV_FORMAT_NODE);
     mpv_request_log_messages(m_mpv.get(), "warn");
     mpv_set_wakeup_callback(
         m_mpv.get(),
@@ -162,6 +223,25 @@ void MpvPlaybackEngine::setSpeed(double speed)
     mpv_set_property_async(m_mpv.get(), 0, "speed", MPV_FORMAT_DOUBLE, &m_speed);
 }
 
+void MpvPlaybackEngine::selectTrack(TrackKind kind, int id)
+{
+    if (m_loaded)
+        setText(kind == TrackKind::Audio ? "aid" : "sid", id > 0 ? QByteArray::number(id) : QByteArrayLiteral("no"));
+}
+
+void MpvPlaybackEngine::addSubtitles(const QUrl &file)
+{
+    if (m_loaded && file.isLocalFile())
+        command({"sub-add", mpvTarget(file), "select"}, kSubtitleReply | m_loadId);
+}
+
+void MpvPlaybackEngine::setDelay(TrackKind kind, qint64 delayMs)
+{
+    double seconds = double(delayMs) / 1000;
+    mpv_set_property_async(m_mpv.get(), 0, kind == TrackKind::Audio ? "audio-delay" : "sub-delay", MPV_FORMAT_DOUBLE,
+                           &seconds);
+}
+
 void MpvPlaybackEngine::setLoudnessMode(LoudnessMode mode)
 {
     setText("replaygain", mode == LoudnessMode::Track ? "track" : mode == LoudnessMode::Album ? "album" : "no");
@@ -206,26 +286,12 @@ void MpvPlaybackEngine::setAudioDevice(const QString &id)
 void MpvPlaybackEngine::readAudioDevices(const mpv_node &list)
 {
     QList<AudioDevice> devices;
-    if (list.format == MPV_FORMAT_NODE_ARRAY) {
-        for (int i = 0; i < list.u.list->num; ++i) {
-            const mpv_node &entry = list.u.list->values[i];
-            if (entry.format != MPV_FORMAT_NODE_MAP)
-                continue;
-            AudioDevice device;
-            for (int field = 0; field < entry.u.list->num; ++field) {
-                const mpv_node &value = entry.u.list->values[field];
-                if (value.format != MPV_FORMAT_STRING)
-                    continue;
-                if (std::strcmp(entry.u.list->keys[field], "name") == 0)
-                    device.id = QString::fromUtf8(value.u.string);
-                else if (std::strcmp(entry.u.list->keys[field], "description") == 0)
-                    device.name = QString::fromUtf8(value.u.string);
-            }
-            // Leaves out "auto" and outputs of drivers that are not in use.
-            if (device.id.startsWith(u"wasapi/"))
-                devices.append(device);
-        }
-    }
+    forEachMap(list, [&](const mpv_node &entry) {
+        const AudioDevice device{textIn(entry, "name"), textIn(entry, "description")};
+        // Leaves out "auto" and outputs of drivers that are not in use.
+        if (device.id.startsWith(u"wasapi/"))
+            devices.append(device);
+    });
     if (devices == m_audioDevices)
         return;
     m_audioDevices = devices;
@@ -280,6 +346,7 @@ void MpvPlaybackEngine::handleFileLoaded()
     // mpv reports no change if two items in a row have the same value.
     requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);
     requestProperty(VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
+    requestProperty(TrackList, "track-list", MPV_FORMAT_NODE);
 }
 
 void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
@@ -309,6 +376,10 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
     case VideoTrack:
         setHasVideo(hasValue && m_startedEntry == m_expectedEntry);
         break;
+    case TrackList:
+        if (hasValue && m_startedEntry == m_expectedEntry)
+            setTracks(readTracks(*static_cast<mpv_node *>(property.data)));
+        break;
     case AudioDevices:
         if (hasValue)
             readAudioDevices(*static_cast<mpv_node *>(property.data));
@@ -320,6 +391,11 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
 
 void MpvPlaybackEngine::handleLoadReply(const mpv_event &event)
 {
+    if (event.reply_userdata == (kSubtitleReply | m_loadId)) {
+        if (event.error < 0)
+            emit subtitlesRejected();
+        return;
+    }
     const bool isNext = event.reply_userdata == (kNextReply | m_nextId);
     if (!isNext && (event.reply_userdata != m_loadId || m_state != PlaybackState::Loading))
         return;
@@ -389,6 +465,7 @@ void MpvPlaybackEngine::unload(PlaybackState state)
     setPosition(0);
     setDuration(-1);
     setHasVideo(false);
+    setTracks({});
     setState(state);
 }
 
@@ -450,6 +527,14 @@ void MpvPlaybackEngine::setDuration(qint64 durationMs)
         return;
     m_durationMs = durationMs;
     emit durationChanged(durationMs);
+}
+
+void MpvPlaybackEngine::setTracks(const QList<MediaTrack> &tracks)
+{
+    if (m_tracks == tracks)
+        return;
+    m_tracks = tracks;
+    emit tracksChanged();
 }
 
 void MpvPlaybackEngine::setHasVideo(bool hasVideo)

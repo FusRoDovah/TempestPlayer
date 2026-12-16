@@ -22,6 +22,10 @@ public:
     void seek(qint64 positionMs) override;
     void setVolume(double volume) override;
     void setSpeed(double speed) override;
+    QList<MediaTrack> tracks() const override { return m_tracks; }
+    void selectTrack(TrackKind kind, int id) override;
+    void addSubtitles(const QUrl &file) override;
+    void setDelay(TrackKind kind, qint64 delayMs) override { m_delays[int(kind)] = delayMs; }
     void setLoudnessMode(LoudnessMode mode) override { m_loudnessMode = mode; }
     void setEqualizer(const EqualizerGains &gains) override { m_equalizer = gains; }
     QList<AudioDevice> audioDevices() const override { return m_audioDevices; }
@@ -39,6 +43,8 @@ public:
     LoudnessMode loudnessMode() const { return m_loudnessMode; }
     EqualizerGains equalizer() const { return m_equalizer; }
     QString audioDevice() const { return m_audioDevice; }
+    qint64 delayMs(TrackKind kind) const { return m_delays[int(kind)]; }
+    void setTracks(const QList<MediaTrack> &tracks);
     /// Plugs outputs in or out.
     void setAudioDevices(const QList<AudioDevice> &devices)
     {
@@ -65,6 +71,8 @@ private:
     EqualizerGains m_equalizer{};
     QList<AudioDevice> m_audioDevices;
     QString m_audioDevice;
+    QList<MediaTrack> m_tracks;
+    std::array<qint64, 2> m_delays{};
 };
 
 } // namespace tempest

@@ -20,6 +20,10 @@ public:
     void seek(qint64 positionMs) override;
     void setVolume(double volume) override;
     void setSpeed(double speed) override;
+    QList<MediaTrack> tracks() const override { return m_tracks; }
+    void selectTrack(TrackKind kind, int id) override;
+    void addSubtitles(const QUrl &file) override;
+    void setDelay(TrackKind kind, qint64 delayMs) override;
     void setLoudnessMode(LoudnessMode mode) override;
     void setEqualizer(const EqualizerGains &gains) override;
     QList<AudioDevice> audioDevices() const override { return m_audioDevices; }
@@ -47,6 +51,7 @@ private:
     void storeEqualizer();
     void adjustEqualizer();
     void readAudioDevices(const mpv_node &list);
+    void setTracks(const QList<MediaTrack> &tracks);
 
     void command(const QList<QByteArray> &arguments, quint64 replyId = 0);
     void requestProperty(quint64 id, const char *name, mpv_format format);
@@ -66,6 +71,7 @@ private:
     double m_speed = 1.0;
     bool m_hasVideo = false;
     QList<AudioDevice> m_audioDevices;
+    QList<MediaTrack> m_tracks;
 
     EqualizerGains m_equalizer{};
     bool m_hasEqualizer = false;    ///< mpv's filter exists, perhaps set to zero.

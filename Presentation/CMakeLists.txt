@@ -10,6 +10,7 @@ qt_add_qml_module(tempest_presentation
         CardRow.qml
         ConfirmDialog.qml
         CoverArt.qml
+        DelayBox.qml
         EmptyHint.qml
         EqualizerBand.qml
         GroupCard.qml

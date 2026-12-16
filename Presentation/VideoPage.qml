@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 
 // The video with its controls. In fullscreen the controls float above the
 // video and disappear when the mouse rests.
@@ -6,14 +7,17 @@ Item {
     id: root
 
     required property PlaybackController player
+    required property TrackController tracks
     property bool fullscreen: false
     /// The video picture is placed inside this item.
     readonly property alias stage: stage
 
     signal backRequested()
     signal fullscreenRequested(bool fullscreen)
+    signal subtitlesRequested()
 
     readonly property bool controlsVisible: !fullscreen || !player.playing || awake.running || controlsHover.hovered
+                                            || audioBox.popup.visible || subtitleBox.popup.visible
     readonly property real contentWidth: Math.min(width - 2 * Theme.lg, 1152)
 
     function wake() { awake.restart(); }
@@ -88,7 +92,7 @@ Item {
     Rectangle {
         id: controls
         width: root.contentWidth
-        height: 100
+        height: 148
         x: (root.width - width) / 2
         y: root.height - height - Theme.lg
         radius: Theme.radiusLarge
@@ -137,6 +141,45 @@ Item {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     showPercent: true
                     player: root.player
+                }
+            }
+            RowLayout {
+                width: parent.width
+                height: 32
+                spacing: Theme.sm
+                OptionBox {
+                    id: audioBox
+                    Layout.fillWidth: true
+                    opensUpwards: true
+                    enabled: root.tracks.audioTracks.length > 0
+                    options: root.tracks.audioTracks
+                    current: root.tracks.audioTrack
+                    onSelected: value => root.tracks.audioTrack = value
+                    Accessible.name: qsTr("Audio track")
+                }
+                OptionBox {
+                    id: subtitleBox
+                    Layout.fillWidth: true
+                    opensUpwards: true
+                    options: root.tracks.subtitleTracks
+                    current: root.tracks.subtitleTrack
+                    onSelected: value => root.tracks.subtitleTrack = value
+                    Accessible.name: qsTr("Subtitles")
+                }
+                SquareButton {
+                    label: qsTr("Load a subtitle file")
+                    icon.name: "upload_file"
+                    onClicked: root.subtitlesRequested()
+                }
+                DelayBox {
+                    label: qsTr("Sub")
+                    delay: root.tracks.subtitleDelay
+                    onChanged: delay => root.tracks.subtitleDelay = delay
+                }
+                DelayBox {
+                    label: qsTr("Audio")
+                    delay: root.tracks.audioDelay
+                    onChanged: delay => root.tracks.audioDelay = delay
                 }
             }
         }

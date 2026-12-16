@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Templates as T
 
 T.Slider {
+
+    focusPolicy: Qt.TabFocus
     id: root
 
     property int thickness: 6

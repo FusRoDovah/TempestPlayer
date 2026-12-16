@@ -33,6 +33,20 @@ struct PlaybackError {
     QString message;
 };
 
+enum class TrackKind { Audio, Subtitle };
+
+/// One of the audio or subtitle tracks of the current item.
+struct MediaTrack {
+    TrackKind kind = TrackKind::Audio;
+    int id = 0; ///< Counts from 1 for each kind.
+    QString title;
+    QString language; ///< An ISO 639 code, or empty.
+    QString codec;    ///< FFmpeg's name, such as "subrip".
+    int channels = 0;
+    bool selected = false;
+    bool operator==(const MediaTrack &) const = default;
+};
+
 /// Evens out loudness using the ReplayGain values stored in the files.
 enum class LoudnessMode {
     Off,
@@ -77,6 +91,16 @@ public:
     /// 1.0 is normal speed. Values are clamped to 0.25 through 4.0.
     virtual void setSpeed(double speed) = 0;
 
+    /// Changes with tracksChanged(). Empty while nothing is loaded.
+    virtual QList<MediaTrack> tracks() const = 0;
+    /// An ID of 0 turns the kind off.
+    virtual void selectTrack(TrackKind kind, int id) = 0;
+    /// Adds a subtitle file to the current item and shows it, or reports
+    /// subtitlesRejected().
+    virtual void addSubtitles(const QUrl &file) = 0;
+    /// Positive values show the track later. They stay until changed.
+    virtual void setDelay(TrackKind kind, qint64 delayMs) = 0;
+
     virtual void setLoudnessMode(LoudnessMode mode) = 0;
     virtual void setEqualizer(const EqualizerGains &gains) = 0;
 
@@ -101,6 +125,8 @@ signals:
     void durationChanged(qint64 durationMs);
     void hasVideoChanged(bool hasVideo);
     void audioDevicesChanged();
+    void tracksChanged();
+    void subtitlesRejected();
     /// The item ended and the one from setNext() is playing now.
     void advanced();
     /// The item played to its end and nothing follows. Not emitted by stop() or

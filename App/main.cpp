@@ -3,11 +3,13 @@
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/TrackController.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
 #include "MediaFiles.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoItem.h"
+#include "Services/DisplayKeeper.h"
 #include "Services/HistoryRecorder.h"
 #include "Services/MediaControlsLink.h"
 #include "Services/QueueKeeper.h"
@@ -70,6 +72,10 @@ int main(int argc, char *argv[])
     MpvPlaybackEngine playback(mpv);
     PlaybackController player(playback, settings);
     AudioController audio(playback, settings);
+    TrackController tracks(playback, player);
+    const DisplayKeeper displayKeeper(player, [](bool on) {
+        SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS);
+    });
 
     const ArtworkCache artwork(localData.filePath(QStringLiteral("artwork")));
     MediaFiles mediaFiles(artwork);
@@ -106,7 +112,8 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("library"), QVariant::fromValue(&library)},
                                  {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
                                  {QStringLiteral("history"), QVariant::fromValue(&history)},
-                                 {QStringLiteral("audio"), QVariant::fromValue(&audio)}});
+                                 {QStringLiteral("audio"), QVariant::fromValue(&audio)},
+                                 {QStringLiteral("tracks"), QVariant::fromValue(&tracks)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

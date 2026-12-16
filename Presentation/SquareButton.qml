@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 // A small bordered button that shows only an icon.
 T.AbstractButton {
+    focusPolicy: Qt.TabFocus
     id: root
 
     required property string label // For screen readers.

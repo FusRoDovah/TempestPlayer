@@ -4,6 +4,7 @@ import QtQuick.Templates as T
 
 // One track. A click plays it.
 T.AbstractButton {
+    focusPolicy: Qt.TabFocus
     id: root
 
     required property int index

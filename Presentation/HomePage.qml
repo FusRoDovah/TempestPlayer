@@ -27,6 +27,7 @@ Item {
             color: Theme.text
         }
         T.AbstractButton {
+            focusPolicy: Qt.TabFocus
             id: link
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             implicitWidth: linkLabel.implicitWidth
