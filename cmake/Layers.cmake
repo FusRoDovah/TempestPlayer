@@ -1,6 +1,8 @@
 # Which libraries each layer may link. This is the single place where the
 # architecture's dependency rules live; tempest_check_layers() enforces them.
 set(TEMPEST_ALLOWED_tempest_core         Qt6::Core)
+set(TEMPEST_ALLOWED_tempest_application  tempest_core Qt6::Core)
+set(TEMPEST_ALLOWED_tempest_presentation tempest_core tempest_application Qt6::Core Qt6::Qml Qt6::Quick)
 set(TEMPEST_ALLOWED_tempest_logging      tempest_core Qt6::Core)
 set(TEMPEST_ALLOWED_tempest_settings     tempest_core Qt6::Core)
 set(TEMPEST_ALLOWED_tempest_database     tempest_core Qt6::Core unofficial::sqlite3::sqlite3)

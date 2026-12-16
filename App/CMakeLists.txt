@@ -16,4 +16,10 @@ target_link_libraries(tempest_player PRIVATE
     Qt6::Qml
     Qt6::Quick
     tempest_logging
+    tempest_settings
+    tempest_application
+    tempest_presentation
+    tempest_presentationplugin
+    tempest_backend_mpv_quick
 )
+tempest_deploy_mpv(tempest_player)

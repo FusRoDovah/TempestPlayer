@@ -1,16 +1,38 @@
 import QtQuick
+import Tempest.Ui
+import Tempest.Video
 
 Window {
+    id: window
+
+    required property PlaybackController player
+
     width: 1280
     height: 800
+    minimumWidth: 860
+    minimumHeight: 560
     visible: true
-    title: Application.name
-    color: "#080F11"
+    title: player.hasMedia ? player.title + " - TempestPlayer" : "TempestPlayer"
+    color: Theme.background
 
-    Text {
-        anchors.centerIn: parent
-        text: Application.name + " " + Application.version
-        color: "#DCE4E5"
-        font.pixelSize: 24
+    property int visibilityBeforeFullscreen: Window.Windowed
+
+    Shell {
+        id: shell
+        anchors.fill: parent
+        player: window.player
+        fullscreen: window.visibility === Window.FullScreen
+        onFullscreenRequested: fullscreen => {
+            if (fullscreen === shell.fullscreen)
+                return;
+            if (fullscreen)
+                window.visibilityBeforeFullscreen = window.visibility;
+            window.visibility = fullscreen ? Window.FullScreen : window.visibilityBeforeFullscreen;
+        }
+    }
+    VideoSurface {
+        objectName: "videoSurface"
+        parent: shell.videoHost
+        anchors.fill: parent
     }
 }

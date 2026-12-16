@@ -12,6 +12,8 @@ using MpvHandle = std::shared_ptr<mpv_handle>;
 
 /// Starts an mpv core that renders through the libmpv API and ignores the
 /// user's own mpv configuration. Returns null on failure.
-MpvHandle createMpv();
+/// Headless mode has no video or audio output and is meant for tests.
+enum class MpvMode { Normal, Headless };
+MpvHandle createMpv(MpvMode mode = MpvMode::Normal);
 
 } // namespace tempest

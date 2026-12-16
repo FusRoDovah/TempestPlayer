@@ -1,0 +1,144 @@
+import QtQuick
+
+// The video with its controls. In fullscreen the controls float above the
+// video and disappear when the mouse rests.
+Item {
+    id: root
+
+    required property PlaybackController player
+    property bool fullscreen: false
+    /// The video picture is placed inside this item.
+    readonly property alias stage: stage
+
+    signal backRequested()
+    signal fullscreenRequested(bool fullscreen)
+
+    readonly property bool controlsVisible: !fullscreen || !player.playing || awake.running || controlsHover.hovered
+    readonly property real contentWidth: Math.min(width - 2 * Theme.lg, 1152)
+
+    function wake() { awake.restart(); }
+    onFullscreenChanged: wake()
+    Timer { id: awake; interval: 3000 }
+
+    Rectangle {
+        id: stage
+        readonly property real freeHeight: controls.y - header.height - Theme.lg - Theme.md
+        width: root.fullscreen ? root.width : Math.max(0, Math.min(root.contentWidth, freeHeight * 16 / 9))
+        height: root.fullscreen ? root.height : width * 9 / 16
+        x: (root.width - width) / 2
+        y: root.fullscreen ? 0 : header.height + Theme.lg + Math.max(0, (freeHeight - height) / 2)
+        color: "black"
+        border.width: root.fullscreen ? 0 : 1
+        border.color: Theme.outlineVariant
+    }
+
+    MouseArea {
+        anchors.fill: stage
+        hoverEnabled: true
+        cursorShape: root.controlsVisible ? Qt.ArrowCursor : Qt.BlankCursor
+        onPositionChanged: root.wake()
+        onClicked: root.player.togglePlay()
+        onDoubleClicked: {
+            root.player.togglePlay(); // Undo the first click's pause.
+            root.fullscreenRequested(!root.fullscreen);
+        }
+    }
+
+    Rectangle {
+        id: header
+        width: parent.width
+        height: 56
+        color: root.fullscreen ? "#CC080F11" : Theme.surfaceLowest
+        opacity: root.controlsVisible ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Theme.surfaceEnter } }
+
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.outlineVariant }
+
+        ActionButton {
+            id: back
+            anchors { left: parent.left; leftMargin: Theme.lg; verticalCenter: parent.verticalCenter }
+            visible: !root.fullscreen
+            text: qsTr("Back")
+            icon.name: "arrow_back"
+            onClicked: root.backRequested()
+        }
+        Text {
+            anchors {
+                left: root.fullscreen ? parent.left : back.right
+                right: fullscreenButton.left
+                margins: Theme.md
+                verticalCenter: parent.verticalCenter
+            }
+            text: root.player.title
+            elide: Text.ElideRight
+            font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
+            color: Theme.text
+        }
+        ActionButton {
+            id: fullscreenButton
+            anchors { right: parent.right; rightMargin: Theme.lg; verticalCenter: parent.verticalCenter }
+            highlighted: true
+            text: root.fullscreen ? qsTr("Exit Fullscreen") : qsTr("Fullscreen")
+            icon.name: root.fullscreen ? "fullscreen_exit" : "fullscreen"
+            onClicked: root.fullscreenRequested(!root.fullscreen)
+        }
+    }
+
+    Rectangle {
+        id: controls
+        width: root.contentWidth
+        height: 100
+        x: (root.width - width) / 2
+        y: root.height - height - Theme.lg
+        radius: Theme.radiusLarge
+        color: root.fullscreen ? "#CC192122" : Theme.surface
+        border.color: Theme.outlineVariant
+        opacity: root.controlsVisible ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Theme.surfaceEnter } }
+        HoverHandler { id: controlsHover }
+
+        Column {
+            anchors { fill: parent; margins: Theme.md; topMargin: Theme.sm }
+            spacing: Theme.sm
+
+            Item {
+                width: parent.width
+                height: 36
+                SeekBar { id: seekBar; width: parent.width; thickness: 8; player: root.player }
+                Text {
+                    anchors { left: parent.left; bottom: parent.bottom }
+                    text: Theme.formatTime(seekBar.shownPosition)
+                    font { family: Theme.mono; pixelSize: 11 }
+                    color: Theme.text
+                }
+                Text {
+                    anchors { right: parent.right; bottom: parent.bottom }
+                    text: Theme.formatTime(root.player.duration)
+                    font { family: Theme.mono; pixelSize: 11 }
+                    color: Theme.textMuted
+                }
+            }
+            Item {
+                width: parent.width
+                height: 36
+                Row {
+                    spacing: Theme.md
+                    IconButton {
+                        primary: true
+                        label: root.player.playing ? qsTr("Pause") : qsTr("Play")
+                        icon.name: root.player.playing ? "pause" : "play_arrow"
+                        onClicked: root.player.togglePlay()
+                    }
+                    SpeedBox { anchors.verticalCenter: parent.verticalCenter; player: root.player }
+                }
+                VolumeControl {
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    showPercent: true
+                    player: root.player
+                }
+            }
+        }
+    }
+}

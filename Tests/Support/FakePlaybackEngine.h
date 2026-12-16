@@ -27,8 +27,10 @@ public:
     qint64 durationMs() const override { return m_durationMs; }
     double volume() const override { return m_volume; }
     double speed() const override { return m_speed; }
+    bool hasVideo() const override { return m_hasVideo; }
 
     void advance(qint64 realTimeMs);
+    void setHasVideo(bool hasVideo);
 
 private:
     bool isLoaded() const;
@@ -41,6 +43,7 @@ private:
     qint64 m_durationMs = -1;
     double m_volume = 1.0;
     double m_speed = 1.0;
+    bool m_hasVideo = false;
     int m_loadId = 0;
 };
 

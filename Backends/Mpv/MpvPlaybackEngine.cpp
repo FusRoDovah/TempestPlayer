@@ -1,0 +1,316 @@
+#include "MpvPlaybackEngine.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QLoggingCategory>
+#include <QVarLengthArray>
+
+#include <algorithm>
+#include <cstring>
+
+namespace tempest {
+namespace {
+
+Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
+
+enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack };
+
+PlaybackErrorKind errorKind(int mpvError, bool isLocal)
+{
+    switch (mpvError) {
+    case MPV_ERROR_UNKNOWN_FORMAT:
+    case MPV_ERROR_NOTHING_TO_PLAY:
+        return PlaybackErrorKind::UnsupportedFormat;
+    case MPV_ERROR_LOADING_FAILED:
+        return isLocal ? PlaybackErrorKind::UnsupportedFormat : PlaybackErrorKind::Network;
+    default:
+        return PlaybackErrorKind::Internal;
+    }
+}
+
+} // namespace
+
+MpvPlaybackEngine::MpvPlaybackEngine(MpvHandle mpv, QObject *parent)
+    : IPlaybackEngine(parent), m_mpv(std::move(mpv))
+{
+    Q_ASSERT(m_mpv);
+    mpv_observe_property(m_mpv.get(), TimePos, "time-pos", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv.get(), Duration, "duration", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv.get(), Pause, "pause", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv.get(), PausedForCache, "paused-for-cache", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv.get(), VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
+    mpv_request_log_messages(m_mpv.get(), "warn");
+    mpv_set_wakeup_callback(
+        m_mpv.get(),
+        [](void *self) {
+            QMetaObject::invokeMethod(static_cast<MpvPlaybackEngine *>(self),
+                                      &MpvPlaybackEngine::processEvents, Qt::QueuedConnection);
+        },
+        this);
+}
+
+MpvPlaybackEngine::~MpvPlaybackEngine()
+{
+    // The video renderer may keep mpv alive a little longer than this object.
+    mpv_set_wakeup_callback(m_mpv.get(), nullptr, nullptr);
+    command({"stop"});
+}
+
+void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
+{
+    unload(PlaybackState::Loading);
+
+    const bool isWeb = source.scheme() == u"https" || source.scheme() == u"http";
+    if (!source.isLocalFile() && !isWeb) {
+        command({"stop"});
+        QMetaObject::invokeMethod(this, [this, id = m_loadId] {
+            if (id == m_loadId)
+                fail(PlaybackErrorKind::UnsupportedFormat, QStringLiteral("Unsupported address"));
+        }, Qt::QueuedConnection);
+        return;
+    }
+    if (source.isLocalFile()) {
+        const QFileInfo file(source.toLocalFile());
+        if (!file.isFile() || !file.isReadable()) {
+            const auto kind = file.exists() ? PlaybackErrorKind::AccessDenied : PlaybackErrorKind::NotFound;
+            command({"stop"});
+            QMetaObject::invokeMethod(this, [this, id = m_loadId, kind] {
+                if (id == m_loadId)
+                    fail(kind, QStringLiteral("The file cannot be opened"));
+            }, Qt::QueuedConnection);
+            return;
+        }
+    }
+
+    m_isLocal = source.isLocalFile();
+    m_paused = options.startPaused;
+    setFlag("pause", m_paused);
+    const QByteArray target = source.isLocalFile()
+        ? QDir::toNativeSeparators(source.toLocalFile()).toUtf8()
+        : source.toEncoded();
+    const QByteArray start = "start=" + QByteArray::number(std::max<qint64>(0, options.startMs) / 1000.0, 'f', 3);
+    command({"loadfile", target, "replace", "-1", start}, m_loadId);
+}
+
+void MpvPlaybackEngine::play()
+{
+    if (m_loaded)
+        setFlag("pause", false);
+}
+
+void MpvPlaybackEngine::pause()
+{
+    if (m_loaded)
+        setFlag("pause", true);
+}
+
+void MpvPlaybackEngine::stop()
+{
+    unload(PlaybackState::Stopped);
+    command({"stop"});
+}
+
+void MpvPlaybackEngine::seek(qint64 positionMs)
+{
+    if (!m_loaded)
+        return;
+    positionMs = std::max<qint64>(0, positionMs);
+    if (m_durationMs >= 0)
+        positionMs = std::min(positionMs, m_durationMs);
+    m_seeking = true;
+    command({"seek", QByteArray::number(positionMs / 1000.0, 'f', 3), "absolute+exact"});
+    setPosition(positionMs);
+}
+
+void MpvPlaybackEngine::setVolume(double volume)
+{
+    m_volume = std::clamp(volume, 0.0, 1.0);
+    double percent = m_volume * 100;
+    mpv_set_property_async(m_mpv.get(), 0, "volume", MPV_FORMAT_DOUBLE, &percent);
+}
+
+void MpvPlaybackEngine::setSpeed(double speed)
+{
+    m_speed = std::clamp(speed, 0.25, 4.0);
+    mpv_set_property_async(m_mpv.get(), 0, "speed", MPV_FORMAT_DOUBLE, &m_speed);
+}
+
+void MpvPlaybackEngine::processEvents()
+{
+    for (;;) {
+        const mpv_event *event = mpv_wait_event(m_mpv.get(), 0);
+        switch (event->event_id) {
+        case MPV_EVENT_NONE:
+            return;
+        case MPV_EVENT_PROPERTY_CHANGE:
+            handlePropertyChange(*event);
+            break;
+        case MPV_EVENT_COMMAND_REPLY:
+            handleLoadReply(*event);
+            break;
+        case MPV_EVENT_START_FILE:
+            m_startedEntry = static_cast<mpv_event_start_file *>(event->data)->playlist_entry_id;
+            break;
+        case MPV_EVENT_FILE_LOADED:
+            if (m_startedEntry == m_expectedEntry) {
+                m_loaded = true;
+                updateLoadedState();
+            }
+            break;
+        case MPV_EVENT_PLAYBACK_RESTART:
+            m_seeking = false;
+            break;
+        case MPV_EVENT_END_FILE:
+            handleEndOfFile(*static_cast<mpv_event_end_file *>(event->data));
+            break;
+        case MPV_EVENT_LOG_MESSAGE: {
+            const auto *message = static_cast<mpv_event_log_message *>(event->data);
+            qCWarning(lcEngine).noquote() << message->prefix << QString::fromUtf8(message->text).trimmed();
+            break;
+        }
+        default:
+            break;
+        }
+    }
+}
+
+void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
+{
+    const auto &property = *static_cast<mpv_event_property *>(event.data);
+    const bool hasValue = property.format != MPV_FORMAT_NONE;
+
+    switch (event.reply_userdata) {
+    case TimePos:
+        // Positions from before a seek would make the seek bar jump back.
+        if (hasValue && m_startedEntry == m_expectedEntry && !m_seeking)
+            setPosition(std::max<qint64>(0, qRound64(*static_cast<double *>(property.data) * 1000)));
+        break;
+    case Duration:
+        if (hasValue && m_startedEntry == m_expectedEntry)
+            setDuration(qRound64(*static_cast<double *>(property.data) * 1000));
+        break;
+    case Pause:
+        if (hasValue)
+            m_paused = *static_cast<int *>(property.data);
+        updateLoadedState();
+        break;
+    case PausedForCache:
+        m_buffering = hasValue && *static_cast<int *>(property.data);
+        updateLoadedState();
+        break;
+    case VideoTrack:
+        setHasVideo(hasValue && m_startedEntry == m_expectedEntry);
+        break;
+    default:
+        break;
+    }
+}
+
+void MpvPlaybackEngine::handleLoadReply(const mpv_event &event)
+{
+    if (event.reply_userdata != m_loadId || m_state != PlaybackState::Loading)
+        return;
+    if (event.error < 0) {
+        fail(PlaybackErrorKind::Internal, QString::fromUtf8(mpv_error_string(event.error)));
+        return;
+    }
+    const mpv_node &result = static_cast<mpv_event_command *>(event.data)->result;
+    if (result.format != MPV_FORMAT_NODE_MAP)
+        return;
+    for (int i = 0; i < result.u.list->num; ++i) {
+        if (std::strcmp(result.u.list->keys[i], "playlist_entry_id") == 0)
+            m_expectedEntry = result.u.list->values[i].u.int64;
+    }
+}
+
+void MpvPlaybackEngine::handleEndOfFile(const mpv_event_end_file &end)
+{
+    if (m_expectedEntry < 0 || end.playlist_entry_id != m_expectedEntry)
+        return;
+    if (end.reason == MPV_END_FILE_REASON_EOF) {
+        unload(PlaybackState::Stopped);
+        emit finished();
+    } else if (end.reason == MPV_END_FILE_REASON_ERROR) {
+        fail(errorKind(end.error, m_isLocal), QString::fromUtf8(mpv_error_string(end.error)));
+    }
+}
+
+void MpvPlaybackEngine::fail(PlaybackErrorKind kind, const QString &message)
+{
+    unload(PlaybackState::Failed);
+    emit errorOccurred({kind, message});
+}
+
+/// Forgets the current file and ignores whatever mpv still reports about it.
+void MpvPlaybackEngine::unload(PlaybackState state)
+{
+    ++m_loadId;
+    m_expectedEntry = -1;
+    m_startedEntry = -2; // Never equal to m_expectedEntry.
+    m_loaded = false;
+    m_buffering = false;
+    m_seeking = false;
+    setPosition(0);
+    setDuration(-1);
+    setHasVideo(false);
+    setState(state);
+}
+
+void MpvPlaybackEngine::updateLoadedState()
+{
+    if (!m_loaded)
+        return;
+    setState(m_paused      ? PlaybackState::Paused
+             : m_buffering ? PlaybackState::Buffering
+                           : PlaybackState::Playing);
+}
+
+void MpvPlaybackEngine::command(const QList<QByteArray> &arguments, quint64 replyId)
+{
+    QVarLengthArray<const char *, 8> raw;
+    for (const QByteArray &argument : arguments)
+        raw.append(argument.constData());
+    raw.append(nullptr);
+    if (const int error = mpv_command_async(m_mpv.get(), replyId, raw.data()); error < 0)
+        qCWarning(lcEngine, "%s: %s", raw[0], mpv_error_string(error));
+}
+
+void MpvPlaybackEngine::setFlag(const char *property, bool value)
+{
+    int flag = value;
+    mpv_set_property_async(m_mpv.get(), 0, property, MPV_FORMAT_FLAG, &flag);
+}
+
+void MpvPlaybackEngine::setState(PlaybackState state)
+{
+    if (m_state == state)
+        return;
+    m_state = state;
+    emit stateChanged(state);
+}
+
+void MpvPlaybackEngine::setPosition(qint64 positionMs)
+{
+    if (m_positionMs == positionMs)
+        return;
+    m_positionMs = positionMs;
+    emit positionChanged(positionMs);
+}
+
+void MpvPlaybackEngine::setDuration(qint64 durationMs)
+{
+    if (m_durationMs == durationMs)
+        return;
+    m_durationMs = durationMs;
+    emit durationChanged(durationMs);
+}
+
+void MpvPlaybackEngine::setHasVideo(bool hasVideo)
+{
+    if (m_hasVideo == hasVideo)
+        return;
+    m_hasVideo = hasVideo;
+    emit hasVideoChanged(hasVideo);
+}
+
+} // namespace tempest

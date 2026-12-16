@@ -6,8 +6,13 @@
 | libmpv | git 9880c3f7a5 (after 0.42.0) | LGPL-2.1-or-later | DLL |
 | FFmpeg and other libraries inside the libmpv DLL | see below | LGPL-3.0 and compatible | part of the libmpv DLL |
 | SQLite | 3.53.4 | Public domain | DLL |
+| Space Grotesk, Space Mono | Google Fonts, Dec 2026 | OFL-1.1 | embedded fonts |
+| Ubuntu | Google Fonts, Dec 2026 | Ubuntu Font Licence 1.0 | embedded font |
+| Material Symbols Outlined | Dec 2026 | Apache-2.0 | embedded icon font |
 | TagLib | 2.3.1 | LGPL-2.1 or MPL-1.1 | DLL |
 
 `third_party/mpv/render_d3d11.h` is copied from mpv and is under the ISC licence included in the file.
+
+The font licences are in `Presentation/Fonts/Licenses`.
 
 **Before any public release:** the libmpv package comes from <https://github.com/zhongfly/mpv-winbuild>, whose author does not guarantee the licensing. Build libmpv ourselves, list every library it contains, and include the full licence texts.

@@ -9,7 +9,7 @@ Q_LOGGING_CATEGORY(lcMpv, "tempest.mpv")
 
 } // namespace
 
-MpvHandle createMpv()
+MpvHandle createMpv(MpvMode mode)
 {
     MpvHandle mpv(mpv_create(), [](mpv_handle *handle) {
         if (handle)
@@ -20,8 +20,11 @@ MpvHandle createMpv()
         return nullptr;
     }
 
-    constexpr const char *options[][2] = {
-        {"vo", "libmpv"},
+    const bool headless = mode == MpvMode::Headless;
+    const char *const options[][2] = {
+        {"vo", headless ? "null" : "libmpv"},
+        {"ao", headless ? "null" : "wasapi"},
+        {"audio-display", "no"}, // Cover art is shown by our own interface.
         {"hwdec", "d3d11va"},
         {"idle", "yes"},
         {"config", "no"},

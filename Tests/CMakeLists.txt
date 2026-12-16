@@ -5,6 +5,7 @@ function(tempest_add_test name)
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES
         TIMEOUT 60
+        ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1" # Otherwise CTest shows no output.
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     )
 endfunction()
@@ -13,10 +14,24 @@ tempest_add_test(tst_entityid LIBRARIES tempest_core)
 tempest_add_test(tst_logging LIBRARIES tempest_logging)
 tempest_add_test(tst_settings LIBRARIES tempest_settings)
 tempest_add_test(tst_database LIBRARIES tempest_database)
-tempest_add_test(tst_playbackengine
-    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+tempest_add_test(tst_fakeengine
+    SOURCES EngineContract.cpp Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_core
 )
+tempest_add_test(tst_mpvengine
+    SOURCES EngineContract.cpp
+    LIBRARIES tempest_backend_mpv
+)
+tempest_deploy_mpv(tst_mpvengine)
+tempest_add_test(tst_playbackcontroller
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+    LIBRARIES tempest_application
+)
+tempest_add_test(tst_shell
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+    LIBRARIES tempest_presentation tempest_presentationplugin tempest_settings
+)
+set_property(TEST tst_shell APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts")
 if(WIN32)
     tempest_add_test(tst_secrets LIBRARIES tempest_platform_win)
 endif()

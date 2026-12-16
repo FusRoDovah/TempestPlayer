@@ -1,6 +1,6 @@
 # TempestPlayer: pre-implementation plan
 
-Status: **approved 16 December 2026**; Phase 1 in progress. libmpv is conditional on the Phase 2 prototype passing. Answers section 20 of `TempestPlayer-spec-prompt.md`.
+Status: **approved 16 December 2026**; Phases 1 and 2 are done except for automatic builds on GitHub (Phase 1, step 3). Answers section 20 of `TempestPlayer-spec-prompt.md`.
 
 ## 1. Dependency status
 
@@ -410,6 +410,8 @@ Each step is one or a few commits. It is finished when it builds with MSVC and i
 3. `MpvPlaybackEngine`. *Check: the same contract tests pass for the fake and mpv engines.*
 4. Playback controller and unified state. *Check: state-machine tests, including missing and corrupt files.*
 5. `Theme.qml`, app shell, mini player, basic video page.
+
+**Prototype result (16 December 2026): passed, libmpv over Direct3D 11 is confirmed.** On an RTX 5060 Ti, 1080p and 4K 10-bit HEVC at 60 fps played with d3d11va. Styled ASS subtitles and QML overlays were correct, and 50 resizes plus 50 fullscreen switches caused no crash. A 30-minute 4K run dropped no frames and memory stayed level. **Not done:** the D3D11 debug-layer check, because Windows' Graphics Tools could not be installed. Run it before a public release. Other graphics cards are untested.
 
 ### Phase 3: Music library
 1. Background scanner with cancel and progress. *Check: Unicode and long paths, locked files, unplugged drives.*

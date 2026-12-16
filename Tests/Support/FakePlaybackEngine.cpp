@@ -70,9 +70,17 @@ void FakePlaybackEngine::advance(qint64 realTimeMs)
         return;
     setPosition(std::min(m_durationMs, m_positionMs + qRound64(double(realTimeMs) * m_speed)));
     if (m_positionMs == m_durationMs) {
-        setState(PlaybackState::Stopped);
+        stop();
         emit finished();
     }
+}
+
+void FakePlaybackEngine::setHasVideo(bool hasVideo)
+{
+    if (m_hasVideo == hasVideo)
+        return;
+    m_hasVideo = hasVideo;
+    emit hasVideoChanged(hasVideo);
 }
 
 bool FakePlaybackEngine::isLoaded() const

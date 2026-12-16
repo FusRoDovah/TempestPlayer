@@ -1,0 +1,93 @@
+import QtQuick
+
+Rectangle {
+    id: root
+
+    required property string page
+    required property bool hasVideo
+    signal pageRequested(string page)
+
+    implicitWidth: 256
+    color: Theme.surfaceLowest
+
+    Rectangle {
+        anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+        width: 1
+        color: Theme.outlineVariant
+    }
+
+    Column {
+        anchors { fill: parent; margins: Theme.md }
+        spacing: Theme.lg
+
+        Row {
+            x: Theme.xs
+            spacing: Theme.sm
+
+            Rectangle {
+                width: 36; height: 36
+                radius: Theme.radiusLarge
+                color: Theme.surfaceHigh
+                border.color: Theme.accent
+                Image {
+                    anchors.centerIn: parent
+                    width: 20; height: 20
+                    sourceSize: Qt.size(40, 40)
+                    source: "Images/logo.svg"
+                }
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                Text {
+                    text: "TempestPlayer"
+                    font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
+                    color: Theme.text
+                }
+                Text {
+                    text: "WINDOWS v" + Qt.application.version
+                    font { family: Theme.mono; pixelSize: 11 }
+                    color: Theme.accent
+                }
+            }
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.xs
+
+            NavItem {
+                text: qsTr("Home"); icon.name: "home"
+                current: root.page === "home"
+                onClicked: root.pageRequested("home")
+            }
+            NavItem { text: qsTr("Music"); icon.name: "library_music"; enabled: false }
+            NavItem { text: qsTr("Videos"); icon.name: "movie"; enabled: false }
+            NavItem { text: qsTr("Anime"); icon.name: "auto_awesome"; enabled: false }
+            NavItem { text: qsTr("Playlists"); icon.name: "playlist_play"; enabled: false }
+            NavItem { text: qsTr("History"); icon.name: "history"; enabled: false }
+            NavItem { text: qsTr("Settings"); icon.name: "settings"; enabled: false }
+        }
+
+        Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
+
+        Column {
+            width: parent.width
+            spacing: Theme.xs
+
+            Text {
+                x: Theme.md
+                text: qsTr("TOOLS & PLAYBACK")
+                font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.4 }
+                color: Theme.outline
+            }
+            NavItem { compact: true; text: qsTr("Open URL"); icon.name: "link"; enabled: false }
+            NavItem { compact: true; text: qsTr("Play Queue"); icon.name: "queue_music"; enabled: false }
+            NavItem {
+                compact: true
+                text: qsTr("Video Stage"); icon.name: "smart_display"
+                enabled: root.hasVideo
+                onClicked: root.pageRequested("video")
+            }
+        }
+    }
+}

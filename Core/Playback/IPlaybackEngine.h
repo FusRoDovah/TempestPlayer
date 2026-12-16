@@ -66,11 +66,14 @@ public:
     virtual qint64 durationMs() const = 0;
     virtual double volume() const = 0;
     virtual double speed() const = 0;
+    /// True while a video track is being shown. Cover art does not count.
+    virtual bool hasVideo() const = 0;
 
 signals:
     void stateChanged(tempest::PlaybackState state);
     void positionChanged(qint64 positionMs);
     void durationChanged(qint64 durationMs);
+    void hasVideoChanged(bool hasVideo);
     /// The item played to its end. Not emitted by stop() or load().
     void finished();
     void errorOccurred(const tempest::PlaybackError &error);

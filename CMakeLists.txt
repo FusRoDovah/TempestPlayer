@@ -14,13 +14,18 @@ if(MSVC)
     add_compile_options(/W4 /utf-8)
 endif()
 
+# One root for all QML modules, so tools can resolve imports between them.
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
+
 include(cmake/Layers.cmake)
 include(CTest)
 
 add_subdirectory(third_party/mpv)
 add_subdirectory(Core)
+add_subdirectory(Application)
 add_subdirectory(Infrastructure)
 add_subdirectory(Backends/Mpv)
+add_subdirectory(Presentation)
 add_subdirectory(App)
 add_subdirectory(Prototypes/Video)
 if(BUILD_TESTING)
