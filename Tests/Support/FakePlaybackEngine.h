@@ -23,6 +23,9 @@ public:
     void setVolume(double volume) override;
     void setSpeed(double speed) override;
     void setLoudnessMode(LoudnessMode mode) override { m_loudnessMode = mode; }
+    void setEqualizer(const EqualizerGains &gains) override { m_equalizer = gains; }
+    QList<AudioDevice> audioDevices() const override { return m_audioDevices; }
+    void setAudioDevice(const QString &id) override { m_audioDevice = id; }
 
     PlaybackState state() const override { return m_state; }
     qint64 positionMs() const override { return m_positionMs; }
@@ -34,6 +37,14 @@ public:
     void advance(qint64 realTimeMs);
     std::optional<QUrl> next() const { return m_next; }
     LoudnessMode loudnessMode() const { return m_loudnessMode; }
+    EqualizerGains equalizer() const { return m_equalizer; }
+    QString audioDevice() const { return m_audioDevice; }
+    /// Plugs outputs in or out.
+    void setAudioDevices(const QList<AudioDevice> &devices)
+    {
+        m_audioDevices = devices;
+        emit audioDevicesChanged();
+    }
     void setHasVideo(bool hasVideo);
 
 private:
@@ -51,6 +62,9 @@ private:
     int m_loadId = 0;
     std::optional<QUrl> m_next;
     LoudnessMode m_loudnessMode = LoudnessMode::Off;
+    EqualizerGains m_equalizer{};
+    QList<AudioDevice> m_audioDevices;
+    QString m_audioDevice;
 };
 
 } // namespace tempest

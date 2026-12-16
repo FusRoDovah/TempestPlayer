@@ -1,5 +1,8 @@
 #pragma once
 
+#include "Playback/AudioTypes.h"
+
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -75,6 +78,13 @@ public:
     virtual void setSpeed(double speed) = 0;
 
     virtual void setLoudnessMode(LoudnessMode mode) = 0;
+    virtual void setEqualizer(const EqualizerGains &gains) = 0;
+
+    /// Empty until the outputs are known; see audioDevicesChanged().
+    virtual QList<AudioDevice> audioDevices() const = 0;
+    /// Plays through this output, or the system's default if the ID is empty.
+    /// The output must be one of audioDevices(), or there may be no sound.
+    virtual void setAudioDevice(const QString &id) = 0;
 
     virtual PlaybackState state() const = 0;
     virtual qint64 positionMs() const = 0;
@@ -90,6 +100,7 @@ signals:
     void positionChanged(qint64 positionMs);
     void durationChanged(qint64 durationMs);
     void hasVideoChanged(bool hasVideo);
+    void audioDevicesChanged();
     /// The item ended and the one from setNext() is playing now.
     void advanced();
     /// The item played to its end and nothing follows. Not emitted by stop() or

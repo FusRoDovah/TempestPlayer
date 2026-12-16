@@ -1,4 +1,6 @@
 tempest_add_layer(tempest_backend_mpv
+    EqualizerChain.cpp
+    EqualizerChain.h
     MpvHandle.cpp
     MpvHandle.h
     MpvPlaybackEngine.cpp

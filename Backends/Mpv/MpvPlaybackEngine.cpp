@@ -1,5 +1,7 @@
 #include "MpvPlaybackEngine.h"
 
+#include "EqualizerChain.h"
+
 #include <QDir>
 #include <QFileInfo>
 #include <QLoggingCategory>
@@ -14,7 +16,7 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
 
-enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack };
+enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices };
 
 // Tells replies about the next item from those about the current one.
 constexpr quint64 kNextReply = quint64(1) << 63;
@@ -53,6 +55,7 @@ MpvPlaybackEngine::MpvPlaybackEngine(MpvHandle mpv, QObject *parent)
     mpv_observe_property(m_mpv.get(), Pause, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv.get(), PausedForCache, "paused-for-cache", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv.get(), VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
+    mpv_observe_property(m_mpv.get(), AudioDevices, "audio-device-list", MPV_FORMAT_NODE);
     mpv_request_log_messages(m_mpv.get(), "warn");
     mpv_set_wakeup_callback(
         m_mpv.get(),
@@ -100,6 +103,7 @@ void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
     setFlag("pause", m_paused);
     const QByteArray start = "start=" + QByteArray::number(std::max<qint64>(0, options.startMs) / 1000.0, 'f', 3);
     command({"loadfile", mpvTarget(source), "replace", "-1", start}, m_loadId);
+    storeEqualizer();
 }
 
 void MpvPlaybackEngine::setNext(const std::optional<QUrl> &source)
@@ -140,6 +144,7 @@ void MpvPlaybackEngine::seek(qint64 positionMs)
     if (m_durationMs >= 0)
         positionMs = std::min(positionMs, m_durationMs);
     m_seeking = true;
+    storeEqualizer();
     command({"seek", QByteArray::number(positionMs / 1000.0, 'f', 3), "absolute+exact"});
     setPosition(positionMs);
 }
@@ -159,8 +164,72 @@ void MpvPlaybackEngine::setSpeed(double speed)
 
 void MpvPlaybackEngine::setLoudnessMode(LoudnessMode mode)
 {
-    const char *value = mode == LoudnessMode::Track ? "track" : mode == LoudnessMode::Album ? "album" : "no";
-    mpv_set_property_async(m_mpv.get(), 0, "replaygain", MPV_FORMAT_STRING, &value);
+    setText("replaygain", mode == LoudnessMode::Track ? "track" : mode == LoudnessMode::Album ? "album" : "no");
+}
+
+void MpvPlaybackEngine::setEqualizer(const EqualizerGains &gains)
+{
+    if (gains == m_equalizer)
+        return;
+    m_equalizer = gains;
+    m_equalizerStored = false;
+    if (!m_loaded)
+        return storeEqualizer();
+    if (!m_hasEqualizer) {
+        // Adding it with all bands at zero is inaudible.
+        setText("af", equalizerFilter({}));
+        m_hasEqualizer = true;
+    }
+    adjustEqualizer();
+}
+
+void MpvPlaybackEngine::adjustEqualizer()
+{
+    for (const QList<QByteArray> &change : equalizerCommands(m_equalizer))
+        command(change);
+}
+
+void MpvPlaybackEngine::storeEqualizer()
+{
+    if (m_equalizerStored)
+        return;
+    m_equalizerStored = true;
+    m_hasEqualizer = m_equalizer != EqualizerGains{};
+    setText("af", m_hasEqualizer ? equalizerFilter(m_equalizer) : QByteArray());
+}
+
+void MpvPlaybackEngine::setAudioDevice(const QString &id)
+{
+    setText("audio-device", id.isEmpty() ? QByteArrayLiteral("auto") : id.toUtf8());
+}
+
+void MpvPlaybackEngine::readAudioDevices(const mpv_node &list)
+{
+    QList<AudioDevice> devices;
+    if (list.format == MPV_FORMAT_NODE_ARRAY) {
+        for (int i = 0; i < list.u.list->num; ++i) {
+            const mpv_node &entry = list.u.list->values[i];
+            if (entry.format != MPV_FORMAT_NODE_MAP)
+                continue;
+            AudioDevice device;
+            for (int field = 0; field < entry.u.list->num; ++field) {
+                const mpv_node &value = entry.u.list->values[field];
+                if (value.format != MPV_FORMAT_STRING)
+                    continue;
+                if (std::strcmp(entry.u.list->keys[field], "name") == 0)
+                    device.id = QString::fromUtf8(value.u.string);
+                else if (std::strcmp(entry.u.list->keys[field], "description") == 0)
+                    device.name = QString::fromUtf8(value.u.string);
+            }
+            // Leaves out "auto" and outputs of drivers that are not in use.
+            if (device.id.startsWith(u"wasapi/"))
+                devices.append(device);
+        }
+    }
+    if (devices == m_audioDevices)
+        return;
+    m_audioDevices = devices;
+    emit audioDevicesChanged();
 }
 
 void MpvPlaybackEngine::processEvents()
@@ -205,6 +274,8 @@ void MpvPlaybackEngine::handleFileLoaded()
     if (m_startedEntry != m_expectedEntry)
         return;
     m_loaded = true;
+    if (!m_equalizerStored)
+        adjustEqualizer();
     updateLoadedState();
     // mpv reports no change if two items in a row have the same value.
     requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);
@@ -237,6 +308,10 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
         break;
     case VideoTrack:
         setHasVideo(hasValue && m_startedEntry == m_expectedEntry);
+        break;
+    case AudioDevices:
+        if (hasValue)
+            readAudioDevices(*static_cast<mpv_node *>(property.data));
         break;
     default:
         break;
@@ -345,6 +420,12 @@ void MpvPlaybackEngine::setFlag(const char *property, bool value)
 {
     int flag = value;
     mpv_set_property_async(m_mpv.get(), 0, property, MPV_FORMAT_FLAG, &flag);
+}
+
+void MpvPlaybackEngine::setText(const char *property, const QByteArray &value)
+{
+    const char *text = value.constData();
+    mpv_set_property_async(m_mpv.get(), 0, property, MPV_FORMAT_STRING, &text);
 }
 
 void MpvPlaybackEngine::setState(PlaybackState state)

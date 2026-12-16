@@ -21,6 +21,9 @@ public:
     void setVolume(double volume) override;
     void setSpeed(double speed) override;
     void setLoudnessMode(LoudnessMode mode) override;
+    void setEqualizer(const EqualizerGains &gains) override;
+    QList<AudioDevice> audioDevices() const override { return m_audioDevices; }
+    void setAudioDevice(const QString &id) override;
 
     PlaybackState state() const override { return m_state; }
     qint64 positionMs() const override { return m_positionMs; }
@@ -39,10 +42,16 @@ private:
     void fail(PlaybackErrorKind kind, const QString &message);
     void unload(PlaybackState state);
     void updateLoadedState();
+    /// Makes new files start with the current equalizer. Clicks if something
+    /// is playing, so it waits for a moment that interrupts the sound anyway.
+    void storeEqualizer();
+    void adjustEqualizer();
+    void readAudioDevices(const mpv_node &list);
 
     void command(const QList<QByteArray> &arguments, quint64 replyId = 0);
     void requestProperty(quint64 id, const char *name, mpv_format format);
     void setFlag(const char *property, bool value);
+    void setText(const char *property, const QByteArray &value);
 
     void setState(PlaybackState state);
     void setPosition(qint64 positionMs);
@@ -56,6 +65,11 @@ private:
     double m_volume = 1.0;
     double m_speed = 1.0;
     bool m_hasVideo = false;
+    QList<AudioDevice> m_audioDevices;
+
+    EqualizerGains m_equalizer{};
+    bool m_hasEqualizer = false;    ///< mpv's filter exists, perhaps set to zero.
+    bool m_equalizerStored = true;  ///< New files start with m_equalizer.
 
     // mpv works asynchronously, so events about an earlier file can still
     // arrive after load() or stop(). These identify the file that counts.

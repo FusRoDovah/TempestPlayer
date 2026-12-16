@@ -6,6 +6,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <numbers>
@@ -17,15 +18,15 @@ namespace {
 constexpr int kRate = 44100;
 
 /// A tone whose phase depends only on the sample's number.
-QList<qint16> tone(int first, int count)
+QList<qint16> tone(int first, int count, double frequency = 441.7, int rate = kRate)
 {
     QList<qint16> samples(count);
     for (int i = 0; i < count; ++i)
-        samples[i] = static_cast<qint16>(std::lround(12000 * std::sin(2 * std::numbers::pi * 441.7 * (first + i) / kRate)));
+        samples[i] = static_cast<qint16>(std::lround(12000 * std::sin(2 * std::numbers::pi * frequency * (first + i) / rate)));
     return samples;
 }
 
-QUrl writeWav(const QString &path, const QList<qint16> &samples)
+QUrl writeWav(const QString &path, const QList<qint16> &samples, int rate = kRate)
 {
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly))
@@ -36,11 +37,10 @@ QUrl writeWav(const QString &path, const QList<qint16> &samples)
     out.writeRawData("RIFF", 4);
     out << quint32(36 + bytes);
     out.writeRawData("WAVEfmt ", 8);
-    out << quint32(16) << quint16(1) << quint16(1) << quint32(kRate) << quint32(kRate * 2) << quint16(2) << quint16(16);
+    out << quint32(16) << quint16(1) << quint16(1) << quint32(rate) << quint32(rate * 2) << quint16(2) << quint16(16);
     out.writeRawData("data", 4);
     out << bytes;
-    for (const qint16 sample : samples)
-        out << sample;
+    file.write(reinterpret_cast<const char *>(samples.constData()), bytes); // Windows is little-endian.
     return QUrl::fromLocalFile(path);
 }
 
@@ -103,6 +103,82 @@ private slots:
         for (qsizetype i = 0; i < output.size(); ++i)
             worst = std::max(worst, std::abs(output.at(i) - expected.at(i)));
         QVERIFY2(worst <= 2, qPrintable(QStringLiteral("Off by up to %1").arg(worst)));
+    }
+
+    /// Plays a tone through the equalizer and returns how much it changed.
+    static double changeDb(double frequency, const EqualizerGains &gains, int rate = kRate)
+    {
+        QTemporaryDir dir;
+        const QList<qint16> original = tone(0, rate * 4, frequency, rate);
+        const QString captured = dir.filePath(QStringLiteral("captured.raw"));
+        {
+            MpvPlaybackEngine engine(capturingMpv(captured));
+            QSignalSpy finished(&engine, &IPlaybackEngine::finished);
+            engine.setEqualizer(gains);
+            engine.load(writeWav(dir.filePath(QStringLiteral("tone.wav")), original, rate));
+            [&] { QTRY_COMPARE(finished.count(), 1); }();
+        }
+        const auto level = [](const QList<qint16> &samples) {
+            double sum = 0;
+            for (const qint16 sample : samples)
+                sum += double(sample) * sample;
+            return samples.isEmpty() ? 0 : std::sqrt(sum / double(samples.size()));
+        };
+        return 20 * std::log10(level(readSamples(captured)) / level(original));
+    }
+
+    void equalizes()
+    {
+        const auto isAbout = [](double actual, double expected) { return std::abs(actual - expected) < 0.3; };
+        EqualizerGains gains{};
+        gains[5] = -12; // 1 kHz
+        QVERIFY(isAbout(changeDb(1000, gains), -12));
+        QVERIFY(isAbout(changeDb(62, gains), 0));
+        // A raised band stays where it is and the others get quieter.
+        gains[5] = 9;
+        QVERIFY(isAbout(changeDb(1000, gains), 0));
+        QVERIFY(isAbout(changeDb(62, gains), -9));
+        // Files with a low sample rate lack the highest bands.
+        QVERIFY(isAbout(changeDb(1000, gains, 8000), 0));
+    }
+
+    /// Moving the bands while music plays must not click or lose anything.
+    void equalizesSmoothlyWhilePlaying()
+    {
+        QTemporaryDir dir;
+        const QString captured = dir.filePath(QStringLiteral("captured.raw"));
+        constexpr int firstLength = 20'000'001;
+        constexpr int total = firstLength + 300'007;
+        {
+            MpvPlaybackEngine engine(capturingMpv(captured));
+            QSignalSpy advanced(&engine, &IPlaybackEngine::advanced);
+            QSignalSpy finished(&engine, &IPlaybackEngine::finished);
+            engine.load(writeWav(dir.filePath(QStringLiteral("1.wav")), tone(0, firstLength)), {.startPaused = true});
+            QTRY_COMPARE(engine.state(), PlaybackState::Paused);
+            engine.setNext(writeWav(dir.filePath(QStringLiteral("2.wav")), tone(firstLength, total - firstLength)));
+            engine.play();
+            for (int i = 1; i <= 20 && advanced.isEmpty(); ++i) {
+                EqualizerGains gains{};
+                gains[4] = -0.5 * i; // 500 Hz, close to the tone
+                engine.setEqualizer(gains);
+                QTest::qWait(1);
+            }
+            QVERIFY(advanced.isEmpty()); // Otherwise the file is too short.
+            QTRY_COMPARE(finished.count(), 1);
+            QCOMPARE(advanced.count(), 1);
+        }
+        const QList<qint16> output = readSamples(captured);
+        QCOMPARE(output.size(), total);
+        const auto loudest = [&](qsizetype from) {
+            return *std::max_element(output.cbegin() + from, output.cbegin() + from + 1000);
+        };
+        QVERIFY(loudest(0) > 11'900);
+        QVERIFY(loudest(firstLength - 5000) < 5'000);
+        // A smooth tone bends little from one sample to the next.
+        int sharpest = 0;
+        for (qsizetype i = 1; i < firstLength - 1; ++i)
+            sharpest = std::max(sharpest, std::abs(output.at(i + 1) - 2 * output.at(i) + output.at(i - 1)));
+        QVERIFY2(sharpest < 150, qPrintable(QString::number(sharpest)));
     }
 
     /// The fixture asks for -2.4 dB.
