@@ -1,6 +1,6 @@
 # TempestPlayer
 
-A local-first music and video player for Windows 10 and 11. Early development: there is nothing to use yet.
+A local-first music and video player for Windows 10 and 11. Early development: it plays music and video files and lists your music folders by artist, album, genre and track. There is no release to download yet.
 
 The design and roadmap are in [docs/PLAN.md](docs/PLAN.md).
 
@@ -25,7 +25,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`.
+To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`. Use `--data-folder <folder>` to keep test data away from your own library.
 
 ## Plugins
 

@@ -5,6 +5,7 @@ Rectangle {
     id: root
 
     required property PlaybackController player
+    required property url artwork
     signal expandRequested()
 
     implicitHeight: 72
@@ -22,22 +23,29 @@ Rectangle {
             Layout.maximumWidth: 256
             spacing: Theme.md
 
-            Rectangle {
+            CoverArt {
                 implicitWidth: 40; implicitHeight: 40
-                radius: Theme.radius
                 color: Theme.selected
-                Icon {
-                    anchors.centerIn: parent
-                    name: root.player.hasVideo ? "movie" : "album"
-                    color: Theme.accent
-                }
+                source: root.artwork
+                placeholder: root.player.hasVideo ? "movie" : "album"
             }
-            Text {
+            Column {
                 Layout.fillWidth: true
-                text: root.player.title
-                elide: Text.ElideRight
-                font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
-                color: Theme.text
+                Text {
+                    width: parent.width
+                    text: root.player.title
+                    elide: Text.ElideRight
+                    font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
+                    color: Theme.text
+                }
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    text: root.player.artist
+                    elide: Text.ElideRight
+                    font { family: Theme.body; pixelSize: 12 }
+                    color: Theme.textMuted
+                }
             }
         }
 
@@ -50,15 +58,14 @@ Rectangle {
             Row {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: Theme.md
-                // Previous and next arrive with the play queue.
-                IconButton { anchors.verticalCenter: parent.verticalCenter; label: qsTr("Previous"); icon.name: "skip_previous"; enabled: false }
+                IconButton { anchors.verticalCenter: parent.verticalCenter; label: qsTr("Previous"); icon.name: "skip_previous"; onClicked: root.player.previous() }
                 IconButton {
                     primary: true
                     label: root.player.playing ? qsTr("Pause") : qsTr("Play")
                     icon.name: root.player.playing ? "pause" : "play_arrow"
                     onClicked: root.player.togglePlay()
                 }
-                IconButton { anchors.verticalCenter: parent.verticalCenter; label: qsTr("Next"); icon.name: "skip_next"; enabled: false }
+                IconButton { anchors.verticalCenter: parent.verticalCenter; label: qsTr("Next"); icon.name: "skip_next"; enabled: root.player.hasNext; onClicked: root.player.next() }
             }
             RowLayout {
                 Layout.fillWidth: true

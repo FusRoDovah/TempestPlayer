@@ -17,6 +17,9 @@ target_link_libraries(tempest_player PRIVATE
     Qt6::Quick
     tempest_logging
     tempest_settings
+    tempest_database
+    tempest_media_io
+    tempest_filesystem
     tempest_application
     tempest_presentation
     tempest_presentationplugin

@@ -60,12 +60,20 @@ Rectangle {
                 current: root.page === "home"
                 onClicked: root.pageRequested("home")
             }
-            NavItem { text: qsTr("Music"); icon.name: "library_music"; enabled: false }
+            NavItem {
+                text: qsTr("Music"); icon.name: "library_music"
+                current: root.page === "music"
+                onClicked: root.pageRequested("music")
+            }
             NavItem { text: qsTr("Videos"); icon.name: "movie"; enabled: false }
             NavItem { text: qsTr("Anime"); icon.name: "auto_awesome"; enabled: false }
             NavItem { text: qsTr("Playlists"); icon.name: "playlist_play"; enabled: false }
             NavItem { text: qsTr("History"); icon.name: "history"; enabled: false }
-            NavItem { text: qsTr("Settings"); icon.name: "settings"; enabled: false }
+            NavItem {
+                text: qsTr("Settings"); icon.name: "settings"
+                current: root.page === "settings"
+                onClicked: root.pageRequested("settings")
+            }
         }
 
         Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }

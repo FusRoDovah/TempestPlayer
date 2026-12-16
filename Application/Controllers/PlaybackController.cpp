@@ -27,7 +27,12 @@ PlaybackController::PlaybackController(IPlaybackEngine &engine, ISettingsStore &
     connect(&engine, &IPlaybackEngine::positionChanged, this, &PlaybackController::positionChanged);
     connect(&engine, &IPlaybackEngine::durationChanged, this, &PlaybackController::durationChanged);
     connect(&engine, &IPlaybackEngine::hasVideoChanged, this, &PlaybackController::hasVideoChanged);
-    connect(&engine, &IPlaybackEngine::finished, this, &PlaybackController::finished);
+    connect(&engine, &IPlaybackEngine::finished, this, [this] {
+        if (hasNext())
+            next();
+        else
+            emit finished();
+    });
     connect(&engine, &IPlaybackEngine::errorOccurred, this, [this](const PlaybackError &error) {
         switch (error.kind) {
         case PlaybackErrorKind::NotFound:
@@ -79,10 +84,48 @@ void PlaybackController::setSpeed(double speed)
 
 void PlaybackController::open(const QUrl &source)
 {
+    m_list.clear();
+    m_index = -1;
+    load(source, titleFor(source), {});
+}
+
+void PlaybackController::playTracks(const QList<TrackItem> &tracks, qsizetype index)
+{
+    if (index < 0 || index >= tracks.size())
+        return;
+    m_list = tracks;
+    playAt(index);
+}
+
+void PlaybackController::next()
+{
+    if (hasNext())
+        playAt(m_index + 1);
+}
+
+void PlaybackController::previous()
+{
+    constexpr qint64 justBeganMs = 3000;
+    if (m_index > 0 && m_engine.positionMs() <= justBeganMs)
+        playAt(m_index - 1);
+    else
+        seek(0);
+}
+
+void PlaybackController::playAt(qsizetype index)
+{
+    m_index = index;
+    const TrackItem &track = m_list.at(index);
+    load(QUrl::fromLocalFile(track.path), track.title, track);
+}
+
+void PlaybackController::load(const QUrl &source, const QString &title, const TrackItem &track)
+{
     m_source = source;
-    m_title = titleFor(source);
+    m_title = title;
+    m_current = track;
     setErrorText({});
-    emit titleChanged();
+    emit mediaChanged();
     m_engine.load(source);
 }
 
@@ -99,7 +142,7 @@ void PlaybackController::togglePlay()
     case PlaybackState::Stopped:
     case PlaybackState::Failed:
         if (hasMedia())
-            open(m_source);
+            load(QUrl(m_source), QString(m_title), TrackItem(m_current));
     }
 }
 

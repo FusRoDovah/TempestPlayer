@@ -1,4 +1,5 @@
 tempest_add_layer(tempest_core
+    Library/IFolderWatcher.h
     Library/ILibraryStore.h
     Library/IMediaFiles.h
     Library/LibraryTypes.h

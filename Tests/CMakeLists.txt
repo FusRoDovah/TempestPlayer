@@ -17,6 +17,13 @@ tempest_add_test(tst_database LIBRARIES tempest_database)
 tempest_add_test(tst_mediafiles LIBRARIES tempest_media_io Qt6::Gui)
 target_compile_definitions(tst_mediafiles PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 tempest_add_test(tst_library LIBRARIES tempest_application tempest_database)
+tempest_add_test(tst_librarycontroller
+    LIBRARIES tempest_application tempest_database tempest_media_io Qt6::Gui
+)
+target_compile_definitions(tst_librarycontroller PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
+if(WIN32)
+    tempest_add_test(tst_folderwatcher LIBRARIES tempest_filesystem)
+endif()
 tempest_add_test(tst_fakeengine
     SOURCES EngineContract.cpp Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_core
@@ -32,8 +39,9 @@ tempest_add_test(tst_playbackcontroller
 )
 tempest_add_test(tst_shell
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
-    LIBRARIES tempest_presentation tempest_presentationplugin tempest_settings
+    LIBRARIES tempest_presentation tempest_presentationplugin tempest_settings tempest_database tempest_media_io
 )
+target_compile_definitions(tst_shell PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 set_property(TEST tst_shell APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts")
 if(WIN32)
     tempest_add_test(tst_secrets LIBRARIES tempest_platform_win)

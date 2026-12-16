@@ -54,6 +54,52 @@ private slots:
         QTRY_COMPARE(engine.state(), PlaybackState::Playing);
     }
 
+    void playsTracksInOrder()
+    {
+        FakePlaybackEngine engine;
+        MemorySettings settings;
+        PlaybackController controller(engine, settings);
+        int finished = 0;
+        connect(&controller, &PlaybackController::finished, this, [&] { ++finished; });
+        const QString path = QCoreApplication::applicationFilePath();
+        const QList<TrackItem> tracks{
+            {.id = QStringLiteral("a"), .title = QStringLiteral("A"), .artist = QStringLiteral("Rimuru"), .path = path},
+            {.id = QStringLiteral("b"), .title = QStringLiteral("B"), .path = path},
+            {.id = QStringLiteral("c"), .title = QStringLiteral("C"), .path = path},
+        };
+        controller.playTracks(tracks, 7); // Out of range: no effect.
+        QVERIFY(!controller.hasMedia());
+
+        controller.playTracks(tracks, 0);
+        QCOMPARE(controller.artist(), QStringLiteral("Rimuru"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        engine.advance(60'000);
+        QCOMPARE(controller.trackId(), QStringLiteral("b"));
+        QCOMPARE(finished, 0);
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+
+        engine.advance(5000);
+        controller.previous(); // Starts over first, then goes back.
+        QCOMPARE(controller.trackId(), QStringLiteral("b"));
+        QCOMPARE(engine.positionMs(), 0);
+        controller.previous();
+        QCOMPARE(controller.trackId(), QStringLiteral("a"));
+        controller.next();
+        controller.next();
+        QCOMPARE(controller.trackId(), QStringLiteral("c"));
+        QVERIFY(!controller.hasNext());
+        controller.next();
+        QCOMPARE(controller.trackId(), QStringLiteral("c"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        engine.advance(60'000);
+        QCOMPARE(finished, 1);
+
+        controller.playTracks(tracks, 0);
+        controller.open(existingFile()); // A single file replaces the list.
+        QVERIFY(!controller.hasNext());
+        QVERIFY(controller.trackId().isEmpty());
+    }
+
     void seeksRelatively()
     {
         FakePlaybackEngine engine;

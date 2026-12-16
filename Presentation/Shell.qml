@@ -6,6 +6,7 @@ Item {
     id: root
 
     required property PlaybackController player
+    required property LibraryController library
     property bool fullscreen: false
     property string page: "home"
     /// Where the video picture belongs right now. It stays loaded, hidden
@@ -62,18 +63,44 @@ Item {
         height: parent.height
         page: root.page
         hasVideo: root.player.hasVideo
-        onPageRequested: page => root.page = page
+        onPageRequested: page => {
+            root.page = page;
+            root.forceActiveFocus();
+        }
+    }
+    Item {
+        id: pageArea
+        anchors {
+            left: sidebar.right; right: parent.right
+            top: parent.top; bottom: miniPlayer.visible ? miniPlayer.top : parent.bottom
+        }
     }
     HomePage {
         visible: root.page === "home"
-        anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: miniPlayer.top }
+        anchors.fill: pageArea
+        hasMusic: root.library.trackTotal > 0
         onOpenRequested: fileDialog.open()
+        onMusicRequested: root.page = "music"
+    }
+    MusicPage {
+        visible: root.page === "music"
+        anchors.fill: pageArea
+        library: root.library
+        player: root.player
+        onAddFolderRequested: folderDialog.open()
+    }
+    SettingsPage {
+        visible: root.page === "settings"
+        anchors.fill: pageArea
+        library: root.library
+        onAddFolderRequested: folderDialog.open()
     }
     MiniPlayer {
         id: miniPlayer
         visible: root.page !== "video" && root.player.hasMedia
         anchors { left: sidebar.right; right: parent.right; bottom: parent.bottom }
         player: root.player
+        artwork: root.library.artworkUrl(root.player.artworkKey)
         onExpandRequested: root.page = "video"
     }
     VideoPage {
@@ -87,7 +114,7 @@ Item {
     }
 
     Rectangle {
-        visible: root.player.errorText !== ""
+        visible: errorLabel.text !== ""
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 }
         width: Math.min(errorLabel.implicitWidth + 2 * Theme.md, parent.width - 2 * Theme.lg)
         height: errorLabel.height + 2 * Theme.sm
@@ -98,7 +125,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, root.width - 2 * Theme.lg - 2 * Theme.md)
             wrapMode: Text.Wrap
-            text: root.player.errorText
+            text: root.player.errorText || root.library.errorText
             font { family: Theme.body; pixelSize: 14 }
             color: Theme.textOnError
             Accessible.role: Accessible.AlertMessage
@@ -118,6 +145,11 @@ Item {
             color: "#3300E5FF"
             border { width: 2; color: Theme.accent }
         }
+    }
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Choose a music folder")
+        onAccepted: root.library.addFolder(selectedFolder)
     }
     FileDialog {
         id: fileDialog

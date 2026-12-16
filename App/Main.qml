@@ -6,6 +6,7 @@ Window {
     id: window
 
     required property PlaybackController player
+    required property LibraryController library
 
     width: 1280
     height: 800
@@ -21,6 +22,7 @@ Window {
         id: shell
         anchors.fill: parent
         player: window.player
+        library: window.library
         fullscreen: window.visibility === Window.FullScreen
         onFullscreenRequested: fullscreen => {
             if (fullscreen === shell.fullscreen)
