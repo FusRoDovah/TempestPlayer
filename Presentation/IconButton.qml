@@ -8,6 +8,7 @@ T.AbstractButton {
     required property string label // For tooltips and screen readers.
     property bool primary: false
     property int iconSize: 18
+    property bool active: false ///< Switched on.
 
     implicitWidth: primary ? 36 : 28
     implicitHeight: implicitWidth
@@ -26,8 +27,8 @@ T.AbstractButton {
             anchors.centerIn: parent
             name: root.icon.name
             size: root.iconSize
-            filled: root.primary
-            color: root.primary ? Theme.textOnAccent : root.hovered ? Theme.text : Theme.textMuted
+            filled: root.primary || root.active
+            color: root.primary ? Theme.textOnAccent : root.active ? Theme.accent : root.hovered ? Theme.text : Theme.textMuted
         }
     }
 }

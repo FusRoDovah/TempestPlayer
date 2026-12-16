@@ -8,7 +8,8 @@ T.AbstractButton {
     property bool highlighted: false
     property bool primary: false ///< The main action of a page.
     property bool large: false
-    readonly property color contentColor: primary ? Theme.textOnAccent : highlighted ? Theme.textOnSelected : Theme.text
+    property bool danger: false
+    readonly property color contentColor: primary ? Theme.textOnAccent : danger ? Theme.danger : highlighted ? Theme.textOnSelected : Theme.text
 
     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
     implicitHeight: large ? 36 : 28
@@ -20,9 +21,9 @@ T.AbstractButton {
 
     background: Rectangle {
         radius: Theme.radius
-        color: root.primary ? Theme.accent : root.highlighted ? Theme.selected : Theme.surfaceHigh
+        color: root.primary ? Theme.accent : root.danger ? Theme.dangerSurface : root.highlighted ? Theme.selected : Theme.surfaceHigh
         border.color: root.hovered || root.visualFocus ? (root.primary ? Theme.text : Theme.accent)
-                    : root.primary ? Theme.accent
+                    : root.primary ? Theme.accent : root.danger ? Theme.dangerOutline
                     : root.highlighted ? Theme.selected : Theme.outlineVariant
         Behavior on border.color { ColorAnimation { duration: Theme.stateChange } }
     }
@@ -32,7 +33,8 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             name: root.icon.name
             size: root.large ? 18 : 16
-            color: root.primary || root.highlighted ? root.contentColor : Theme.accent
+            visible: name !== ""
+            color: root.primary || root.danger || root.highlighted ? root.contentColor : Theme.accent
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter

@@ -2,8 +2,8 @@
 
 #include "Controllers/LibraryController.h"
 #include "MediaFiles.h"
-#include "Migrator.h"
-#include "SqliteLibraryStore.h"
+#include "Services/StoreRunner.h"
+#include "SqliteStore.h"
 
 #include <QTemporaryDir>
 
@@ -21,15 +21,12 @@ struct TestLibraryServices {
     ArtworkCache artwork{dir.filePath(QStringLiteral("artwork"))};
     MediaFiles files{artwork};
     Watcher watcher;
+    StoreRunner runner{[path = dir.filePath(QStringLiteral("library.db"))] { return std::make_unique<SqliteStore>(path); }};
 
     LibraryController::Services services()
     {
         return {
-            .openStore = [path = dir.filePath(QStringLiteral("library.db"))]() -> std::unique_ptr<ILibraryStore> {
-                Database database(path);
-                migrate(database, builtInMigrations());
-                return std::make_unique<SqliteLibraryStore>(path);
-            },
+            .runner = runner,
             .files = files,
             .watcher = watcher,
             .artworkUrl = [this](const QString &key) { return QUrl::fromLocalFile(artwork.pathFor(key)); },

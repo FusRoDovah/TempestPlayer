@@ -17,6 +17,9 @@ QtObject {
     readonly property color textOnSelected: "#D2F7FF"
     readonly property color success: "#34D399"
     readonly property color warning: "#FEC931"
+    readonly property color danger: "#F87171"
+    readonly property color dangerSurface: "#3D93000A"
+    readonly property color dangerOutline: "#80F87171"
     readonly property color errorContainer: "#93000A"
     readonly property color textOnError: "#FFDAD6"
 

@@ -1,6 +1,5 @@
-#include "Migrator.h"
 #include "Services/LibraryScanner.h"
-#include "SqliteLibraryStore.h"
+#include "SqliteStore.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -46,7 +45,8 @@ class TestLibrary : public QObject {
     Q_OBJECT
 
     std::unique_ptr<QTemporaryDir> m_dir;
-    std::unique_ptr<SqliteLibraryStore> m_store;
+    std::unique_ptr<SqliteStore> m_database;
+    ILibraryStore *m_store = nullptr;
     TextFiles m_files;
 
     QString path(const QString &name) const { return m_dir->filePath(QStringLiteral("Music/") + name); }
@@ -82,10 +82,8 @@ private slots:
     void init()
     {
         m_dir = std::make_unique<QTemporaryDir>();
-        const QString database = m_dir->filePath(QStringLiteral("library.db"));
-        Database db(database);
-        migrate(db, builtInMigrations());
-        m_store = std::make_unique<SqliteLibraryStore>(database);
+        m_database = std::make_unique<SqliteStore>(m_dir->filePath(QStringLiteral("library.db")));
+        m_store = &m_database->library();
         QVERIFY(QDir().mkpath(path({})));
         m_store->addFolder(path({}));
         m_files.filesRead = 0;
@@ -93,7 +91,7 @@ private slots:
 
     void cleanup()
     {
-        m_store.reset();
+        m_database.reset();
         m_dir.reset();
     }
 

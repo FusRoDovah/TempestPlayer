@@ -2,7 +2,10 @@ tempest_add_layer(tempest_core
     Library/IFolderWatcher.h
     Library/ILibraryStore.h
     Library/IMediaFiles.h
+    Library/IStore.h
+    Library/IUserStore.h
     Library/LibraryTypes.h
+    Library/UserTypes.h
     Models/EntityId.cpp
     Models/EntityId.h
     Playback/IPlaybackEngine.cpp

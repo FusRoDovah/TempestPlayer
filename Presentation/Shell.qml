@@ -7,6 +7,8 @@ Item {
 
     required property PlaybackController player
     required property LibraryController library
+    required property PlaylistController playlists
+    required property HistoryController history
     property bool fullscreen: false
     property string page: "home"
     /// Where the video picture belongs right now. It stays loaded, hidden
@@ -14,6 +16,10 @@ Item {
     readonly property Item videoHost: page === "video" ? videoPage.stage : hiddenHost
 
     signal fullscreenRequested(bool fullscreen)
+
+    function askForPlaylist(trackIds: var): void {
+        nameDialog.ask(qsTr("New playlist"), qsTr("Create"), "", name => root.playlists.create(name, trackIds));
+    }
 
     focus: true
     Keys.onPressed: event => {
@@ -78,15 +84,44 @@ Item {
     HomePage {
         visible: root.page === "home"
         anchors.fill: pageArea
-        hasMusic: root.library.trackTotal > 0
+        library: root.library
+        history: root.history
         onOpenRequested: fileDialog.open()
-        onMusicRequested: root.page = "music"
+        onPageRequested: page => root.page = page
+        onSearchRequested: text => {
+            root.library.searchText = text;
+            root.page = "music";
+        }
+    }
+    PlaylistsPage {
+        visible: root.page === "playlists"
+        anchors.fill: pageArea
+        playlists: root.playlists
+        library: root.library
+        player: root.player
+        nameDialog: nameDialog
+        confirmDialog: confirmDialog
+        onMenuRequested: (trackIds, position) => trackMenu.openFor(trackIds, position)
+    }
+    HistoryPage {
+        visible: root.page === "history"
+        anchors.fill: pageArea
+        history: root.history
+        confirmDialog: confirmDialog
+    }
+    QueuePage {
+        visible: root.page === "queue"
+        anchors.fill: pageArea
+        player: root.player
+        onSaveRequested: trackIds => root.askForPlaylist(trackIds)
     }
     MusicPage {
         visible: root.page === "music"
         anchors.fill: pageArea
         library: root.library
         player: root.player
+        playlists: root.playlists
+        onMenuRequested: (trackIds, position) => trackMenu.openFor(trackIds, position)
         onAddFolderRequested: folderDialog.open()
     }
     SettingsPage {
@@ -100,6 +135,8 @@ Item {
         visible: root.page !== "video" && root.player.hasMedia
         anchors { left: sidebar.right; right: parent.right; bottom: parent.bottom }
         player: root.player
+        playlists: root.playlists
+        onQueueRequested: root.page = "queue"
         artwork: root.library.artworkUrl(root.player.artworkKey)
         onExpandRequested: root.page = "video"
     }
@@ -131,6 +168,22 @@ Item {
             Accessible.role: Accessible.AlertMessage
             Accessible.name: text
         }
+    }
+
+    NameDialog { id: nameDialog }
+    ConfirmDialog { id: confirmDialog }
+    TrackMenu {
+        id: trackMenu
+        playlists: root.playlists
+        onNewPlaylistRequested: trackIds => root.askForPlaylist(trackIds)
+    }
+    Toast {
+        id: toast
+        anchors { horizontalCenter: pageArea.horizontalCenter; bottom: pageArea.bottom; bottomMargin: Theme.md }
+    }
+    Connections {
+        target: root.playlists
+        function onNotice(text) { toast.show(text); }
     }
 
     DropArea {

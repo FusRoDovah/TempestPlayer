@@ -8,7 +8,9 @@ Item {
 
     required property LibraryController library
     required property PlaybackController player
+    required property PlaylistController playlists
     signal addFolderRequested()
+    signal menuRequested(var trackIds, point position)
 
     readonly property bool showsTracks: library.view === LibraryController.Tracks
     readonly property bool hasFolders: library.folders.length > 0
@@ -23,6 +25,14 @@ Item {
             parts.push(year);
         parts.push(trackCount === 1 ? qsTr("1 track") : qsTr("%1 tracks").arg(trackCount));
         return parts.join(" · ");
+    }
+
+    Connections {
+        target: root.library
+        function onFilterChanged() {
+            search.text = root.library.searchText;
+            formats.currentIndex = Math.max(0, formats.indexOfValue(root.library.format));
+        }
     }
 
     // A click outside the search field gives the keyboard back to playback.
@@ -198,12 +208,29 @@ Item {
                         }
                     }
                 }
-                ActionButton {
-                    large: true
-                    primary: true
-                    text: root.library.view === LibraryController.Albums ? qsTr("Play Album") : qsTr("Play All")
-                    icon.name: "play_arrow"
-                    onClicked: root.library.play(0)
+                Row {
+                    spacing: Theme.sm
+                    ActionButton {
+                        large: true
+                        primary: true
+                        text: root.library.view === LibraryController.Albums ? qsTr("Play Album") : qsTr("Play All")
+                        icon.name: "play_arrow"
+                        onClicked: root.library.play(-1)
+                    }
+                    ActionButton {
+                        large: true
+                        visible: panel.width >= 300
+                        text: qsTr("Queue All")
+                        icon.name: "playlist_add"
+                        onClicked: root.playlists.enqueue(root.library.trackIds(), false)
+                    }
+                    SquareButton {
+                        id: menuButton
+                        implicitWidth: 36; implicitHeight: 36
+                        label: qsTr("More")
+                        icon.name: "more_vert"
+                        onClicked: root.menuRequested(root.library.trackIds(), menuButton.mapToItem(null, 0, menuButton.height))
+                    }
                 }
                 ListView {
                     id: trackColumn
@@ -217,6 +244,7 @@ Item {
                         width: trackColumn.width - (trackColumn.contentHeight > trackColumn.height ? Theme.sm : 0)
                         current: root.player.trackId === trackId
                         onClicked: root.library.play(index)
+                        onMenuRequested: position => root.menuRequested([trackId], position)
                     }
                 }
             }
@@ -236,6 +264,7 @@ Item {
                 wide: true
                 current: root.player.trackId === trackId
                 onClicked: root.library.play(index)
+                onMenuRequested: position => root.menuRequested([trackId], position)
             }
         }
     }

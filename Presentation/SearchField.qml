@@ -4,6 +4,8 @@ import QtQuick.Templates as T
 T.TextField {
     id: root
 
+    property string iconName: "search"
+
     implicitHeight: 32
     leftPadding: 40
     rightPadding: clearButton.visible ? 32 : Theme.md
@@ -26,7 +28,7 @@ T.TextField {
         color: Theme.surface
         border.color: root.activeFocus ? Theme.accent : Theme.outlineVariant
     }
-    Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: "search" }
+    Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: root.iconName }
     Text {
         x: root.leftPadding
         width: root.width - root.leftPadding - root.rightPadding
@@ -42,7 +44,7 @@ T.TextField {
         id: clearButton
         anchors { right: parent.right; rightMargin: 2; verticalCenter: parent.verticalCenter }
         visible: root.length > 0
-        label: qsTr("Clear search")
+        label: qsTr("Clear")
         icon.name: "close"
         iconSize: 16
         onClicked: root.clear()

@@ -1,15 +1,170 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Templates as T
 
-// Shown until there is a library to list here.
 Item {
     id: root
 
-    required property bool hasMusic
+    required property LibraryController library
+    required property HistoryController history
     signal openRequested()
-    signal musicRequested()
+    signal pageRequested(string page)
+    signal searchRequested(string text)
+
+    readonly property bool isEmpty: recent.count === 0 && added.count === 0
+
+    component SectionTitle: Item {
+        id: section
+        required property string title
+        required property string linkText
+        signal linkActivated()
+        width: parent.width
+        height: 28
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: section.title
+            font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+            color: Theme.text
+        }
+        T.AbstractButton {
+            id: link
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            implicitWidth: linkLabel.implicitWidth
+            implicitHeight: 24
+            Accessible.name: section.linkText
+            Accessible.role: Accessible.Link
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            onClicked: section.linkActivated()
+            contentItem: Text {
+                id: linkLabel
+                verticalAlignment: Text.AlignVCenter
+                text: section.linkText
+                font { family: Theme.mono; pixelSize: 11; underline: link.hovered || link.visualFocus }
+                color: Theme.accent
+            }
+        }
+    }
+
+    Rectangle {
+        id: header
+        visible: !root.isEmpty
+        width: parent.width
+        height: 64
+        color: Theme.surfaceLowest
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.outlineVariant }
+        SearchField {
+            anchors { left: parent.left; leftMargin: Theme.lg; verticalCenter: parent.verticalCenter }
+            width: Math.min(576, openButton.x - x - Theme.md)
+            placeholderText: qsTr("Search your music...")
+            onAccepted: {
+                root.searchRequested(text);
+                clear();
+            }
+        }
+        ActionButton {
+            id: openButton
+            anchors { right: parent.right; rightMargin: Theme.lg; verticalCenter: parent.verticalCenter }
+            large: true
+            text: qsTr("Open File")
+            icon.name: "folder_open"
+            onClicked: root.openRequested()
+        }
+    }
+
+    Flickable {
+        id: scroll
+        visible: !root.isEmpty
+        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        contentHeight: sections.height + 2 * Theme.lg
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: Scroller {}
+
+        Column {
+            id: sections
+            x: Theme.lg; y: Theme.lg
+            width: scroll.width - 2 * Theme.lg
+            spacing: Theme.md
+
+            SectionTitle {
+                visible: recent.count > 0
+                title: qsTr("Recently Played")
+                linkText: qsTr("Full History")
+                onLinkActivated: root.pageRequested("history")
+            }
+            Grid {
+                id: recentGrid
+                readonly property real cardWidth: (width - (columns - 1) * spacing) / columns
+                visible: recent.count > 0
+                width: parent.width
+                columns: Math.max(3, Math.min(6, Math.floor(width / 220)))
+                spacing: Theme.md
+                Repeater {
+                    id: recent
+                    model: root.history.recentTracks
+                    GroupCard {
+                        required property int index
+                        required property string artist
+                        required property string quality
+                        required property string artworkKey
+                        // One full row.
+                        visible: index < recentGrid.columns
+                        width: recentGrid.cardWidth
+                        height: width + 46
+                        details: [artist, quality].filter(part => part !== "").join(" · ")
+                        artwork: root.library.artworkUrl(artworkKey)
+                        placeholder: "music_note"
+                        onClicked: root.history.playRecent(index)
+                    }
+                }
+            }
+            Item { width: 1; height: Theme.sm; visible: recent.count > 0 }
+            SectionTitle {
+                visible: added.count > 0
+                title: qsTr("Recently Added")
+                linkText: qsTr("Browse Music")
+                onLinkActivated: root.pageRequested("music")
+            }
+            Grid {
+                id: addedGrid
+                visible: added.count > 0
+                width: parent.width
+                columns: width > 700 ? 2 : 1
+                spacing: Theme.md
+                Repeater {
+                    id: added
+                    model: root.history.recentAlbums
+                    CardRow {
+                        required property int index
+                        required property string groupId
+                        required property string subtitle
+                        required property bool variousArtists
+                        required property int trackCount
+                        required property string artworkKey
+                        visible: index < 6
+                        width: (addedGrid.width - (addedGrid.columns - 1) * addedGrid.spacing) / addedGrid.columns
+                        details: [variousArtists ? qsTr("Various Artists") : subtitle,
+                                  trackCount === 1 ? qsTr("1 track") : qsTr("%1 tracks").arg(trackCount)]
+                                 .filter(part => part !== "").join(" · ")
+                        iconName: "album"
+                        artwork: root.library.artworkUrl(artworkKey)
+                        reorderable: false
+                        removable: false
+                        position: index
+                        total: added.count
+                        onClicked: {
+                            root.library.showAlbum(groupId);
+                            root.pageRequested("music");
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Column {
         anchors.centerIn: parent
+        visible: root.isEmpty
         spacing: Theme.md
 
         Image {
@@ -20,7 +175,7 @@ Item {
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.hasMusic ? qsTr("Ready when you are") : qsTr("Nothing here yet")
+            text: qsTr("Nothing here yet")
             font { family: Theme.headline; pixelSize: 24; variableAxes: ({ "wght": 700 }); letterSpacing: -0.25 }
             color: Theme.text
         }
@@ -42,9 +197,9 @@ Item {
             }
             ActionButton {
                 large: true
-                text: root.hasMusic ? qsTr("Your Music") : qsTr("Set Up Your Music")
+                text: qsTr("Set Up Your Music")
                 icon.name: "library_music"
-                onClicked: root.musicRequested()
+                onClicked: root.pageRequested("music")
             }
         }
     }

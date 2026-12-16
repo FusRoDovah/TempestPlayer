@@ -1,6 +1,7 @@
 #include "SqliteLibraryStore.h"
 
 #include "Models/EntityId.h"
+#include "TrackQuery.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -28,15 +29,6 @@ QString sortText(const QString &text)
 {
     const QString key = searchText(text);
     return key.startsWith(QLatin1String("the ")) ? key.sliced(4) : key;
-}
-
-/// Windows treats paths that differ only in case as the same file.
-QString pathKey(const QString &path)
-{
-    QString key = QDir::cleanPath(QDir::fromNativeSeparators(path)).toCaseFolded();
-    while (key.endsWith(u'/'))
-        key.chop(1);
-    return key;
 }
 
 /// The folder an album lives in, ignoring "CD 1" style subfolders.
@@ -520,36 +512,11 @@ QList<TrackItem> SqliteLibraryStore::tracks(const LibraryFilter &filter, const s
         condition.values.append(group->id);
     }
 
-    // A track with several copies is listed once, with its best copy.
-    Statement rows = m_db.prepare(QStringLiteral(
-        "SELECT t.id, t.title, t.artist_text, al.title, f.path, f.audio_codec, a.cache_key, t.disc_number, "
-        "  t.track_number, f.sample_rate, f.bit_depth, t.duration_ms "
-        "FROM tracks t "
-        "JOIN media_files f ON f.id = (SELECT c.id FROM media_files c WHERE c.entity_id = t.id "
-        "  AND c.missing_since IS NULL ORDER BY c.bit_depth DESC, c.bitrate DESC, c.path_key LIMIT 1) "
-        "LEFT JOIN albums al ON al.id = t.album_id "
-        "LEFT JOIN entity_artwork ea ON ea.entity_id = t.id AND ea.role = 'cover' "
-        "LEFT JOIN artwork a ON a.id = ea.artwork_id "
-        "WHERE %1 ORDER BY %2").arg(condition.sql, order));
+    Statement rows = m_db.prepare(selectTracks() + QStringLiteral("WHERE %1 ORDER BY %2").arg(condition.sql, order));
     bindAll(rows, condition.values);
-
     QList<TrackItem> result;
-    while (rows.step()) {
-        result.append({
-            .id = rows.text(0),
-            .title = rows.text(1),
-            .artist = rows.text(2),
-            .album = rows.text(3),
-            .path = rows.text(4),
-            .codec = rows.text(5),
-            .artworkKey = rows.text(6),
-            .discNumber = static_cast<int>(rows.integer(7)),
-            .trackNumber = static_cast<int>(rows.integer(8)),
-            .sampleRate = static_cast<int>(rows.integer(9)),
-            .bitDepth = static_cast<int>(rows.integer(10)),
-            .durationMs = rows.integer(11),
-        });
-    }
+    while (rows.step())
+        result.append(readTrack(rows));
     return result;
 }
 

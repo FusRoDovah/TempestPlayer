@@ -1,0 +1,53 @@
+#include "TrackQuery.h"
+
+#include <QDir>
+
+namespace tempest {
+
+QString selectTracksAnd(const QString &extraColumns)
+{
+    // A track with several copies is listed once, with its best copy.
+    return QStringLiteral(
+        "SELECT t.id, t.title, t.artist_text, al.title, f.path, f.audio_codec, a.cache_key, t.disc_number, "
+        "  t.track_number, f.sample_rate, f.bit_depth, t.duration_ms%1 "
+        "FROM tracks t "
+        "JOIN media_files f ON f.id = (SELECT c.id FROM media_files c WHERE c.entity_id = t.id "
+        "  AND c.missing_since IS NULL ORDER BY c.bit_depth DESC, c.bitrate DESC, c.path_key LIMIT 1) "
+        "LEFT JOIN albums al ON al.id = t.album_id "
+        "LEFT JOIN entity_artwork ea ON ea.entity_id = t.id AND ea.role = 'cover' "
+        "LEFT JOIN artwork a ON a.id = ea.artwork_id ")
+        .arg(extraColumns.isEmpty() ? QString() : QStringLiteral(", ") + extraColumns);
+}
+
+QString selectTracks()
+{
+    return selectTracksAnd({});
+}
+
+TrackItem readTrack(const Statement &row)
+{
+    return {
+        .id = row.text(0),
+        .title = row.text(1),
+        .artist = row.text(2),
+        .album = row.text(3),
+        .path = row.text(4),
+        .codec = row.text(5),
+        .artworkKey = row.text(6),
+        .discNumber = static_cast<int>(row.integer(7)),
+        .trackNumber = static_cast<int>(row.integer(8)),
+        .sampleRate = static_cast<int>(row.integer(9)),
+        .bitDepth = static_cast<int>(row.integer(10)),
+        .durationMs = row.integer(11),
+    };
+}
+
+QString pathKey(const QString &path)
+{
+    QString key = QDir::cleanPath(QDir::fromNativeSeparators(path)).toCaseFolded();
+    while (key.endsWith(u'/'))
+        key.chop(1);
+    return key;
+}
+
+} // namespace tempest

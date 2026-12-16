@@ -21,6 +21,11 @@ tempest_add_test(tst_librarycontroller
     LIBRARIES tempest_application tempest_database tempest_media_io Qt6::Gui
 )
 target_compile_definitions(tst_librarycontroller PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
+tempest_add_test(tst_playqueue LIBRARIES tempest_application)
+tempest_add_test(tst_userdata
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+    LIBRARIES tempest_application tempest_database tempest_settings
+)
 if(WIN32)
     tempest_add_test(tst_folderwatcher LIBRARIES tempest_filesystem)
 endif()

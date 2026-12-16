@@ -7,8 +7,8 @@ namespace tempest {
 
 class SqliteLibraryStore final : public ILibraryStore {
 public:
-    /// The database must already have the current schema.
-    explicit SqliteLibraryStore(const QString &databasePath) : m_db(databasePath) {}
+    /// The database must have the current schema and outlive the store.
+    explicit SqliteLibraryStore(Database &database) : m_db(database) {}
 
     void transaction(const std::function<void()> &changes) override;
 
@@ -40,7 +40,7 @@ private:
     void saveArtwork(const QString &entityId, const QString &artworkKey);
     void updateSearch(const QString &entityId, const TrackMetadata &metadata);
 
-    Database m_db;
+    Database &m_db;
 };
 
 } // namespace tempest

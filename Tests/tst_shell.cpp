@@ -1,4 +1,6 @@
+#include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
+#include "Controllers/PlaylistController.h"
 #include "JsonSettingsStore.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
@@ -24,6 +26,9 @@ private slots:
         PlaybackController player(engine, settings);
         TestLibraryServices services;
         LibraryController library(services.services());
+        PlaylistController playlists(services.runner);
+        HistoryController history(services.runner);
+        connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
         connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
 
         QQmlEngine qml;
@@ -32,7 +37,9 @@ private slots:
         window.resize(1280, 800);
         std::unique_ptr<QObject> object(component.createWithInitialProperties(
             {{QStringLiteral("player"), QVariant::fromValue(&player)},
-             {QStringLiteral("library"), QVariant::fromValue(&library)}}));
+             {QStringLiteral("library"), QVariant::fromValue(&library)},
+             {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
+             {QStringLiteral("history"), QVariant::fromValue(&history)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);
@@ -45,7 +52,7 @@ private slots:
 
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "playlists", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -64,6 +71,15 @@ private slots:
         library.play(0);
         QTRY_COMPARE(engine.state(), PlaybackState::Playing);
         QCOMPARE(player.artist(), QStringLiteral("Rimuru"));
+        playlists.create(QStringLiteral("Mix"), library.trackIds());
+        QTRY_COMPARE(playlists.playlists()->rowCount(), 1);
+        playlists.open(playlists.playlists()->index(0, 0).data(Qt::UserRole).toString());
+        QTRY_VERIFY(playlists.tracks()->rowCount() > 0);
+        playlists.enqueue(library.trackIds(), true);
+        QTRY_COMPARE(player.queue()->count(), int(2 * library.trackIds().size()));
+        history.reload();
+        visitAll();
+        playlists.close();
         shell->setProperty("page", QStringLiteral("home"));
 
         player.open(QUrl::fromLocalFile(QCoreApplication::applicationFilePath()));

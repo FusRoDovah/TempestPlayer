@@ -67,8 +67,16 @@ Rectangle {
             }
             NavItem { text: qsTr("Videos"); icon.name: "movie"; enabled: false }
             NavItem { text: qsTr("Anime"); icon.name: "auto_awesome"; enabled: false }
-            NavItem { text: qsTr("Playlists"); icon.name: "playlist_play"; enabled: false }
-            NavItem { text: qsTr("History"); icon.name: "history"; enabled: false }
+            NavItem {
+                text: qsTr("Playlists"); icon.name: "playlist_play"
+                current: root.page === "playlists"
+                onClicked: root.pageRequested("playlists")
+            }
+            NavItem {
+                text: qsTr("History"); icon.name: "history"
+                current: root.page === "history"
+                onClicked: root.pageRequested("history")
+            }
             NavItem {
                 text: qsTr("Settings"); icon.name: "settings"
                 current: root.page === "settings"
@@ -89,7 +97,12 @@ Rectangle {
                 color: Theme.outline
             }
             NavItem { compact: true; text: qsTr("Open URL"); icon.name: "link"; enabled: false }
-            NavItem { compact: true; text: qsTr("Play Queue"); icon.name: "queue_music"; enabled: false }
+            NavItem {
+                compact: true
+                text: qsTr("Play Queue"); icon.name: "queue_music"
+                current: root.page === "queue"
+                onClicked: root.pageRequested("queue")
+            }
             NavItem {
                 compact: true
                 text: qsTr("Video Stage"); icon.name: "smart_display"

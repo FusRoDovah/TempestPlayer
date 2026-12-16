@@ -18,12 +18,17 @@ T.AbstractButton {
     /// Shows artist, album and format in their own columns.
     property bool wide: false
     property bool current: false
+    signal menuRequested(point position)
 
     implicitHeight: 40
     leftPadding: Theme.sm
     rightPadding: Theme.sm
     Accessible.name: title + ", " + artist
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: point => root.menuRequested(root.mapToItem(null, point.position))
+    }
 
     background: Rectangle {
         radius: Theme.radius
@@ -90,10 +95,25 @@ T.AbstractButton {
             font { family: Theme.mono; pixelSize: 11 }
             color: Theme.textMuted
         }
-        Text {
-            text: Theme.formatTime(root.durationMs)
-            font { family: Theme.mono; pixelSize: 12 }
-            color: Theme.textMuted
+        Item {
+            implicitWidth: Math.max(28, time.implicitWidth)
+            implicitHeight: 28
+            Text {
+                id: time
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                visible: !root.hovered
+                text: Theme.formatTime(root.durationMs)
+                font { family: Theme.mono; pixelSize: 12 }
+                color: Theme.textMuted
+            }
+            IconButton {
+                id: more
+                anchors.right: parent.right
+                visible: root.hovered
+                label: qsTr("More")
+                icon.name: "more_vert"
+                onClicked: root.menuRequested(more.mapToItem(null, 0, more.height))
+            }
         }
     }
 }

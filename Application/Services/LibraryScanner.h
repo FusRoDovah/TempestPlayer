@@ -30,7 +30,9 @@ public:
     LibraryScanner(ILibraryStore &store, IMediaFiles &files) : m_store(store), m_files(files) {}
 
     /// Keeps everything finished so far if cancelled.
-    ScanResult scan(std::stop_token stop, const Progress &progress = {});
+    /// `betweenBatches` runs now and then while no transaction is open.
+    ScanResult scan(std::stop_token stop, const Progress &progress = {},
+                    const std::function<void()> &betweenBatches = {});
 
 private:
     void compareFolder(const LibraryFolder &folder, std::stop_token stop, ScanResult &result);

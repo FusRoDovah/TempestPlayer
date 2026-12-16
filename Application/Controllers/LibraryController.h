@@ -5,8 +5,6 @@
 #include "Library/IMediaFiles.h"
 #include "Models/LibraryModels.h"
 
-#include <QElapsedTimer>
-#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVariantMap>
@@ -17,6 +15,7 @@
 namespace tempest {
 
 struct ScanResult;
+class StoreRunner;
 
 /// The music library as the user interface sees it. Scans and queries run on
 /// background threads; every property and signal belongs to the UI thread.
@@ -46,8 +45,7 @@ public:
     Q_ENUM(View)
 
     struct Services {
-        /// Opens the database. Called from background threads, once for each.
-        std::function<std::unique_ptr<ILibraryStore>()> openStore;
+        StoreRunner &runner;
         IMediaFiles &files;
         IFolderWatcher &watcher;
         std::function<QUrl(const QString &key)> artworkUrl;
@@ -79,11 +77,15 @@ public:
     void setFormat(const QString &format);
 
     Q_INVOKABLE void select(const QString &groupId);
-    /// Plays the listed tracks, starting with the given row.
+    /// Switches to the albums and selects one.
+    Q_INVOKABLE void showAlbum(const QString &albumId);
+    /// Plays the listed tracks from the given row, or all of them with -1.
     Q_INVOKABLE void play(int row);
     Q_INVOKABLE void addFolder(const QUrl &folder);
     Q_INVOKABLE void removeFolder(const QString &folderId);
     Q_INVOKABLE void rescan();
+    /// The ID of the listed track, or of all if the row is -1.
+    Q_INVOKABLE QStringList trackIds(int row = -1) const;
     Q_INVOKABLE QUrl artworkUrl(const QString &key) const;
 
 signals:
@@ -95,20 +97,15 @@ signals:
     void readyChanged();
     void scanChanged();
     void errorTextChanged();
+    /// Tracks may have appeared, changed or disappeared.
+    void libraryChanged();
     void playRequested(const QList<tempest::TrackItem> &tracks, int index);
 
 private:
-    using StoreTask = std::function<void(ILibraryStore &)>;
-    void runWrite(StoreTask task);
-    void runQuery(StoreTask task);
-    void run(QThreadPool &pool, std::unique_ptr<ILibraryStore> &store, StoreTask task);
-    /// Runs the function on the UI thread.
-    void post(std::function<void()> function);
-
     void reload();
     void reloadGroups();
     void reloadTracks();
-    void changeFolders(StoreTask change);
+    void changeFolders(std::function<void(ILibraryStore &)> change);
     void setFolders(const QList<LibraryFolder> &folders);
     void startScan();
     void finishScan(const ScanResult &result);
@@ -139,14 +136,8 @@ private:
     QTimer m_regularScan;
 
     // Newer requests make older ones that still wait pointless.
-    std::atomic<int> m_groupsRequest = 0;
-    std::atomic<int> m_tracksRequest = 0;
-
-    // Each pool has one thread and is the only user of its store.
-    std::unique_ptr<ILibraryStore> m_writeStore;
-    std::unique_ptr<ILibraryStore> m_queryStore;
-    QThreadPool m_writer;
-    QThreadPool m_reader;
+    std::shared_ptr<std::atomic<int>> m_groupsRequest = std::make_shared<std::atomic<int>>(0);
+    std::shared_ptr<std::atomic<int>> m_tracksRequest = std::make_shared<std::atomic<int>>(0);
 };
 
 } // namespace tempest

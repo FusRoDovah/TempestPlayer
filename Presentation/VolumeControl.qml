@@ -4,6 +4,7 @@ Row {
     id: root
 
     required property PlaybackController player
+    property bool compact: false ///< Only the mute button.
     property bool showPercent: false
     readonly property real shownVolume: player.muted ? 0 : player.volume
 
@@ -16,6 +17,7 @@ Row {
         onClicked: root.player.muted = !root.player.muted
     }
     ValueSlider {
+        visible: !root.compact
         anchors.verticalCenter: parent.verticalCenter
         stepSize: 0.05
         Accessible.name: qsTr("Volume")

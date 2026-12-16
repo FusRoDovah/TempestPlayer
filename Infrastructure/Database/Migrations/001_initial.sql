@@ -58,7 +58,7 @@ CREATE TABLE track_genres (
 ) STRICT;
 CREATE INDEX ix_track_genres_genre ON track_genres(genre_id);
 
--- Video: movies and other videos. Episodes arrive in migration 002.
+-- Video: movies and other videos. Episodes arrive in a later migration.
 CREATE TABLE videos (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   title TEXT NOT NULL, sort_title TEXT NOT NULL,

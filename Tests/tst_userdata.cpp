@@ -1,0 +1,243 @@
+#include "Controllers/HistoryController.h"
+#include "Controllers/PlaybackController.h"
+#include "Controllers/PlaylistController.h"
+#include "JsonSettingsStore.h"
+#include "Migrator.h"
+#include "Services/HistoryRecorder.h"
+#include "Services/QueueKeeper.h"
+#include "Services/StoreRunner.h"
+#include "SqliteStore.h"
+#include "Support/FakePlaybackEngine.h"
+
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace tempest;
+
+class TestUserData : public QObject {
+    Q_OBJECT
+
+    std::unique_ptr<QTemporaryDir> m_dir;
+
+    QString database() const { return m_dir->filePath(QStringLiteral("library.db")); }
+
+    StoreRunner::OpenStore opener() const
+    {
+        return [path = database()] { return std::make_unique<SqliteStore>(path); };
+    }
+
+    /// Adds tracks named after the letters, and returns their IDs.
+    QStringList addTracks(const QString &names) const
+    {
+        SqliteStore store(database());
+        store.library().transaction([&] {
+            for (const QChar name : names) {
+                TrackMetadata track{.title = name, .artists = {QStringLiteral("Rimuru")}, .album = QStringLiteral("Album ") + name};
+                track.codec = QStringLiteral("FLAC");
+                track.durationMs = 10'000;
+                store.library().saveTrack({filePath(name), 1, 1}, QByteArray(1, name.toLatin1()), track, {}, {});
+            }
+        });
+        QStringList ids;
+        for (const TrackItem &track : store.library().tracks({}))
+            ids.append(track.id);
+        return ids;
+    }
+
+    /// The fake engine plays any file that exists.
+    QString filePath(QChar name) const
+    {
+        const QString path = m_dir->filePath(name + QStringLiteral(".flac"));
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) ? path : QString();
+    }
+
+    static QString names(QAbstractItemModel *model)
+    {
+        QString result;
+        for (int i = 0; i < model->rowCount(); ++i)
+            result += model->data(model->index(i, 0), model->roleNames().key("title")).toString();
+        return result;
+    }
+
+private slots:
+    void init() { m_dir = std::make_unique<QTemporaryDir>(); }
+
+    void ranksStaySortedAndShort()
+    {
+        QStringList ranks;
+        for (int i = 0; i < 5000; ++i)
+            ranks.append(rankBetween(ranks.isEmpty() ? QString() : ranks.constLast(), {}));
+        QCOMPARE(ranks.constLast().size(), 4);
+        for (int i = 0; i < 200; ++i) { // Always into the same gap.
+            ranks.insert(1, rankBetween(ranks.at(0), ranks.at(1)));
+            ranks.insert(0, rankBetween({}, ranks.at(0)));
+        }
+        QVERIFY(std::ranges::is_sorted(ranks));
+        QVERIFY(std::ranges::adjacent_find(ranks) == ranks.cend());
+    }
+
+    void upgradesOlderDatabases()
+    {
+        {
+            Database old(database());
+            migrate(old, builtInMigrations().first(1));
+            old.execute(QStringLiteral("INSERT INTO playback_history(id, title_snapshot, started_at, created_at, updated_at) "
+                                       "VALUES ('h', 'Old', 1, 1, 1)"));
+        }
+        SqliteStore store(database(), database() + QStringLiteral(".backup"));
+        QCOMPARE(store.user().history({}, 10).constFirst().title, QStringLiteral("Old"));
+        QVERIFY(QFile::exists(database() + QStringLiteral(".backup")));
+    }
+
+    void managesPlaylists()
+    {
+        const QStringList ids = addTracks(QStringLiteral("abc"));
+        StoreRunner runner(opener());
+        PlaylistController playlists(runner);
+        playlists.create(QStringLiteral("   "));
+        playlists.create(QStringLiteral(" Mix "), ids);
+        playlists.create(QStringLiteral("Empty"));
+        QTRY_COMPARE(playlists.playlists()->rowCount(), 2);
+        const auto idAt = [&](int row) {
+            return playlists.playlists()->data(playlists.playlists()->index(row, 0), Qt::UserRole).toString();
+        };
+        const QString mix = idAt(0);
+
+        playlists.open(mix);
+        QCOMPARE(playlists.openName(), QStringLiteral("Mix"));
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("abc"));
+        playlists.moveRow(0, 2);
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("bca"));
+        playlists.moveRow(2, 1);
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("bac"));
+        playlists.addTracks(mix, {ids.at(0)}); // The same track again is allowed.
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("baca"));
+        playlists.removeRow(1);
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("bca"));
+
+        QSignalSpy play(&playlists, &PlaylistController::playRequested);
+        playlists.play(1);
+        QCOMPARE(play.size(), 1);
+
+        playlists.move(0, 1);
+        QTRY_COMPARE(idAt(1), mix);
+        playlists.rename(mix, QStringLiteral("Renamed"));
+        QTRY_COMPARE(playlists.openName(), QStringLiteral("Renamed"));
+
+        // Out to a file and back in.
+        QSignalSpy notice(&playlists, &PlaylistController::notice);
+        const QUrl file = QUrl::fromLocalFile(m_dir->filePath(QStringLiteral("Exported 大.m3u8")));
+        playlists.exportTo(file);
+        QCOMPARE(notice.size(), 1);
+        playlists.importFrom(file);
+        QTRY_COMPARE(playlists.playlists()->rowCount(), 3);
+        playlists.open(idAt(2));
+        QCOMPARE(playlists.openName(), QStringLiteral("Exported 大"));
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("bca"));
+        playlists.importFrom(QUrl::fromLocalFile(m_dir->filePath(QStringLiteral("absent.m3u"))));
+        QCOMPARE(notice.size(), 3);
+
+        playlists.remove(idAt(2));
+        QVERIFY(playlists.openId().isEmpty());
+        QTRY_COMPARE(playlists.playlists()->rowCount(), 2);
+    }
+
+    void remembersFavorites()
+    {
+        const QStringList ids = addTracks(QStringLiteral("ab"));
+        {
+            StoreRunner runner(opener());
+            PlaylistController playlists(runner);
+            playlists.setFavorite(ids.at(1), true);
+            QVERIFY(playlists.isFavorite(ids.at(1))); // At once.
+        }
+        StoreRunner runner(opener());
+        PlaylistController playlists(runner);
+        QTRY_COMPARE(playlists.favoriteCount(), 1);
+        playlists.open(QStringLiteral("favorites"));
+        QTRY_COMPARE(names(playlists.tracks()), QStringLiteral("b"));
+        playlists.removeRow(0);
+        QTRY_COMPARE(names(playlists.tracks()), QString());
+        QCOMPARE(playlists.favoriteCount(), 0);
+    }
+
+    void recordsWhatWasPlayed()
+    {
+        const QStringList ids = addTracks(QStringLiteral("ab"));
+        StoreRunner runner(opener());
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        HistoryController history(runner);
+        auto recorder = std::make_unique<HistoryRecorder>(player, runner);
+        connect(recorder.get(), &HistoryRecorder::recorded, &history, &HistoryController::reload);
+        connect(&history, &HistoryController::openRequested, &player, &PlaybackController::open);
+
+        SqliteStore store(database());
+        const auto playFor = [&](int seconds) {
+            QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+            for (int i = 0; i < seconds; ++i)
+                engine.advance(1000);
+        };
+        player.playTracks(store.user().tracksById(ids), 0);
+        playFor(2); // Skipped.
+        player.next();
+        playFor(10); // To its end.
+        QTRY_COMPARE(names(history.items()), QStringLiteral("b"));
+        QCOMPARE(store.user().history({}, 10).constFirst().completed, true);
+        QCOMPARE(names(history.recentTracks()), QStringLiteral("b"));
+        QCOMPARE(history.recentAlbums()->rowCount(), 2);
+
+        // A file outside the library, closed half way.
+        const QString outside = filePath(u'v');
+        player.open(QUrl::fromLocalFile(outside));
+        engine.setHasVideo(true);
+        playFor(6);
+        recorder.reset();
+        QTRY_COMPARE(store.user().history(MediaKind::Video, 10).size(), 1);
+        history.setFilter(HistoryController::Videos);
+        QTRY_COMPARE(names(history.items()), QStringLiteral("v"));
+        const HistoryItem video = store.user().history(MediaKind::Video, 10).constFirst();
+        QCOMPARE(video.endPositionMs, 6000);
+        QCOMPARE(video.completed, false);
+        QCOMPARE(video.path, outside);
+
+        player.stop();
+        history.play(0);
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        history.remove(0);
+        QTRY_COMPARE(history.items()->rowCount(), 0);
+        history.clear();
+        history.setFilter(HistoryController::All);
+        QTRY_COMPARE(history.items()->rowCount(), 0);
+        QTRY_VERIFY(store.user().history({}, 10).isEmpty());
+    }
+
+    void restoresTheQueue()
+    {
+        const QStringList ids = addTracks(QStringLiteral("abc"));
+        JsonSettingsStore settings{QString()};
+        {
+            StoreRunner runner(opener());
+            FakePlaybackEngine engine;
+            PlaybackController player(engine, settings);
+            QueueKeeper keeper(player, runner, settings);
+            player.playTracks(SqliteStore(database()).user().tracksById(ids), 1);
+        }
+        StoreRunner runner(opener());
+        FakePlaybackEngine engine;
+        PlaybackController player(engine, settings);
+        QueueKeeper keeper(player, runner, settings);
+        QTRY_COMPARE(names(player.queue()), QStringLiteral("abc"));
+        QCOMPARE(player.title(), QStringLiteral("b"));
+        QCOMPARE(engine.state(), PlaybackState::Stopped);
+        player.togglePlay();
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QVERIFY(player.hasNext());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestUserData)
+#include "tst_userdata.moc"

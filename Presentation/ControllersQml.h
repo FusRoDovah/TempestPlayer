@@ -1,0 +1,44 @@
+#pragma once
+
+#include "Controllers/HistoryController.h"
+#include "Controllers/LibraryController.h"
+#include "Controllers/PlaybackController.h"
+#include "Controllers/PlaylistController.h"
+
+#include <QtQmlIntegration/qqmlintegration.h>
+
+// Make the controllers' types known to QML without tying them to QML.
+
+struct PlaybackControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::PlaybackController)
+    QML_NAMED_ELEMENT(PlaybackController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct PlayQueueQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::PlayQueue)
+    QML_ANONYMOUS
+};
+
+struct LibraryControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::LibraryController)
+    QML_NAMED_ELEMENT(LibraryController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct PlaylistControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::PlaylistController)
+    QML_NAMED_ELEMENT(PlaylistController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct HistoryControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::HistoryController)
+    QML_NAMED_ELEMENT(HistoryController)
+    QML_UNCREATABLE("Provided by the application")
+};

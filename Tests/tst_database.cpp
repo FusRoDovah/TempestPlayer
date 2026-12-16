@@ -34,7 +34,7 @@ private slots:
         {
             Database db(path);
             migrate(db, builtInMigrations());
-            QCOMPARE(schemaVersion(db), 1);
+            QCOMPARE(schemaVersion(db), builtInMigrations().constLast().version);
             QCOMPARE(number(db, QStringLiteral("PRAGMA foreign_keys")), 1);
             addTrack(db, QStringLiteral("a"), QStringLiteral("Great Sage"));
         }

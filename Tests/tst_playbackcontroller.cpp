@@ -100,6 +100,50 @@ private slots:
         QVERIFY(controller.trackId().isEmpty());
     }
 
+    void repeatsAndEditsTheQueue()
+    {
+        FakePlaybackEngine engine;
+        MemorySettings settings;
+        PlaybackController controller(engine, settings);
+        const QString path = QCoreApplication::applicationFilePath();
+        const QList<TrackItem> tracks{{.id = QStringLiteral("a"), .path = path}, {.id = QStringLiteral("b"), .path = path}};
+        controller.enqueue(tracks, false); // Nothing open yet: plays.
+        QCOMPARE(controller.trackId(), QStringLiteral("a"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+
+        controller.setRepeat(PlaybackController::RepeatOne);
+        engine.advance(60'000);
+        QCOMPARE(controller.trackId(), QStringLiteral("a"));
+        controller.next(); // Only the end of a track repeats it.
+        QCOMPARE(controller.trackId(), QStringLiteral("b"));
+        QVERIFY(!controller.hasNext());
+        controller.setRepeat(PlaybackController::RepeatAll);
+        QVERIFY(controller.hasNext());
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        engine.advance(60'000);
+        QCOMPARE(controller.trackId(), QStringLiteral("a"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+
+        controller.enqueue({{.id = QStringLiteral("c"), .path = path}}, true);
+        controller.removeFromQueue(0);
+        QCOMPARE(controller.trackId(), QStringLiteral("c"));
+        controller.removeFromQueue(1); // Not the current one.
+        QCOMPARE(controller.trackId(), QStringLiteral("c"));
+        controller.removeFromQueue(0); // The last one.
+        QCOMPARE(engine.state(), PlaybackState::Stopped);
+        QVERIFY(!controller.hasMedia());
+
+        controller.playTracks(tracks, 0);
+        controller.clearQueue(); // Plays on.
+        QCOMPARE(controller.trackId(), QStringLiteral("a"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+
+        controller.setShuffle(true);
+        PlaybackController restarted(engine, settings);
+        QVERIFY(restarted.shuffle());
+        QCOMPARE(restarted.repeat(), PlaybackController::RepeatAll);
+    }
+
     void seeksRelatively()
     {
         FakePlaybackEngine engine;

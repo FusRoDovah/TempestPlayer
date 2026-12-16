@@ -1,8 +1,10 @@
 #include "LibraryController.h"
 
 #include "Services/LibraryScanner.h"
+#include "Services/StoreRunner.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QScopeGuard>
 
 #include <algorithm>
@@ -15,8 +17,7 @@ namespace tempest {
 LibraryController::LibraryController(Services services, QObject *parent)
     : QObject(parent), m_services(std::move(services))
 {
-    m_writer.setMaxThreadCount(1);
-    m_reader.setMaxThreadCount(1);
+    connect(&m_services.runner, &StoreRunner::failed, this, &LibraryController::fail);
 
     m_searchDelay.setSingleShot(true);
     m_searchDelay.setInterval(120ms);
@@ -34,15 +35,12 @@ LibraryController::LibraryController(Services services, QObject *parent)
     connect(&m_regularScan, &QTimer::timeout, this, &LibraryController::rescan);
     m_regularScan.start();
 
-    // The writer goes first because it may have to create the database.
     changeFolders([](ILibraryStore &) {});
 }
 
 LibraryController::~LibraryController()
 {
     m_stopScan.request_stop();
-    m_writer.waitForDone();
-    m_reader.waitForDone();
 }
 
 QVariantMap LibraryController::selection() const
@@ -123,9 +121,19 @@ void LibraryController::select(const QString &groupId)
     reloadTracks();
 }
 
+void LibraryController::showAlbum(const QString &albumId)
+{
+    m_filter = {};
+    m_view = Albums;
+    m_selectedId = albumId;
+    emit filterChanged();
+    emit viewChanged();
+    reload();
+}
+
 void LibraryController::play(int row)
 {
-    if (row >= 0 && row < m_tracks.items().size())
+    if (row >= -1 && row < m_tracks.items().size())
         emit playRequested(m_tracks.items(), row);
 }
 
@@ -150,37 +158,19 @@ void LibraryController::rescan()
         startScan();
 }
 
+QStringList LibraryController::trackIds(int row) const
+{
+    QStringList ids;
+    for (qsizetype i = 0; i < m_tracks.items().size(); ++i) {
+        if (row < 0 || i == row)
+            ids.append(m_tracks.items().at(i).id);
+    }
+    return ids;
+}
+
 QUrl LibraryController::artworkUrl(const QString &key) const
 {
     return key.isEmpty() ? QUrl() : m_services.artworkUrl(key);
-}
-
-void LibraryController::runWrite(StoreTask task)
-{
-    run(m_writer, m_writeStore, std::move(task));
-}
-
-void LibraryController::runQuery(StoreTask task)
-{
-    run(m_reader, m_queryStore, std::move(task));
-}
-
-void LibraryController::run(QThreadPool &pool, std::unique_ptr<ILibraryStore> &store, StoreTask task)
-{
-    pool.start([this, &store, task = std::move(task)] {
-        try {
-            if (!store)
-                store = m_services.openStore();
-            task(*store);
-        } catch (const std::exception &error) {
-            post([this, reason = QString::fromUtf8(error.what())] { fail(reason); });
-        }
-    });
-}
-
-void LibraryController::post(std::function<void()> function)
-{
-    QMetaObject::invokeMethod(this, std::move(function), Qt::QueuedConnection);
 }
 
 std::optional<GroupKind> LibraryController::groupKind() const
@@ -205,36 +195,38 @@ void LibraryController::reload()
 
 void LibraryController::reloadGroups()
 {
-    const int request = ++m_groupsRequest;
-    runQuery([this, request, kind = *groupKind(), filter = m_filter](ILibraryStore &store) {
-        if (request != m_groupsRequest)
-            return;
-        post([this, request, groups = store.groups(kind, filter)] {
-            if (request != m_groupsRequest || !groupKind())
+    const int request = ++*m_groupsRequest;
+    m_services.runner.query(
+        this,
+        [request, latest = m_groupsRequest, kind = *groupKind(), filter = m_filter](IStore &store) {
+            return request == *latest ? store.library().groups(kind, filter) : QList<GroupItem>();
+        },
+        [this, request](const QList<GroupItem> &groups) {
+            if (request != *m_groupsRequest || !groupKind())
                 return;
             m_groups.setItems(groups);
             if (std::ranges::find(groups, m_selectedId, &GroupItem::id) == groups.cend())
                 m_selectedId = groups.isEmpty() ? QString() : groups.constFirst().id;
             reloadTracks();
         });
-    });
 }
 
 void LibraryController::reloadTracks()
 {
-    const int request = ++m_tracksRequest;
-    const std::optional<GroupKind> kind = groupKind();
+    const int request = ++*m_tracksRequest;
     std::optional<GroupRef> group;
     LibraryFilter filter = m_filter;
-    if (kind) {
+    if (const std::optional<GroupKind> kind = groupKind()) {
         group = GroupRef{*kind, m_selectedId};
         filter = {}; // The search chose the group; show all of it.
     }
-    runQuery([this, request, filter, group](ILibraryStore &store) {
-        if (request != m_tracksRequest)
-            return;
-        post([this, request, tracks = store.tracks(filter, group)] {
-            if (request != m_tracksRequest)
+    m_services.runner.query(
+        this,
+        [request, latest = m_tracksRequest, filter, group](IStore &store) {
+            return request == *latest ? store.library().tracks(filter, group) : QList<TrackItem>();
+        },
+        [this, request](const QList<TrackItem> &tracks) {
+            if (request != *m_tracksRequest)
                 return;
             m_tracks.setItems(tracks);
             emit selectionChanged();
@@ -243,21 +235,24 @@ void LibraryController::reloadTracks()
                 emit readyChanged();
             }
         });
-    });
 }
 
-void LibraryController::changeFolders(StoreTask change)
+void LibraryController::changeFolders(std::function<void(ILibraryStore &)> change)
 {
     // A long scan would delay the change; it continues with the next scan.
     m_stopScan.request_stop();
-    runWrite([this, change = std::move(change)](ILibraryStore &store) {
-        change(store);
-        post([this, folders = store.folders()] {
+    m_services.runner.write(
+        this,
+        [change = std::move(change)](IStore &store) {
+            change(store.library());
+            return store.library().folders();
+        },
+        [this](const QList<LibraryFolder> &folders) {
             setFolders(folders);
             reload();
+            emit libraryChanged();
             rescan();
         });
-    });
 }
 
 void LibraryController::setFolders(const QList<LibraryFolder> &folders)
@@ -279,31 +274,36 @@ void LibraryController::startScan()
     m_stopScan = std::stop_source();
     emit scanChanged();
 
-    runWrite([this, stop = m_stopScan.get_token()](ILibraryStore &store) {
-        // Whatever happens, the scan must not appear to run forever.
+    StoreRunner &runner = m_services.runner;
+    runner.write([this, self = QPointer<QObject>(this), &runner, &files = m_services.files,
+                  stop = m_stopScan.get_token()](IStore &store) {
+        // Only functions passed to post() may use `this`: they are skipped if
+        // the controller is gone. Whatever happens, the scan must be reported
+        // as finished.
         ScanResult result;
-        const auto finish = qScopeGuard([&] { post([this, result] { finishScan(result); }); });
+        const auto finish = qScopeGuard([&] { runner.post(self, [this, result] { finishScan(result); }); });
 
         QElapsedTimer sinceProgress;
         QElapsedTimer sinceReload;
         sinceProgress.start();
         sinceReload.start();
-        result = LibraryScanner(store, m_services.files).scan(stop, [&](int done, int total) {
+        const auto progress = [&](int done, int total) {
             if (sinceProgress.durationElapsed() < 100ms)
                 return;
             sinceProgress.restart();
             const bool reloadNow = sinceReload.durationElapsed() > 3s;
             if (reloadNow)
                 sinceReload.restart();
-            post([this, done, total, reloadNow] {
+            runner.post(self, [this, done, total, reloadNow] {
                 m_scanDone = done;
                 m_scanTotal = total;
                 emit scanChanged();
                 if (reloadNow)
                     reload();
             });
-        });
-        post([this, formats = store.formats()] {
+        };
+        result = LibraryScanner(store.library(), files).scan(stop, progress, [&] { runner.runWaitingWrites(store); });
+        runner.post(self, [this, formats = store.library().formats()] {
             m_formats.clear();
             m_trackTotal = 0;
             for (const FormatCount &format : formats) {
@@ -329,8 +329,10 @@ void LibraryController::finishScan(const ScanResult &result)
         }
     }
     emit scanChanged();
-    if (result.changedLibrary())
+    if (result.changedLibrary()) {
         reload();
+        emit libraryChanged();
+    }
     if (m_scanAgain)
         startScan();
 }

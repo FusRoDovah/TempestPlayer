@@ -2,6 +2,7 @@
 
 #include <QAbstractItemModelTester>
 #include <QDir>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -78,10 +79,9 @@ private slots:
     void reportsDatabaseErrors()
     {
         TestLibraryServices services;
-        auto broken = services.services();
-        broken.openStore = []() -> std::unique_ptr<ILibraryStore> { throw std::runtime_error("disk full"); };
-        LibraryController library(broken);
-        QTest::ignoreMessage(QtWarningMsg, "Music library error: disk full");
+        StoreRunner broken([]() -> std::unique_ptr<IStore> { throw std::runtime_error("disk full"); });
+        LibraryController library({.runner = broken, .files = services.files, .watcher = services.watcher, .artworkUrl = {}});
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Music library error: disk full")));
         QTRY_VERIFY(library.errorText().contains(QStringLiteral("disk full")));
     }
 

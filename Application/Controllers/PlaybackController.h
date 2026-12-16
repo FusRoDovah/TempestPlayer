@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Library/LibraryTypes.h"
+#include "Models/PlayQueue.h"
 #include "Playback/IPlaybackEngine.h"
 #include "Settings/ISettingsStore.h"
 
@@ -20,7 +20,11 @@ class PlaybackController : public QObject {
     Q_PROPERTY(QString trackId READ trackId NOTIFY mediaChanged)
     Q_PROPERTY(QString artworkKey READ artworkKey NOTIFY mediaChanged)
     Q_PROPERTY(bool hasMedia READ hasMedia NOTIFY mediaChanged)
-    Q_PROPERTY(bool hasNext READ hasNext NOTIFY mediaChanged)
+    Q_PROPERTY(tempest::PlayQueue *queue READ queue CONSTANT)
+    Q_PROPERTY(bool hasNext READ hasNext NOTIFY hasNextChanged)
+    Q_PROPERTY(bool shuffle READ shuffle WRITE setShuffle NOTIFY shuffleChanged)
+    /// Applies to the queue, not to single files.
+    Q_PROPERTY(Repeat repeat READ repeat WRITE setRepeat NOTIFY repeatChanged)
     Q_PROPERTY(bool playing READ isPlaying NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
     Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY hasVideoChanged)
@@ -32,16 +36,23 @@ class PlaybackController : public QObject {
     Q_PROPERTY(QString errorText READ errorText NOTIFY errorTextChanged)
 
 public:
+    enum Repeat { RepeatOff, RepeatAll, RepeatOne };
+    Q_ENUM(Repeat)
+
     /// Both objects must outlive the controller.
     PlaybackController(IPlaybackEngine &engine, ISettingsStore &settings, QObject *parent = nullptr);
 
     QString title() const { return m_title; }
+    QUrl source() const { return m_source; }
     QString artist() const { return m_current.artist; }
     QString trackId() const { return m_current.id; }
     QString artworkKey() const { return m_current.artworkKey; }
     /// True once something was opened, also after it finished.
     bool hasMedia() const { return m_source.isValid(); }
-    bool hasNext() const { return m_index + 1 < m_list.size(); }
+    PlayQueue *queue() { return &m_queue; }
+    bool hasNext() const;
+    bool shuffle() const { return m_queue.isShuffled(); }
+    Repeat repeat() const { return m_repeat; }
     bool isPlaying() const { return m_engine.state() == PlaybackState::Playing || isBusy(); }
     /// Loading or waiting for data.
     bool isBusy() const;
@@ -56,11 +67,25 @@ public:
     void setVolume(double volume);
     void setMuted(bool muted);
     void setSpeed(double speed);
+    void setShuffle(bool shuffle);
+    void setRepeat(Repeat repeat);
 
-    /// Plays a single item and forgets the list of tracks.
+    /// Plays a single item and clears the queue.
     Q_INVOKABLE void open(const QUrl &source);
-    /// Plays the tracks in order, starting with the one at the index.
-    void playTracks(const QList<TrackItem> &tracks, qsizetype index);
+    /// Replaces the queue and plays from the index. With -1 it starts at the
+    /// beginning, or anywhere if shuffling.
+    void playTracks(const QList<TrackItem> &tracks, int index);
+    /// Adds tracks to the end or right after the current one. Starts playing
+    /// if nothing was opened yet.
+    void enqueue(const QList<TrackItem> &tracks, bool next);
+    /// Shows the queue from last time without playing it.
+    void restoreQueue(const QList<TrackItem> &tracks, int index);
+    Q_INVOKABLE void playQueueRow(int row);
+    Q_INVOKABLE void moveInQueue(int from, int to);
+    /// Continues with the next track if this one was playing.
+    Q_INVOKABLE void removeFromQueue(int row);
+    /// The current track plays on.
+    Q_INVOKABLE void clearQueue();
     Q_INVOKABLE void next();
     /// Starts the current track over, or goes back if it only just began.
     Q_INVOKABLE void previous();
@@ -72,6 +97,9 @@ public:
 
 signals:
     void mediaChanged();
+    void hasNextChanged();
+    void shuffleChanged();
+    void repeatChanged();
     void stateChanged();
     void hasVideoChanged();
     void positionChanged();
@@ -83,8 +111,10 @@ signals:
     void finished();
 
 private:
-    void load(const QUrl &source, const QString &title, const TrackItem &track);
-    void playAt(qsizetype index);
+    /// Makes the item current without loading it.
+    void setMedia(const QUrl &source, const QString &title, const TrackItem &track);
+    void setMediaFromQueue(int row);
+    void restart();
     void applyVolume();
     void setErrorText(const QString &text);
 
@@ -93,8 +123,8 @@ private:
     QUrl m_source;
     QString m_title;
     TrackItem m_current;
-    QList<TrackItem> m_list;
-    qsizetype m_index = -1;
+    PlayQueue m_queue;
+    Repeat m_repeat = RepeatOff;
     QString m_errorText;
     double m_volume = 1.0;
     bool m_muted = false;

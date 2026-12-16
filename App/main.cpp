@@ -1,37 +1,26 @@
+#include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
+#include "Controllers/PlaylistController.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
 #include "MediaFiles.h"
-#include "Migrator.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoItem.h"
-#include "SqliteLibraryStore.h"
+#include "Services/HistoryRecorder.h"
+#include "Services/QueueKeeper.h"
+#include "Services/StoreRunner.h"
+#include "SqliteStore.h"
 #include "WindowsFolderWatcher.h"
 
 #include <QCommandLineParser>
 #include <QDir>
-#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStandardPaths>
 
 using namespace tempest;
-
-namespace {
-
-std::unique_ptr<ILibraryStore> openLibrary(const QString &path)
-{
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    {
-        Database database(path);
-        migrate(database, builtInMigrations(), path + QStringLiteral(".backup"));
-    }
-    return std::make_unique<SqliteLibraryStore>(path);
-}
-
-} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -75,13 +64,28 @@ int main(int argc, char *argv[])
     const ArtworkCache artwork(localData.filePath(QStringLiteral("artwork")));
     MediaFiles mediaFiles(artwork);
     WindowsFolderWatcher folderWatcher;
+    QDir().mkpath(localData.path());
+    StoreRunner stores([path = localData.filePath(QStringLiteral("library.db"))] {
+        return std::make_unique<SqliteStore>(path, path + QStringLiteral(".backup"));
+    });
     LibraryController library({
-        .openStore = [path = localData.filePath(QStringLiteral("library.db"))] { return openLibrary(path); },
+        .runner = stores,
         .files = mediaFiles,
         .watcher = folderWatcher,
         .artworkUrl = [artwork](const QString &key) { return QUrl::fromLocalFile(artwork.pathFor(key)); },
     });
+    PlaylistController playlists(stores);
+    HistoryController history(stores);
+    QueueKeeper queueKeeper(player, stores, settings);
+    HistoryRecorder recorder(player, stores);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
+    QObject::connect(&library, &LibraryController::libraryChanged, &playlists, &PlaylistController::reload);
+    QObject::connect(&library, &LibraryController::libraryChanged, &history, &HistoryController::reload);
+    QObject::connect(&playlists, &PlaylistController::playRequested, &player, &PlaybackController::playTracks);
+    QObject::connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
+    QObject::connect(&history, &HistoryController::playRequested, &player, &PlaybackController::playTracks);
+    QObject::connect(&history, &HistoryController::openRequested, &player, &PlaybackController::open);
+    QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
 
     qmlRegisterType<MpvVideoItem>("Tempest.Video", 1, 0, "VideoSurface");
     QQmlApplicationEngine engine;
@@ -89,7 +93,9 @@ int main(int argc, char *argv[])
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{QStringLiteral("player"), QVariant::fromValue(&player)},
-                                 {QStringLiteral("library"), QVariant::fromValue(&library)}});
+                                 {QStringLiteral("library"), QVariant::fromValue(&library)},
+                                 {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
+                                 {QStringLiteral("history"), QVariant::fromValue(&history)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

@@ -46,7 +46,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 };
 
-class TrackListModel final : public LibraryListModel<TrackItem> {
+class TrackListModel : public LibraryListModel<TrackItem> {
 public:
     using LibraryListModel::LibraryListModel;
     QVariant data(const QModelIndex &index, int role) const override;

@@ -39,7 +39,8 @@ bool isInPlace(const KnownFile &file)
 
 } // namespace
 
-ScanResult LibraryScanner::scan(std::stop_token stop, const Progress &progress)
+ScanResult LibraryScanner::scan(std::stop_token stop, const Progress &progress,
+                                const std::function<void()> &betweenBatches)
 {
     ScanResult result;
     m_toImport.clear();
@@ -65,6 +66,8 @@ ScanResult LibraryScanner::scan(std::stop_token stop, const Progress &progress)
                     progress(i + 1, total);
             }
         });
+        if (betweenBatches)
+            betweenBatches();
     }
     result.cancelled = stop.stop_requested();
     return result;

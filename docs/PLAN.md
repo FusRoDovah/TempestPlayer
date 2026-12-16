@@ -189,7 +189,7 @@ CREATE TABLE track_genres (
 ) STRICT;
 CREATE INDEX ix_track_genres_genre ON track_genres(genre_id);
 
--- Video: movies and other videos. Episodes arrive in migration 002.
+-- Video: movies and other videos. Episodes arrive in a later migration.
 CREATE TABLE videos (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   title TEXT NOT NULL, sort_title TEXT NOT NULL,
@@ -318,7 +318,9 @@ The schema version is kept in `PRAGMA user_version`. Each connection sets `forei
 These are created in the phase that needs them, so they can still change.
 
 ```sql
--- 002: series and anime (Phases 8 and 9)
+-- 002: adds media_kind and path to playback_history; see Migrations/002_history_source.sql
+
+-- 003: series and anime (Phases 8 and 9)
 CREATE TABLE series (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   series_type TEXT NOT NULL CHECK (series_type IN ('tv','anime')),
@@ -354,7 +356,7 @@ CREATE TABLE anime_watch_progress (
   revision INTEGER NOT NULL DEFAULT 1, deleted_at INTEGER
 ) STRICT;
 
--- 003: outgoing queues (Phase 10)
+-- 004: outgoing queues (Phase 10)
 CREATE TABLE scrobble_queue (
   id INTEGER PRIMARY KEY, history_id TEXT UNIQUE REFERENCES playback_history(id),
   artist TEXT NOT NULL, track TEXT NOT NULL, album TEXT, duration_ms INTEGER,
@@ -418,7 +420,7 @@ Each step is one or a few commits. It is finished when it builds with MSVC and i
 **Prototype result (16 December 2026): passed, libmpv over Direct3D 11 is confirmed.** On an RTX 5060 Ti, 1080p and 4K 10-bit HEVC at 60 fps played with d3d11va. Styled ASS subtitles and QML overlays were correct, and 50 resizes plus 50 fullscreen switches caused no crash. A 30-minute 4K run dropped no frames and memory stayed level. **Not done:** the D3D11 debug-layer check, because Windows' Graphics Tools could not be installed. Run it before a public release. Other graphics cards are untested.
 
 ### Phase 3: Music library
-Status: steps 1 to 7 are done; step 8 is open. Playing a list of tracks in order, with previous and next, came early from Phase 4.
+Status: steps 1 to 7 are done; step 8 is open.
 
 1. Background scanner with cancel and progress. *Check: Unicode and long paths, locked files, unplugged drives.*
 2. TagLib reader for every format in the spec. *Check: small generated fixtures per format, plus corrupt ones.*
@@ -430,6 +432,8 @@ Status: steps 1 to 7 are done; step 8 is open. Playing a list of tracks in order
 8. Tag editing, written to a temporary copy and then swapped in. *Check: a failed write leaves the original intact.*
 
 ### Phase 4: Music experience
+Status: steps 1 to 3 are done. Steps 4 to 6, and the full-window "now playing" screen, are open.
+
 1. Queue, shuffle, repeat, restore on restart, queue screen.
 2. Playlists with M3U/M3U8 import and export.
 3. Favorites, history, recently played and added, and the home screen.
