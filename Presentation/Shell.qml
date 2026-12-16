@@ -9,6 +9,7 @@ Item {
     required property LibraryController library
     required property PlaylistController playlists
     required property HistoryController history
+    required property AudioController audio
     property bool fullscreen: false
     property string page: "home"
     property string pageBeforeNowPlaying: "home"
@@ -32,30 +33,45 @@ Item {
 
     focus: true
     Keys.onPressed: event => {
-        event.accepted = true;
-        if (event.key === Qt.Key_Space)
-            player.togglePlay();
-        else if (event.key === Qt.Key_Left)
-            player.seekBy(-5000);
-        else if (event.key === Qt.Key_Right)
-            player.seekBy(5000);
-        else if (event.key === Qt.Key_Up)
-            player.volume = player.volume + 0.05;
-        else if (event.key === Qt.Key_Down)
-            player.volume = player.volume - 0.05;
-        else if (event.key === Qt.Key_M)
-            player.muted = !player.muted;
-        else if (event.key === Qt.Key_F && page === "video")
-            fullscreenRequested(!fullscreen);
-        else if (event.key === Qt.Key_Escape && fullscreen)
-            fullscreenRequested(false);
-        else if (event.key === Qt.Key_Escape && page === "nowplaying")
-            page = pageBeforeNowPlaying;
-        else
-            event.accepted = false;
+        event.accepted = shortcuts.handle(event);
         videoPage.wake();
     }
-    Shortcut { sequences: [StandardKey.Open]; onActivated: fileDialog.open() }
+    // Otherwise a search field of the last page would keep the keyboard.
+    onPageChanged: forceActiveFocus()
+
+    Shortcuts {
+        id: shortcuts
+        player: root.player
+        onVideo: root.page === "video"
+        onPageRequested: page => {
+            root.fullscreenRequested(false);
+            root.page = page;
+        }
+        onSearchRequested: {
+            root.fullscreenRequested(false);
+            root.page = "music";
+            musicPage.focusSearch();
+        }
+        onOpenRequested: fileDialog.open()
+        onFullscreenRequested: root.fullscreenRequested(!root.fullscreen)
+        onEscapeRequested: {
+            if (root.fullscreen)
+                root.fullscreenRequested(false);
+            else if (root.page === "nowplaying")
+                root.page = root.pageBeforeNowPlaying;
+        }
+        onNowPlayingRequested: {
+            if (root.player.hasMedia && root.page !== "nowplaying")
+                root.expandPlayer();
+        }
+        onFavoriteRequested: {
+            const trackId = root.player.trackId;
+            if (trackId !== "")
+                root.playlists.setFavorite(trackId, !root.playlists.isFavorite(trackId));
+        }
+        onHelpRequested: shortcutsDialog.open()
+        onSpeedShown: text => toast.show(text)
+    }
 
     Connections {
         target: root.player
@@ -131,6 +147,7 @@ Item {
         onSaveRequested: trackIds => root.askForPlaylist(trackIds)
     }
     MusicPage {
+        id: musicPage
         visible: root.page === "music"
         anchors.fill: pageArea
         library: root.library
@@ -144,7 +161,9 @@ Item {
         anchors.fill: pageArea
         library: root.library
         player: root.player
+        audio: root.audio
         onAddFolderRequested: folderDialog.open()
+        onShortcutsRequested: shortcutsDialog.open()
     }
     NowPlayingPage {
         visible: root.page === "nowplaying"
@@ -198,6 +217,7 @@ Item {
 
     NameDialog { id: nameDialog }
     ConfirmDialog { id: confirmDialog }
+    ShortcutsDialog { id: shortcutsDialog; shortcuts: shortcuts }
     TrackMenu {
         id: trackMenu
         playlists: root.playlists

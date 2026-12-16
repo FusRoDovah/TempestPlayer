@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Controllers/AudioController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -8,6 +9,13 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 
 // Make the controllers' types known to QML without tying them to QML.
+
+struct AudioControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::AudioController)
+    QML_NAMED_ELEMENT(AudioController)
+    QML_UNCREATABLE("Provided by the application")
+};
 
 struct PlaybackControllerQml {
     Q_GADGET

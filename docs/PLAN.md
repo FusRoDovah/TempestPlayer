@@ -433,10 +433,13 @@ Status: steps 1 to 7 are done; step 8 is open.
 8. Tag editing, written to a temporary copy and then swapped in. *Check: a failed write leaves the original intact.*
 
 ### Phase 4: Music experience
-Status: steps 1 to 4 and the full-window "now playing" screen are done. Speed, SMTC and media keys work as well. The equalizer, output device selection and keyboard shortcuts beyond the basic ones are open.
+Status: done, including the full-window "now playing" screen.
 
 - `tst_audiooutput` captures the real output: a tone cut into two WAV files comes out with no sample added or missing. AAC files can still have up to about 15 ms of padding at their end, because FFmpeg does not trim it.
 - Windows shows an application's name in its media panel only if a Start menu shortcut carries the same AppUserModelID (`TempestPlayer.TempestPlayer`). The installer has to create that shortcut.
+- Equalizer bands are changed inside the running filter, because replacing mpv's filter clicks. New files start with the current values, and the volume is lowered by the curve's peak so that raised bands do not distort.
+- If the chosen output device is unplugged, the Windows default is used until it is back.
+- Keyboard shortcuts are listed in `Presentation/Shortcuts.qml` and shown with F1. They cannot be changed by the user yet.
 - The space for lyrics on the "now playing" screen shows the upcoming tracks until lyrics exist.
 
 1. Queue, shuffle, repeat, restore on restart, queue screen.

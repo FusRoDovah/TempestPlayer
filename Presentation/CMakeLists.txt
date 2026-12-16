@@ -11,6 +11,7 @@ qt_add_qml_module(tempest_presentation
         ConfirmDialog.qml
         CoverArt.qml
         EmptyHint.qml
+        EqualizerBand.qml
         GroupCard.qml
         HistoryPage.qml
         HomePage.qml
@@ -22,6 +23,7 @@ qt_add_qml_module(tempest_presentation
         NameDialog.qml
         NavItem.qml
         NowPlayingPage.qml
+        OptionBox.qml
         Ornaments.qml
         PageHeader.qml
         Panel.qml
@@ -34,6 +36,8 @@ qt_add_qml_module(tempest_presentation
         SelectBox.qml
         SettingsPage.qml
         Shell.qml
+        Shortcuts.qml
+        ShortcutsDialog.qml
         ShuffleButton.qml
         Sidebar.qml
         SpeedBox.qml

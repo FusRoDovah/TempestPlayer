@@ -1,3 +1,4 @@
+#include "Controllers/AudioController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -68,6 +69,7 @@ int main(int argc, char *argv[])
         return 1;
     MpvPlaybackEngine playback(mpv);
     PlaybackController player(playback, settings);
+    AudioController audio(playback, settings);
 
     const ArtworkCache artwork(localData.filePath(QStringLiteral("artwork")));
     MediaFiles mediaFiles(artwork);
@@ -103,7 +105,8 @@ int main(int argc, char *argv[])
     engine.setInitialProperties({{QStringLiteral("player"), QVariant::fromValue(&player)},
                                  {QStringLiteral("library"), QVariant::fromValue(&library)},
                                  {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
-                                 {QStringLiteral("history"), QVariant::fromValue(&history)}});
+                                 {QStringLiteral("history"), QVariant::fromValue(&history)},
+                                 {QStringLiteral("audio"), QVariant::fromValue(&audio)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

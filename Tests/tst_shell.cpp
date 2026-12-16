@@ -1,3 +1,4 @@
+#include "Controllers/AudioController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
@@ -24,6 +25,7 @@ private slots:
         FakePlaybackEngine engine;
         JsonSettingsStore settings{QString()};
         PlaybackController player(engine, settings);
+        AudioController audio(engine, settings);
         TestLibraryServices services;
         LibraryController library(services.services());
         PlaylistController playlists(services.runner);
@@ -39,7 +41,8 @@ private slots:
             {{QStringLiteral("player"), QVariant::fromValue(&player)},
              {QStringLiteral("library"), QVariant::fromValue(&library)},
              {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
-             {QStringLiteral("history"), QVariant::fromValue(&history)}}));
+             {QStringLiteral("history"), QVariant::fromValue(&history)},
+             {QStringLiteral("audio"), QVariant::fromValue(&audio)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);
@@ -92,6 +95,28 @@ private slots:
         QCOMPARE(shell->property("page").toString(), QStringLiteral("nowplaying"));
         QTest::keyClick(&window, Qt::Key_Escape);
         QCOMPARE(shell->property("page").toString(), QStringLiteral("home"));
+
+        // Shortcuts work on every page and leave text fields alone.
+        QTest::keyClick(&window, Qt::Key_Up, Qt::ControlModifier);
+        QCOMPARE(player.speed(), 1.25);
+        QTest::keyClick(&window, Qt::Key_0, Qt::ControlModifier);
+        QCOMPARE(player.speed(), 1.0);
+        QTest::keyClick(&window, Qt::Key_F, Qt::ControlModifier);
+        QCOMPARE(shell->property("page").toString(), QStringLiteral("music"));
+        QCOMPARE(window.activeFocusItem()->objectName(), QStringLiteral("musicSearch"));
+        QTest::keyClick(&window, Qt::Key_S);
+        QCOMPARE(window.activeFocusItem()->property("text").toString(), QStringLiteral("s"));
+        QVERIFY(!player.shuffle());
+        QTest::keyClick(&window, Qt::Key_5, Qt::ControlModifier);
+        QCOMPARE(shell->property("page").toString(), QStringLiteral("settings"));
+        QTest::keyClick(&window, Qt::Key_S);
+        QVERIFY(player.shuffle());
+        audio.setGain(3, 4);
+        engine.setAudioDevices({{QStringLiteral("a"), QStringLiteral("Speakers")}});
+        QTest::keyClick(&window, Qt::Key_F1);
+        QTest::qWait(50);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QTest::qWait(50);
 
         engine.setHasVideo(true);
         QCOMPARE(shell->property("page").toString(), QStringLiteral("video"));

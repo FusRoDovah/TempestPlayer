@@ -8,7 +8,9 @@ Item {
 
     required property LibraryController library
     required property PlaybackController player
+    required property AudioController audio
     signal addFolderRequested()
+    signal shortcutsRequested()
 
     Flickable {
         anchors.fill: parent
@@ -141,9 +143,57 @@ Item {
                     spacing: Theme.md
 
                     Text {
-                        text: qsTr("Playback")
+                        text: qsTr("Audio")
                         font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
                         color: Theme.text
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        uniformCellWidths: true
+                        columnSpacing: Theme.md
+                        rowSpacing: Theme.xs
+                        Text {
+                            text: qsTr("Audio Output Device")
+                            font { family: Theme.body; pixelSize: 12 }
+                            color: Theme.textMuted
+                        }
+                        Text {
+                            text: qsTr("Equalizer Profile")
+                            font { family: Theme.body; pixelSize: 12 }
+                            color: Theme.textMuted
+                        }
+                        OptionBox {
+                            Layout.fillWidth: true
+                            options: root.audio.devices
+                            current: root.audio.device
+                            onSelected: value => root.audio.device = value
+                            Accessible.name: qsTr("Audio output device")
+                        }
+                        OptionBox {
+                            Layout.fillWidth: true
+                            options: root.audio.profiles
+                            current: root.audio.profile
+                            onSelected: value => root.audio.profile = value
+                            Accessible.name: qsTr("Equalizer profile")
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        uniformCellSizes: true
+                        Repeater {
+                            model: root.audio.frequencies
+                            EqualizerBand {
+                                required property int index
+                                required property var modelData
+                                Layout.fillWidth: true
+                                frequency: modelData
+                                gain: root.audio.gains[index]
+                                limit: root.audio.gainLimit
+                                onMoved: gain => root.audio.setGain(index, gain)
+                            }
+                        }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -155,18 +205,16 @@ Item {
                             font { family: Theme.body; pixelSize: 14 }
                             color: Theme.text
                         }
-                        SelectBox {
+                        OptionBox {
                             implicitWidth: 224
-                            textRole: "text"
-                            valueRole: "value"
-                            model: [
+                            options: [
                                 { text: qsTr("Off"), value: PlaybackController.LoudnessOff },
                                 { text: qsTr("Every track alike"), value: PlaybackController.LoudnessTrack },
                                 { text: qsTr("Every album alike"), value: PlaybackController.LoudnessAlbum }
                             ]
-                            currentIndex: root.player.loudness
+                            current: root.player.loudness
+                            onSelected: value => root.player.loudness = value
                             Accessible.name: qsTr("Even out loudness")
-                            onActivated: root.player.loudness = currentValue
                         }
                     }
                     Text {
@@ -177,6 +225,13 @@ Item {
                         color: Theme.textMuted
                     }
                 }
+            }
+
+            ActionButton {
+                large: true
+                text: qsTr("Keyboard Shortcuts")
+                icon.name: "keyboard"
+                onClicked: root.shortcutsRequested()
             }
         }
     }

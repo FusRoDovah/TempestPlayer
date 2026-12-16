@@ -7,6 +7,10 @@ Item {
     id: root
 
     required property LibraryController library
+    function focusSearch(): void {
+        search.forceActiveFocus();
+        search.selectAll();
+    }
     required property PlaybackController player
     required property PlaylistController playlists
     signal addFolderRequested()
@@ -53,6 +57,7 @@ Item {
 
         SearchField {
             id: search
+            objectName: "musicSearch"
             anchors { left: parent.left; leftMargin: Theme.lg; verticalCenter: parent.verticalCenter }
             width: Math.min(576, formats.x - x - Theme.md)
             placeholderText: qsTr("Search artists, albums, genres, or tracks...")

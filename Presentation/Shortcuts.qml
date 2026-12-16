@@ -1,0 +1,86 @@
+import QtQuick
+
+// Every keyboard shortcut, for handling and for the list that explains them.
+QtObject {
+    id: root
+
+    required property PlaybackController player
+    required property bool onVideo
+    signal pageRequested(string page)
+    signal searchRequested()
+    signal openRequested()
+    signal fullscreenRequested()
+    signal escapeRequested()
+    signal nowPlayingRequested()
+    signal favoriteRequested()
+    signal helpRequested()
+    signal speedShown(string text)
+
+    readonly property var speeds: [0.5, 0.75, 1, 1.25, 1.5, 2]
+    function changeSpeed(step: int): void {
+        const next = step > 0 ? speeds.find(speed => speed > player.speed)
+                              : speeds.filter(speed => speed < player.speed).pop();
+        if (next !== undefined)
+            setSpeed(next);
+    }
+    function setSpeed(speed: real): void {
+        player.speed = speed;
+        speedShown(qsTr("Speed: %1x").arg(speed));
+    }
+
+    /// A key that "repeats" keeps working while it is held down.
+    readonly property var groups: [
+        {
+            title: qsTr("Playback"),
+            shortcuts: [
+                { keys: qsTr("Space"), text: qsTr("Play or pause"), key: Qt.Key_Space, run: () => player.togglePlay() },
+                { keys: "←", text: qsTr("Back 5 seconds"), key: Qt.Key_Left, repeats: true, run: () => player.seekBy(-5000) },
+                { keys: "→", text: qsTr("Forward 5 seconds"), key: Qt.Key_Right, repeats: true, run: () => player.seekBy(5000) },
+                { keys: qsTr("Ctrl+←"), text: qsTr("Previous track"), key: Qt.Key_Left, ctrl: true, run: () => player.previous() },
+                { keys: qsTr("Ctrl+→"), text: qsTr("Next track"), key: Qt.Key_Right, ctrl: true, run: () => player.next() },
+                { keys: "↑", text: qsTr("Louder"), key: Qt.Key_Up, repeats: true, run: () => player.volume = player.volume + 0.05 },
+                { keys: "↓", text: qsTr("Quieter"), key: Qt.Key_Down, repeats: true, run: () => player.volume = player.volume - 0.05 },
+                { keys: "M", text: qsTr("Mute"), key: Qt.Key_M, run: () => player.muted = !player.muted },
+                { keys: qsTr("Ctrl+↑"), text: qsTr("Faster"), key: Qt.Key_Up, ctrl: true, run: () => changeSpeed(1) },
+                { keys: qsTr("Ctrl+↓"), text: qsTr("Slower"), key: Qt.Key_Down, ctrl: true, run: () => changeSpeed(-1) },
+                { keys: qsTr("Ctrl+0"), text: qsTr("Normal speed"), key: Qt.Key_0, ctrl: true, run: () => setSpeed(1) },
+                { keys: "S", text: qsTr("Shuffle"), key: Qt.Key_S, run: () => player.shuffle = !player.shuffle },
+                { keys: "R", text: qsTr("Repeat"), key: Qt.Key_R, run: () => player.repeat = (player.repeat + 1) % 3 },
+                { keys: "L", text: qsTr("Add or remove favorite"), key: Qt.Key_L, run: () => favoriteRequested() }
+            ]
+        },
+        {
+            title: qsTr("Window"),
+            shortcuts: [
+                { keys: qsTr("Ctrl+O"), text: qsTr("Open a file"), key: Qt.Key_O, ctrl: true, run: () => openRequested() },
+                { keys: qsTr("Ctrl+F"), text: qsTr("Search your music"), key: Qt.Key_F, ctrl: true, run: () => searchRequested() },
+                { keys: qsTr("Ctrl+1"), text: qsTr("Home"), key: Qt.Key_1, ctrl: true, run: () => pageRequested("home") },
+                { keys: qsTr("Ctrl+2"), text: qsTr("Music"), key: Qt.Key_2, ctrl: true, run: () => pageRequested("music") },
+                { keys: qsTr("Ctrl+3"), text: qsTr("Playlists"), key: Qt.Key_3, ctrl: true, run: () => pageRequested("playlists") },
+                { keys: qsTr("Ctrl+4"), text: qsTr("History"), key: Qt.Key_4, ctrl: true, run: () => pageRequested("history") },
+                { keys: qsTr("Ctrl+5"), text: qsTr("Settings"), key: Qt.Key_5, ctrl: true, run: () => pageRequested("settings") },
+                { keys: "Q", text: qsTr("Play Queue"), key: Qt.Key_Q, run: () => pageRequested("queue") },
+                { keys: "N", text: qsTr("Now Playing"), key: Qt.Key_N, run: () => nowPlayingRequested() },
+                { keys: "F", text: qsTr("Fullscreen video"), key: Qt.Key_F, videoOnly: true, run: () => fullscreenRequested() },
+                { keys: qsTr("Esc"), text: qsTr("Leave fullscreen or Now Playing"), key: Qt.Key_Escape, run: () => escapeRequested() },
+                { keys: "F1", text: qsTr("Show this list"), key: Qt.Key_F1, run: () => helpRequested() }
+            ]
+        }
+    ]
+
+    /// Returns whether the key belongs to a shortcut.
+    function handle(event: var): bool {
+        const modifiers = event.modifiers & ~Qt.KeypadModifier;
+        for (const group of groups) {
+            for (const shortcut of group.shortcuts) {
+                if (shortcut.key !== event.key || modifiers !== (shortcut.ctrl ? Qt.ControlModifier : Qt.NoModifier)
+                        || (shortcut.videoOnly && !onVideo))
+                    continue;
+                if (!event.isAutoRepeat || shortcut.repeats)
+                    shortcut.run();
+                return true;
+            }
+        }
+        return false;
+    }
+}

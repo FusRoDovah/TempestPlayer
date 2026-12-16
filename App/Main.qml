@@ -9,6 +9,7 @@ Window {
     required property LibraryController library
     required property PlaylistController playlists
     required property HistoryController history
+    required property AudioController audio
 
     width: 1280
     height: 800
@@ -27,6 +28,7 @@ Window {
         library: window.library
         playlists: window.playlists
         history: window.history
+        audio: window.audio
         fullscreen: window.visibility === Window.FullScreen
         onFullscreenRequested: fullscreen => {
             if (fullscreen === shell.fullscreen)
