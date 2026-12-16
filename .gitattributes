@@ -1,3 +1,4 @@
 * text=auto
 *.png binary
 *.dll binary
+Tests/Fixtures/Music/* binary

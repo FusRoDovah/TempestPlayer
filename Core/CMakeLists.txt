@@ -1,4 +1,7 @@
 tempest_add_layer(tempest_core
+    Library/ILibraryStore.h
+    Library/IMediaFiles.h
+    Library/LibraryTypes.h
     Models/EntityId.cpp
     Models/EntityId.h
     Playback/IPlaybackEngine.cpp

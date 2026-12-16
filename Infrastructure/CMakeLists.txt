@@ -1,6 +1,7 @@
 add_subdirectory(Logging)
 add_subdirectory(Settings)
 add_subdirectory(Database)
+add_subdirectory(MediaIo)
 if(WIN32)
     add_subdirectory(Secrets)
 endif()

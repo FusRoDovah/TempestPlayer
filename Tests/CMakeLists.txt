@@ -14,6 +14,9 @@ tempest_add_test(tst_entityid LIBRARIES tempest_core)
 tempest_add_test(tst_logging LIBRARIES tempest_logging)
 tempest_add_test(tst_settings LIBRARIES tempest_settings)
 tempest_add_test(tst_database LIBRARIES tempest_database)
+tempest_add_test(tst_mediafiles LIBRARIES tempest_media_io Qt6::Gui)
+target_compile_definitions(tst_mediafiles PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
+tempest_add_test(tst_library LIBRARIES tempest_application tempest_database)
 tempest_add_test(tst_fakeengine
     SOURCES EngineContract.cpp Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_core

@@ -3,6 +3,8 @@ tempest_add_layer(tempest_database
     Database.h
     Migrator.cpp
     Migrator.h
+    SqliteLibraryStore.cpp
+    SqliteLibraryStore.h
 )
 qt_add_resources(tempest_database "migrations"
     PREFIX "/tempest"

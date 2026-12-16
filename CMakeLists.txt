@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Qml Quick Test)
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
+find_package(taglib CONFIG REQUIRED)
 qt_standard_project_setup(REQUIRES 6.12)
 
 if(MSVC)

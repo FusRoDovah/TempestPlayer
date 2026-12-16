@@ -1,7 +1,8 @@
 -- Schema version 1. Released migrations are never edited; add a new one instead.
 
 CREATE TABLE entities (
-  id          TEXT PRIMARY KEY,
+  row         INTEGER PRIMARY KEY,   -- search_index.rowid; plain rowids can change on VACUUM
+  id          TEXT NOT NULL UNIQUE,
   kind        TEXT NOT NULL CHECK (kind IN ('artist','album','genre','track','movie','video',
                 'series','season','episode','stream','playlist')),
   created_at  INTEGER NOT NULL,
@@ -34,6 +35,7 @@ CREATE TABLE genres (
 CREATE TABLE tracks (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   title TEXT NOT NULL, sort_title TEXT NOT NULL,
+  artist_text TEXT NOT NULL DEFAULT '',   -- all artists, as shown in lists
   album_id TEXT REFERENCES albums(id),
   disc_number INTEGER, track_number INTEGER, year INTEGER,
   duration_ms INTEGER,
@@ -85,6 +87,7 @@ CREATE TABLE media_files (
 ) STRICT;
 CREATE INDEX ix_files_entity ON media_files(entity_id);
 CREATE INDEX ix_files_identity ON media_files(size_bytes, content_hash);
+CREATE INDEX ix_files_missing ON media_files(missing_since) WHERE missing_since IS NOT NULL;
 
 -- Artwork: the image files live in %LOCALAPPDATA%\TempestPlayer\artwork
 CREATE TABLE artwork (
@@ -171,6 +174,7 @@ CREATE TABLE sync_state (
   remote_cursor TEXT, updated_at INTEGER NOT NULL
 ) STRICT;
 
+-- Holds normalised text; see searchText() in SqliteLibraryStore.cpp.
 CREATE VIRTUAL TABLE search_index USING fts5(
   entity_id UNINDEXED, kind UNINDEXED, title, people, collection, tokenize = 'trigram'
 );

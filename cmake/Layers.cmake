@@ -6,6 +6,7 @@ set(TEMPEST_ALLOWED_tempest_presentation tempest_core tempest_application Qt6::C
 set(TEMPEST_ALLOWED_tempest_logging      tempest_core Qt6::Core)
 set(TEMPEST_ALLOWED_tempest_settings     tempest_core Qt6::Core)
 set(TEMPEST_ALLOWED_tempest_database     tempest_core Qt6::Core unofficial::sqlite3::sqlite3)
+set(TEMPEST_ALLOWED_tempest_media_io     tempest_core Qt6::Core Qt6::Gui TagLib::tag)
 set(TEMPEST_ALLOWED_tempest_platform_win tempest_core Qt6::Core advapi32)
 set(TEMPEST_ALLOWED_tempest_backend_mpv  tempest_core Qt6::Core mpv::mpv)
 set(TEMPEST_ALLOWED_tempest_backend_mpv_quick tempest_backend_mpv Qt6::Quick d3d11)

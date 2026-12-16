@@ -116,6 +116,8 @@ Database::Database(const QString &path)
     }
     sqlite3_extended_result_codes(connection, 1);
     sqlite3_busy_timeout(connection, 5000);
+    // Up to 64 MB of pages; the default of 2 MB makes large libraries slow.
+    execute(QStringLiteral("PRAGMA cache_size = -65536"));
     execute(QStringLiteral("PRAGMA foreign_keys = ON;"
                            "PRAGMA journal_mode = WAL;"
                            "PRAGMA synchronous = NORMAL;"));
