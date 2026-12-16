@@ -1,0 +1,6 @@
+build/
+CMakeUserPresets.json
+vcpkg_installed/
+.vs/
+.claude/settings.local.json
+*.user
