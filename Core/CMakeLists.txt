@@ -8,6 +8,7 @@ tempest_add_layer(tempest_core
     Library/UserTypes.h
     Models/EntityId.cpp
     Models/EntityId.h
+    Playback/IMediaControls.h
     Playback/IPlaybackEngine.cpp
     Playback/IPlaybackEngine.h
     Secrets/ISecretStore.h

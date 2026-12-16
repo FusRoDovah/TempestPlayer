@@ -52,7 +52,7 @@ private slots:
 
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "playlists", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "playlists", "nowplaying", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -87,6 +87,11 @@ private slots:
         QCOMPARE(shell->property("page").toString(), QStringLiteral("home"));
         QTest::keyClick(&window, Qt::Key_Space);
         QCOMPARE(engine.state(), PlaybackState::Paused);
+
+        QMetaObject::invokeMethod(shell, "expandPlayer");
+        QCOMPARE(shell->property("page").toString(), QStringLiteral("nowplaying"));
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QCOMPARE(shell->property("page").toString(), QStringLiteral("home"));
 
         engine.setHasVideo(true);
         QCOMPARE(shell->property("page").toString(), QStringLiteral("video"));

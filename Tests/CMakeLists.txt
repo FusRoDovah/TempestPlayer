@@ -38,11 +38,16 @@ tempest_add_test(tst_mpvengine
     LIBRARIES tempest_backend_mpv
 )
 tempest_deploy_mpv(tst_mpvengine)
-tempest_add_test(tst_gapless LIBRARIES tempest_backend_mpv)
-tempest_deploy_mpv(tst_gapless)
+tempest_add_test(tst_audiooutput LIBRARIES tempest_backend_mpv)
+tempest_deploy_mpv(tst_audiooutput)
+target_compile_definitions(tst_audiooutput PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 tempest_add_test(tst_playbackcontroller
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application
+)
+tempest_add_test(tst_mediacontrols
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+    LIBRARIES tempest_application tempest_settings
 )
 tempest_add_test(tst_shell
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h

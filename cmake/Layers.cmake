@@ -9,6 +9,7 @@ set(TEMPEST_ALLOWED_tempest_database     tempest_core Qt6::Core unofficial::sqli
 set(TEMPEST_ALLOWED_tempest_media_io     tempest_core Qt6::Core Qt6::Gui TagLib::tag)
 set(TEMPEST_ALLOWED_tempest_filesystem   tempest_core Qt6::Core)
 set(TEMPEST_ALLOWED_tempest_platform_win tempest_core Qt6::Core advapi32)
+set(TEMPEST_ALLOWED_tempest_media_controls_win tempest_core Qt6::Core runtimeobject shcore shlwapi)
 set(TEMPEST_ALLOWED_tempest_backend_mpv  tempest_core Qt6::Core mpv::mpv)
 set(TEMPEST_ALLOWED_tempest_backend_mpv_quick tempest_backend_mpv Qt6::Quick d3d11)
 

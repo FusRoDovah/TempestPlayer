@@ -20,6 +20,8 @@ target_link_libraries(tempest_player PRIVATE
     tempest_database
     tempest_media_io
     tempest_filesystem
+    tempest_media_controls_win
+    shell32
     tempest_application
     tempest_presentation
     tempest_presentationplugin

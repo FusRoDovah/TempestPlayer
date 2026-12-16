@@ -7,6 +7,7 @@
 #include <QTest>
 
 #include <cmath>
+#include <cstring>
 #include <numbers>
 
 using namespace tempest;
@@ -43,9 +44,31 @@ QUrl writeWav(const QString &path, const QList<qint16> &samples)
     return QUrl::fromLocalFile(path);
 }
 
+/// An mpv core that writes its sound into a file, as 16-bit samples.
+MpvHandle capturingMpv(const QString &path)
+{
+    const MpvHandle mpv = createMpv(MpvMode::Headless);
+    mpv_set_property_string(mpv.get(), "ao", "pcm");
+    mpv_set_property_string(mpv.get(), "audio-format", "s16");
+    mpv_set_property_string(mpv.get(), "ao-pcm-waveheader", "no");
+    mpv_set_property_string(mpv.get(), "ao-pcm-file", path.toUtf8().constData());
+    return mpv;
+}
+
+QList<qint16> readSamples(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray bytes = file.readAll();
+    QList<qint16> samples(bytes.size() / 2);
+    std::memcpy(samples.data(), bytes.constData(), size_t(samples.size()) * 2);
+    return samples;
+}
+
 } // namespace
 
-class TestGapless : public QObject {
+class TestAudioOutput : public QObject {
     Q_OBJECT
 private slots:
     /// One tone cut into two files has to come out whole.
@@ -61,11 +84,7 @@ private slots:
 
         const QString captured = dir.filePath(QStringLiteral("captured.raw"));
         {
-            const MpvHandle mpv = createMpv(MpvMode::Headless);
-            mpv_set_property_string(mpv.get(), "ao", "pcm");
-            mpv_set_property_string(mpv.get(), "ao-pcm-waveheader", "no");
-            QCOMPARE(mpv_set_property_string(mpv.get(), "ao-pcm-file", captured.toUtf8().constData()), 0);
-            MpvPlaybackEngine engine(mpv);
+            MpvPlaybackEngine engine(capturingMpv(captured));
             QSignalSpy finished(&engine, &IPlaybackEngine::finished);
             QSignalSpy advanced(&engine, &IPlaybackEngine::advanced);
             // This output is faster than real time, so choose before playing.
@@ -77,11 +96,7 @@ private slots:
             QCOMPARE(advanced.count(), 1);
         }
 
-        QFile file(captured);
-        QVERIFY(file.open(QIODevice::ReadOnly));
-        const QByteArray bytes = file.readAll();
-        QList<qint16> output(bytes.size() / 2);
-        std::memcpy(output.data(), bytes.constData(), size_t(output.size()) * 2);
+        const QList<qint16> output = readSamples(captured);
         const QList<qint16> expected = tone(0, total);
         QCOMPARE(output.size(), expected.size());
         int worst = 0;
@@ -89,7 +104,31 @@ private slots:
             worst = std::max(worst, std::abs(output.at(i) - expected.at(i)));
         QVERIFY2(worst <= 2, qPrintable(QStringLiteral("Off by up to %1").arg(worst)));
     }
+
+    /// The fixture asks for -2.4 dB.
+    void appliesReplayGain()
+    {
+        QTemporaryDir dir;
+        const auto loudness = [&](LoudnessMode mode) {
+            const QString captured = dir.filePath(QString::number(int(mode)));
+            {
+                MpvPlaybackEngine engine(capturingMpv(captured));
+                QSignalSpy finished(&engine, &IPlaybackEngine::finished);
+                engine.setLoudnessMode(mode);
+                engine.load(QUrl::fromLocalFile(QStringLiteral(TEMPEST_FIXTURES "/Music/sample.flac")));
+                [&] { QTRY_COMPARE(finished.count(), 1); }();
+            }
+            double sum = 0;
+            for (const qint16 sample : readSamples(captured))
+                sum += double(sample) * sample;
+            return std::sqrt(sum);
+        };
+        const double original = loudness(LoudnessMode::Off);
+        QVERIFY(original > 0);
+        const double changeDb = 20 * std::log10(loudness(LoudnessMode::Track) / original);
+        QVERIFY2(std::abs(changeDb + 2.4) < 0.1, qPrintable(QStringLiteral("%1 dB").arg(changeDb)));
+    }
 };
 
-QTEST_GUILESS_MAIN(TestGapless)
-#include "tst_gapless.moc"
+QTEST_GUILESS_MAIN(TestAudioOutput)
+#include "tst_audiooutput.moc"

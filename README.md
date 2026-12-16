@@ -1,6 +1,6 @@
 # TempestPlayer
 
-A local-first music and video player for Windows 10 and 11. Early development: it plays music and video files, lists your music folders by artist, album, genre and track, and has a play queue, playlists, favorites and a history. There is no release to download yet.
+A local-first music and video player for Windows 10 and 11. Early development: it plays music and video files, lists your music folders by artist, album, genre and track, and has a play queue, playlists, favorites and a history. Albums play without gaps, and the media keys on your keyboard work. There is no release to download yet.
 
 The design and roadmap are in [docs/PLAN.md](docs/PLAN.md).
 

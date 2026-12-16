@@ -16,6 +16,8 @@ tempest_add_layer(tempest_application
     Services/LibraryScanner.cpp
     Services/LibraryScanner.h
     Services/M3uFile.cpp
+    Services/MediaControlsLink.cpp
+    Services/MediaControlsLink.h
     Services/M3uFile.h
     Services/QueueKeeper.cpp
     Services/QueueKeeper.h

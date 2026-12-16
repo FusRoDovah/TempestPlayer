@@ -69,6 +69,7 @@ public:
     bool shuffle() const { return m_queue.isShuffled(); }
     Repeat repeat() const { return m_repeat; }
     Loudness loudness() const { return m_loudness; }
+    PlaybackState state() const { return m_engine.state(); }
     bool isPlaying() const { return m_engine.state() == PlaybackState::Playing || isBusy(); }
     /// Loading or waiting for data.
     bool isBusy() const;

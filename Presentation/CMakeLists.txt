@@ -21,17 +21,20 @@ qt_add_qml_module(tempest_presentation
         MusicPage.qml
         NameDialog.qml
         NavItem.qml
+        NowPlayingPage.qml
         Ornaments.qml
         PageHeader.qml
         Panel.qml
         PlaylistsPage.qml
         QueuePage.qml
+        RepeatButton.qml
         Scroller.qml
         SearchField.qml
         SeekBar.qml
         SelectBox.qml
         SettingsPage.qml
         Shell.qml
+        ShuffleButton.qml
         Sidebar.qml
         SpeedBox.qml
         SquareButton.qml

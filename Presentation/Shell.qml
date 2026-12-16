@@ -11,12 +11,21 @@ Item {
     required property HistoryController history
     property bool fullscreen: false
     property string page: "home"
+    property string pageBeforeNowPlaying: "home"
     /// Where the video picture belongs right now. It stays loaded, hidden
     /// behind the page, while another page is open.
     readonly property Item videoHost: page === "video" ? videoPage.stage : hiddenHost
 
     signal fullscreenRequested(bool fullscreen)
 
+    function expandPlayer(): void {
+        if (player.hasVideo) {
+            page = "video";
+            return;
+        }
+        pageBeforeNowPlaying = page;
+        page = "nowplaying";
+    }
     function askForPlaylist(trackIds: var): void {
         nameDialog.ask(qsTr("New playlist"), qsTr("Create"), "", name => root.playlists.create(name, trackIds));
     }
@@ -40,6 +49,8 @@ Item {
             fullscreenRequested(!fullscreen);
         else if (event.key === Qt.Key_Escape && fullscreen)
             fullscreenRequested(false);
+        else if (event.key === Qt.Key_Escape && page === "nowplaying")
+            page = pageBeforeNowPlaying;
         else
             event.accepted = false;
         videoPage.wake();
@@ -51,6 +62,10 @@ Item {
         function onHasVideoChanged() {
             if (root.player.hasVideo)
                 root.page = "video";
+        }
+        function onMediaChanged() {
+            if (!root.player.hasMedia && root.page === "nowplaying")
+                root.page = root.pageBeforeNowPlaying;
         }
         function onFinished() { root.fullscreenRequested(false); }
     }
@@ -128,17 +143,28 @@ Item {
         visible: root.page === "settings"
         anchors.fill: pageArea
         library: root.library
+        player: root.player
         onAddFolderRequested: folderDialog.open()
+    }
+    NowPlayingPage {
+        visible: root.page === "nowplaying"
+        anchors.fill: pageArea
+        player: root.player
+        playlists: root.playlists
+        artwork: miniPlayer.artwork
+        onBackRequested: root.page = root.pageBeforeNowPlaying
+        onQueueRequested: root.page = "queue"
+        onMenuRequested: (trackIds, position) => trackMenu.openFor(trackIds, position)
     }
     MiniPlayer {
         id: miniPlayer
-        visible: root.page !== "video" && root.player.hasMedia
+        visible: root.page !== "video" && root.page !== "nowplaying" && root.player.hasMedia
         anchors { left: sidebar.right; right: parent.right; bottom: parent.bottom }
         player: root.player
         playlists: root.playlists
         onQueueRequested: root.page = "queue"
         artwork: root.library.artworkUrl(root.player.artworkKey)
-        onExpandRequested: root.page = "video"
+        onExpandRequested: root.expandPlayer()
     }
     VideoPage {
         id: videoPage

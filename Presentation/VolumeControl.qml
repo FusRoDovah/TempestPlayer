@@ -6,6 +6,7 @@ Row {
     required property PlaybackController player
     property bool compact: false ///< Only the mute button.
     property bool showPercent: false
+    property int sliderWidth: 112
     readonly property real shownVolume: player.muted ? 0 : player.volume
 
     spacing: Theme.xs
@@ -19,6 +20,7 @@ Row {
     ValueSlider {
         visible: !root.compact
         anchors.verticalCenter: parent.verticalCenter
+        width: root.sliderWidth
         stepSize: 0.05
         Accessible.name: qsTr("Volume")
         value: root.shownVolume

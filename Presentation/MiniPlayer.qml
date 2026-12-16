@@ -31,9 +31,13 @@ Rectangle {
                 color: Theme.selected
                 source: root.artwork
                 placeholder: root.player.hasVideo ? "movie" : "album"
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.expandRequested() }
             }
             Column {
                 Layout.fillWidth: true
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.expandRequested() }
                 Text {
                     width: parent.width
                     text: root.player.title
@@ -68,13 +72,7 @@ Rectangle {
             Row {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: Theme.md
-                IconButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    label: root.player.shuffle ? qsTr("Shuffle is on") : qsTr("Shuffle is off")
-                    icon.name: "shuffle"
-                    active: root.player.shuffle
-                    onClicked: root.player.shuffle = !root.player.shuffle
-                }
+                ShuffleButton { anchors.verticalCenter: parent.verticalCenter; player: root.player }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; label: qsTr("Previous"); icon.name: "skip_previous"; onClicked: root.player.previous() }
                 IconButton {
                     primary: true
@@ -83,15 +81,7 @@ Rectangle {
                     onClicked: root.player.togglePlay()
                 }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; label: qsTr("Next"); icon.name: "skip_next"; enabled: root.player.hasNext; onClicked: root.player.next() }
-                IconButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    readonly property int mode: root.player.repeat
-                    label: mode === PlaybackController.RepeatOne ? qsTr("Repeating this track")
-                         : mode === PlaybackController.RepeatAll ? qsTr("Repeating the queue") : qsTr("Repeat is off")
-                    icon.name: mode === PlaybackController.RepeatOne ? "repeat_one" : "repeat"
-                    active: mode !== PlaybackController.RepeatOff
-                    onClicked: root.player.repeat = (mode + 1) % 3
-                }
+                RepeatButton { anchors.verticalCenter: parent.verticalCenter; player: root.player }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -122,8 +112,7 @@ Rectangle {
             }
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.player.hasVideo
-                label: qsTr("Show video")
+                label: root.player.hasVideo ? qsTr("Show video") : qsTr("Expand now playing")
                 icon.name: "open_in_full"
                 onClicked: root.expandRequested()
             }

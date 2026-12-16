@@ -8,10 +8,12 @@
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoItem.h"
 #include "Services/HistoryRecorder.h"
+#include "Services/MediaControlsLink.h"
 #include "Services/QueueKeeper.h"
 #include "Services/StoreRunner.h"
 #include "SqliteStore.h"
 #include "WindowsFolderWatcher.h"
+#include "WindowsMediaControls.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -20,12 +22,18 @@
 #include <QQuickWindow>
 #include <QStandardPaths>
 
+#include <windows.h>
+#include <shobjidl_core.h>
+
 using namespace tempest;
 
 int main(int argc, char *argv[])
 {
     // libmpv draws with Direct3D 11, so Qt has to use it as well.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+
+    // Identifies the application in the taskbar and the media controls.
+    SetCurrentProcessExplicitAppUserModelID(L"TempestPlayer.TempestPlayer");
 
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("TempestPlayer"));
@@ -99,6 +107,10 @@ int main(int argc, char *argv[])
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    WindowsMediaControls mediaControls(qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())->winId());
+    const MediaControlsLink mediaControlsLink(player, mediaControls,
+                                              [artwork](const QString &key) { return artwork.pathFor(key); });
 
     auto *video = engine.rootObjects().constFirst()->findChild<MpvVideoItem *>(QStringLiteral("videoSurface"));
     Q_ASSERT(video);

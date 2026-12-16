@@ -7,6 +7,7 @@ T.AbstractButton {
 
     required property string label // For screen readers.
     property bool danger: false
+    property int iconSize: 16
 
     implicitWidth: 32
     implicitHeight: 32
@@ -24,7 +25,7 @@ T.AbstractButton {
         Icon {
             anchors.centerIn: parent
             name: root.icon.name
-            size: 16
+            size: root.iconSize
             color: root.danger ? Theme.danger : Theme.text
         }
     }

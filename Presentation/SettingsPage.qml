@@ -7,6 +7,7 @@ Item {
     id: root
 
     required property LibraryController library
+    required property PlaybackController player
     signal addFolderRequested()
 
     Flickable {
@@ -121,6 +122,58 @@ Item {
                             return lines.join(" ");
                         }
                         font { family: Theme.mono; pixelSize: 11 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: playback.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: playback
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.md
+
+                    Text {
+                        text: qsTr("Playback")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.md
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Even out loudness (ReplayGain)")
+                            elide: Text.ElideRight
+                            font { family: Theme.body; pixelSize: 14 }
+                            color: Theme.text
+                        }
+                        SelectBox {
+                            implicitWidth: 224
+                            textRole: "text"
+                            valueRole: "value"
+                            model: [
+                                { text: qsTr("Off"), value: PlaybackController.LoudnessOff },
+                                { text: qsTr("Every track alike"), value: PlaybackController.LoudnessTrack },
+                                { text: qsTr("Every album alike"), value: PlaybackController.LoudnessAlbum }
+                            ]
+                            currentIndex: root.player.loudness
+                            Accessible.name: qsTr("Even out loudness")
+                            onActivated: root.player.loudness = currentValue
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Works for files that contain ReplayGain values. Per album, quiet tracks stay quieter than loud ones.")
+                        font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }
                 }

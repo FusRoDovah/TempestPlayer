@@ -84,7 +84,8 @@ The folder tree follows section 14 of the spec, plus `App/` (executable and wiri
 | `tempest_settings` | `Infrastructure/Settings` | core |
 | `tempest_media_io` | `Infrastructure/Filesystem`, `Cache` | core, TagLib, Qt Gui (images) |
 | `tempest_network` | `Infrastructure/Networking` | core, Qt Network |
-| `tempest_platform_win` | `Infrastructure/Platform/Windows`, `Secrets` | core, Windows SDK |
+| `tempest_platform_win` | `Infrastructure/Secrets` | core, Windows SDK |
+| `tempest_media_controls_win` | `Infrastructure/Platform` | core, Windows SDK |
 | `tempest_backend_mpv` | `Backends/Mpv` | core, libmpv |
 | `tempest_backend_mpv_quick` | `Backends/Mpv/Quick` | backend_mpv, Qt Quick, D3D11 |
 | `tempest_presentation` | `Presentation/` | core, application, Qt Quick |
@@ -432,7 +433,11 @@ Status: steps 1 to 7 are done; step 8 is open.
 8. Tag editing, written to a temporary copy and then swapped in. *Check: a failed write leaves the original intact.*
 
 ### Phase 4: Music experience
-Status: steps 1 to 3 are done. Steps 4 to 6, and the full-window "now playing" screen, are open.
+Status: steps 1 to 4 and the full-window "now playing" screen are done. Speed, SMTC and media keys work as well. The equalizer, output device selection and keyboard shortcuts beyond the basic ones are open.
+
+- `tst_audiooutput` captures the real output: a tone cut into two WAV files comes out with no sample added or missing. AAC files can still have up to about 15 ms of padding at their end, because FFmpeg does not trim it.
+- Windows shows an application's name in its media panel only if a Start menu shortcut carries the same AppUserModelID (`TempestPlayer.TempestPlayer`). The installer has to create that shortcut.
+- The space for lyrics on the "now playing" screen shows the upcoming tracks until lyrics exist.
 
 1. Queue, shuffle, repeat, restore on restart, queue screen.
 2. Playlists with M3U/M3U8 import and export.
