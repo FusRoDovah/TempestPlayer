@@ -1,0 +1,6 @@
+add_subdirectory(Logging)
+add_subdirectory(Settings)
+add_subdirectory(Database)
+if(WIN32)
+    add_subdirectory(Secrets)
+endif()

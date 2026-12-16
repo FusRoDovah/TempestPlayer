@@ -1,0 +1,37 @@
+# Which libraries each layer may link. This is the single place where the
+# architecture's dependency rules live; tempest_check_layers() enforces them.
+set(TEMPEST_ALLOWED_tempest_core         Qt6::Core)
+set(TEMPEST_ALLOWED_tempest_logging      tempest_core Qt6::Core)
+set(TEMPEST_ALLOWED_tempest_settings     tempest_core Qt6::Core)
+set(TEMPEST_ALLOWED_tempest_database     tempest_core Qt6::Core unofficial::sqlite3::sqlite3)
+set(TEMPEST_ALLOWED_tempest_platform_win tempest_core Qt6::Core advapi32)
+
+# Creates a static library whose own folder is its public include folder, so
+# headers are only reachable through a declared link.
+function(tempest_add_layer name)
+    if(NOT DEFINED TEMPEST_ALLOWED_${name})
+        message(FATAL_ERROR "${name} has no dependency rule in cmake/Layers.cmake")
+    endif()
+    add_library(${name} STATIC ${ARGN})
+    target_include_directories(${name} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_property(GLOBAL APPEND PROPERTY TEMPEST_LAYERS ${name})
+endfunction()
+
+function(tempest_check_layers)
+    get_property(layers GLOBAL PROPERTY TEMPEST_LAYERS)
+    foreach(layer IN LISTS layers)
+        get_target_property(links ${layer} LINK_LIBRARIES)
+        get_target_property(interface_links ${layer} INTERFACE_LINK_LIBRARIES)
+        foreach(item IN LISTS links interface_links)
+            string(REGEX REPLACE "^\\$<LINK_ONLY:(.*)>$" "\\1" item "${item}")
+            # Skip "not found" results, CMake directory markers, and the object
+            # libraries Qt creates for a layer's own embedded resources.
+            if(item MATCHES "-NOTFOUND$|^::@" OR item MATCHES "${layer}_resources_")
+                continue()
+            endif()
+            if(NOT item IN_LIST TEMPEST_ALLOWED_${layer})
+                message(FATAL_ERROR "Layer violation: ${layer} must not link ${item}")
+            endif()
+        endforeach()
+    endforeach()
+endfunction()

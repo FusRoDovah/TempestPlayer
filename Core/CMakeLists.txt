@@ -1,0 +1,10 @@
+tempest_add_layer(tempest_core
+    Models/EntityId.cpp
+    Models/EntityId.h
+    Playback/IPlaybackEngine.cpp
+    Playback/IPlaybackEngine.h
+    Secrets/ISecretStore.h
+    Settings/ISettingsStore.h
+)
+set_target_properties(tempest_core PROPERTIES AUTOMOC ON)
+target_link_libraries(tempest_core PUBLIC Qt6::Core)

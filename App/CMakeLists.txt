@@ -11,4 +11,9 @@ set_target_properties(tempest_player PROPERTIES
 )
 
 target_compile_definitions(tempest_player PRIVATE TEMPEST_VERSION="${PROJECT_VERSION}")
-target_link_libraries(tempest_player PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(tempest_player PRIVATE
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    tempest_logging
+)
