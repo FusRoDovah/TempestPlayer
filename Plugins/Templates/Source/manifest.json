@@ -1,0 +1,12 @@
+{
+  "id": "com.example.source-template",
+  "name": "Source Template",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "type": "source",
+  "entry": "main.js",
+  "description": "Searches public-domain films and audiobooks on the Internet Archive.",
+  "permissions": {
+    "network": ["archive.org"]
+  }
+}

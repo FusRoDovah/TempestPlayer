@@ -22,6 +22,11 @@ Then, from a Visual Studio developer prompt:
 ```
 cmake --preset windows
 cmake --build --preset debug
+ctest --preset debug
 ```
 
 To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`.
+
+## Plugins
+
+The app cannot load plugins yet. A source plugin template that runs with Node.js is in [Plugins/Templates/Source](Plugins/Templates/Source).

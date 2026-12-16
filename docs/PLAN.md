@@ -80,6 +80,8 @@ The folder tree follows section 14 of the spec, plus `App/` (executable and wiri
 | `tempest_core` | `Core/` | Qt Core only |
 | `tempest_application` | `Application/` | core |
 | `tempest_database` | `Infrastructure/Database` | core, SQLite |
+| `tempest_logging` | `Infrastructure/Logging` | core |
+| `tempest_settings` | `Infrastructure/Settings` | core |
 | `tempest_media_io` | `Infrastructure/Filesystem`, `Cache` | core, TagLib, Qt Gui (images) |
 | `tempest_network` | `Infrastructure/Networking` | core, Qt Network |
 | `tempest_platform_win` | `Infrastructure/Platform/Windows`, `Secrets` | core, Windows SDK |
@@ -107,7 +109,9 @@ Proposed design, to be confirmed at the start of Phase 9:
 - **Language:** JavaScript in Qt's own `QJSEngine`. Native DLL plugins would have full access to the PC and would have to match our exact Qt and compiler version. Scripts avoid both problems.
 - **Access:** a plugin can only use functions the host gives it, such as HTTP to the hosts named in its manifest, its own storage, and returning metadata. There is no file system or process access.
 - **Isolation:** plugins run off the UI thread with time limits. A plugin that keeps failing is disabled.
-- **Types at first:** metadata, lyrics, tracking.
+- **Types at first:** metadata, lyrics, tracking, source.
+- **Sources:** a source plugin returns either `direct` media, played by libmpv, or an `embed`, shown in a web view with the site's own player. A template is in `Plugins/Templates/Source`. Sources must be official APIs or otherwise permitted.
+- **YouTube (post-MVP):** search through the YouTube Data API, playback in YouTube's embedded player. Each user needs their own API key, and Google's default limit is 100 searches a day. The equalizer, screenshots and other mpv features do not apply to embeds. This needs Qt WebView with Microsoft's WebView2, a **new dependency to approve** first. YouTube also requires a valid `Referer` header, so embedding needs a small prototype.
 - **Repositories:** a URL to a JSON index listing versions and SHA-256 hashes. HTTPS only, hashes checked before install, and an update that asks for new permissions needs approval again.
 
 ## 5. Initial database schema
@@ -123,6 +127,8 @@ Design choices:
 **Recognising moved files:** match by size plus content hash, then by tags plus duration. If only the contents at a known path changed, it is the same item with edited tags. Ambiguous matches become new items and are never merged by guesswork.
 
 ### Migration 001: MVP
+
+The file in `Infrastructure/Database/Migrations/` is authoritative; this is the original proposal.
 
 ```sql
 CREATE TABLE entities (
@@ -437,6 +443,8 @@ Required: Visual Studio 2022 Build Tools (C++ workload with CMake), vcpkg, and Q
 
 ## Sources
 
+- YouTube quota: <https://developers.google.com/youtube/v3/determine_quota_cost>
+- Qt WebView: <https://doc.qt.io/qt-6.12/qtwebview-index.html>
 - mpv 0.42.0 source: `include/mpv/render_d3d11.h`, `DOCS/client-api-changes.rst`, `RELEASE_NOTES`, `meson.build` at <https://github.com/mpv-player/mpv/tree/v0.42.0>
 - LGPL libmpv builds: <https://github.com/zhongfly/mpv-winbuild>
 - MpvQt 1.2.1: <https://github.com/KDE/mpvqt>
