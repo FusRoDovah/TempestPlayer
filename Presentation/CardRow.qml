@@ -4,8 +4,8 @@ import QtQuick.Templates as T
 
 // A list entry that can be moved by dragging its handle or with arrow buttons.
 T.AbstractButton {
-    focusPolicy: Qt.TabFocus
     id: root
+    focusPolicy: Qt.TabFocus
 
     required property string title
     property string details

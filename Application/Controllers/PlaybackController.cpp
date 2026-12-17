@@ -148,11 +148,11 @@ void PlaybackController::setSpeed(double speed)
     emit speedChanged();
 }
 
-void PlaybackController::open(const QUrl &source)
+void PlaybackController::open(const QUrl &source, qint64 startMs, const QString &title)
 {
     m_queue.clear();
-    setMedia(source, titleFor(source), {});
-    load();
+    setMedia(source, title.isEmpty() ? titleFor(source) : title, {});
+    load(startMs);
 }
 
 void PlaybackController::playTracks(const QList<TrackItem> &tracks, int index)
@@ -196,9 +196,9 @@ void PlaybackController::playQueueRow(int row)
     load();
 }
 
-void PlaybackController::load()
+void PlaybackController::load(qint64 startMs)
 {
-    m_engine.load(m_source);
+    m_engine.load(m_source, {.startMs = startMs});
     m_next.reset(); // Loading makes the engine forget it.
     prepareNext();
 }

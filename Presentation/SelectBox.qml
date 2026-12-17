@@ -3,8 +3,8 @@ import QtQuick.Templates as T
 
 // A drop-down list.
 T.ComboBox {
-    focusPolicy: Qt.TabFocus
     id: root
+    focusPolicy: Qt.TabFocus
 
     property bool opensUpwards: false
 

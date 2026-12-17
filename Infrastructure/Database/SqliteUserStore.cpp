@@ -390,6 +390,55 @@ void SqliteUserStore::clearHistory()
     transaction.commit();
 }
 
+QString SqliteUserStore::videoId(const QString &path)
+{
+    Statement row = m_db.prepare(QStringLiteral(
+        "SELECT v.id FROM media_files f JOIN videos v ON v.id = f.entity_id WHERE f.path_key = ?"));
+    return row.bind(1, pathKey(path)).step() ? row.text(0) : QString();
+}
+
+VideoProgress SqliteUserStore::videoProgress(const QString &path)
+{
+    if (const QString id = videoId(path); !id.isEmpty()) {
+        Statement row = m_db.prepare(QStringLiteral(
+            "SELECT position_ms, completed_at IS NOT NULL FROM playback_positions WHERE entity_id = ?"));
+        if (row.bind(1, id).step())
+            return {.positionMs = row.integer(0), .watched = row.integer(1) != 0};
+        return {};
+    }
+    Statement row = m_db.prepare(QStringLiteral(
+        "SELECT end_position_ms, completed FROM playback_history "
+        "WHERE path = ? AND media_kind = 'video' AND deleted_at IS NULL ORDER BY started_at DESC LIMIT 1"));
+    if (!row.bind(1, path).step())
+        return {};
+    const bool finished = row.integer(1) != 0;
+    return {.positionMs = finished ? 0 : row.integer(0), .watched = finished};
+}
+
+void SqliteUserStore::saveVideoPosition(const QString &path, qint64 positionMs, bool finished)
+{
+    if (const QString id = videoId(path); !id.isEmpty())
+        savePosition(id, finished ? 0 : positionMs, finished || videoProgress(path).watched);
+}
+
+void SqliteUserStore::setWatched(const QString &videoId, bool watched)
+{
+    savePosition(videoId, 0, watched);
+}
+
+void SqliteUserStore::savePosition(const QString &videoId, qint64 positionMs, bool watched)
+{
+    Transaction transaction(m_db);
+    m_db.prepare(QStringLiteral(
+        "INSERT INTO playback_positions(entity_id, position_ms, completed_at, created_at, updated_at) "
+        "VALUES (?1, ?2, iif(?3, ?4, NULL), ?4, ?4) "
+        "ON CONFLICT(entity_id) DO UPDATE SET position_ms = ?2, "
+        "  completed_at = iif(?3, ifnull(completed_at, ?4), NULL), updated_at = ?4, revision = revision + 1"))
+        .bind(1, videoId).bind(2, positionMs).bind(3, qint64(watched)).bind(4, now()).step();
+    recordChange(QStringLiteral("playback_positions"), videoId);
+    transaction.commit();
+}
+
 QList<TrackItem> SqliteUserStore::recentlyPlayed(int limit)
 {
     QList<TrackItem> result;

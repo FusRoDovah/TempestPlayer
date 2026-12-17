@@ -20,8 +20,8 @@ Item {
         color: root.gain === 0 ? Theme.textMuted : Theme.accent
     }
     T.Slider {
-        focusPolicy: Qt.TabFocus
         id: slider
+        focusPolicy: Qt.TabFocus
         anchors { top: parent.top; bottom: parent.bottom; topMargin: 20; bottomMargin: 20; horizontalCenter: parent.horizontalCenter }
         width: 28
         orientation: Qt.Vertical

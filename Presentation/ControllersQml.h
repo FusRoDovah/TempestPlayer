@@ -6,6 +6,7 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/TrackController.h"
+#include "Controllers/VideoController.h"
 
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -22,6 +23,13 @@ struct TrackControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::TrackController)
     QML_NAMED_ELEMENT(TrackController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct VideoControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::VideoController)
+    QML_NAMED_ELEMENT(VideoController)
     QML_UNCREATABLE("Provided by the application")
 };
 

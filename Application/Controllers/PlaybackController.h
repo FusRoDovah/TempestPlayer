@@ -88,8 +88,9 @@ public:
     void setRepeat(Repeat repeat);
     void setLoudness(Loudness loudness);
 
-    /// Plays a single item and clears the queue.
-    Q_INVOKABLE void open(const QUrl &source);
+    /// Plays a single item and clears the queue. Without a title it is named
+    /// after the file.
+    Q_INVOKABLE void open(const QUrl &source, qint64 startMs = 0, const QString &title = {});
     /// Replaces the queue and plays from the index. With -1 it starts at the
     /// beginning, or anywhere if shuffling.
     void playTracks(const QList<TrackItem> &tracks, int index);
@@ -135,7 +136,7 @@ private:
     void setMedia(const QUrl &source, const QString &title, const TrackItem &track);
     void setMediaFromQueue(int row);
     void restart();
-    void load();
+    void load(qint64 startMs = 0);
     /// The row that plays after the current one, or -1.
     int rowAfterEnd() const;
     /// Tells the engine what follows, so that it can continue without a gap.

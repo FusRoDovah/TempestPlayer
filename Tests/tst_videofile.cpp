@@ -1,4 +1,5 @@
 #include "MpvPlaybackEngine.h"
+#include "VideoProbe.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -27,6 +28,22 @@ int selected(const IPlaybackEngine &engine, TrackKind kind)
 class TestVideoFile : public QObject {
     Q_OBJECT
 private slots:
+    void describesFiles()
+    {
+        VideoProbe probe;
+        for (int i = 0; i < 2; ++i) {
+            const std::optional<VideoMetadata> video = probe.readVideo(fixture("tracks.mkv").toLocalFile());
+            QVERIFY(video);
+            QVERIFY2(qAbs(video->durationMs - 10'000) < 200, qPrintable(QString::number(video->durationMs)));
+            QVERIFY(video->width > 0 && video->height > 0);
+            QVERIFY(!video->codec.isEmpty());
+            QVERIFY(video->picture.startsWith("\xFF\xD8\xFF")); // JPEG
+            QVERIFY(!probe.readVideo(fixture("extra.srt").toLocalFile()));
+            QVERIFY(!probe.readVideo(fixture("missing.mkv").toLocalFile()));
+            QVERIFY(!probe.readVideo(QStringLiteral(TEMPEST_FIXTURES "/Music/sample.mp3"))); // Has no moving picture.
+        }
+    }
+
     void listsAndSwitchesTracks()
     {
         MpvPlaybackEngine engine(createMpv(MpvMode::Headless));

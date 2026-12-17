@@ -32,6 +32,10 @@ public:
     /// Creates or updates a track. Keeps the identity of `existing` if given.
     virtual void saveTrack(const FileStamp &stamp, const QByteArray &hash, const TrackMetadata &metadata,
                            const QString &artworkKey, const std::optional<KnownFile> &existing) = 0;
+    /// The same for a video.
+    virtual void saveVideo(const FileStamp &stamp, const QByteArray &hash, const QString &title,
+                           const VideoMetadata &metadata, const QString &artworkKey,
+                           const std::optional<KnownFile> &existing) = 0;
     /// Adds another copy of a track that is already in the library.
     virtual void addCopy(const FileStamp &stamp, const QByteArray &hash, const KnownFile &original) = 0;
     virtual void setMissing(const QString &fileId, bool missing) = 0;
@@ -40,6 +44,8 @@ public:
     /// All tracks, or those of one album, artist or genre.
     virtual QList<TrackItem> tracks(const LibraryFilter &filter, const std::optional<GroupRef> &group = {}) = 0;
     virtual QList<FormatCount> formats() = 0;
+    /// Every video that has a file, in no particular order.
+    virtual QList<VideoItem> videos() = 0;
 };
 
 } // namespace tempest

@@ -38,6 +38,7 @@ QList<Migration> builtInMigrations()
     return {
         {1, readResource(QStringLiteral(":/tempest/Migrations/001_initial.sql"))},
         {2, readResource(QStringLiteral(":/tempest/Migrations/002_history_source.sql"))},
+        {3, readResource(QStringLiteral(":/tempest/Migrations/003_watched.sql"))},
     };
 }
 

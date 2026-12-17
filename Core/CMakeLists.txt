@@ -4,6 +4,7 @@ tempest_add_layer(tempest_core
     Library/IMediaFiles.h
     Library/IStore.h
     Library/IUserStore.h
+    Library/IVideoFiles.h
     Library/LibraryTypes.h
     Library/UserTypes.h
     Models/EntityId.cpp

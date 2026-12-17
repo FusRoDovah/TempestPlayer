@@ -7,11 +7,12 @@ Item {
 
     required property LibraryController library
     required property HistoryController history
+    required property VideoController videos
     signal openRequested()
     signal pageRequested(string page)
     signal searchRequested(string text)
 
-    readonly property bool isEmpty: recent.count === 0 && added.count === 0
+    readonly property bool isEmpty: recent.count === 0 && added.count === 0 && started.count === 0
 
     component SectionTitle: Item {
         id: section
@@ -27,8 +28,8 @@ Item {
             color: Theme.text
         }
         T.AbstractButton {
-            focusPolicy: Qt.TabFocus
             id: link
+            focusPolicy: Qt.TabFocus
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             implicitWidth: linkLabel.implicitWidth
             implicitHeight: 24
@@ -87,6 +88,34 @@ Item {
             width: scroll.width - 2 * Theme.lg
             spacing: Theme.md
 
+            SectionTitle {
+                visible: started.count > 0
+                title: qsTr("Continue Watching")
+                linkText: qsTr("View All Videos")
+                onLinkActivated: root.pageRequested("videos")
+            }
+            Grid {
+                id: startedGrid
+                visible: started.count > 0
+                width: parent.width
+                columns: Math.max(2, Math.min(4, Math.floor(width / 300)))
+                spacing: Theme.md
+                Repeater {
+                    id: started
+                    model: root.videos.unfinished
+                    VideoCard {
+                        required property int index
+                        required property url source
+                        required property string artworkKey
+                        // One full row.
+                        visible: index < startedGrid.columns
+                        width: (startedGrid.width - (startedGrid.columns - 1) * startedGrid.spacing) / startedGrid.columns
+                        artwork: root.library.artworkUrl(artworkKey)
+                        onClicked: root.videos.open(source, title)
+                    }
+                }
+            }
+            Item { width: 1; height: Theme.sm; visible: started.count > 0 }
             SectionTitle {
                 visible: recent.count > 0
                 title: qsTr("Recently Played")

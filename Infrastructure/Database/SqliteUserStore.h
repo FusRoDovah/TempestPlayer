@@ -35,11 +35,17 @@ public:
     void removeHistory(const QString &historyId) override;
     void clearHistory() override;
 
+    VideoProgress videoProgress(const QString &path) override;
+    void saveVideoPosition(const QString &path, qint64 positionMs, bool finished) override;
+    void setWatched(const QString &videoId, bool watched) override;
     QList<TrackItem> recentlyPlayed(int limit) override;
     QList<GroupItem> recentlyAddedAlbums(int limit) override;
 
 private:
     QStringList playlistIds();
+    /// Empty if the path is not a video in the library.
+    QString videoId(const QString &path);
+    void savePosition(const QString &videoId, qint64 positionMs, bool watched);
     void appendEntries(const QString &playlistId, const QStringList &trackIds);
     void touchPlaylist(const QString &playlistId);
     /// Notes the change for a later sync, replacing an older note on the row.

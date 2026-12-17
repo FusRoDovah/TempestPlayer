@@ -1,15 +1,20 @@
 #include "LibraryScanner.h"
 
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QDirIterator>
 #include <QFileInfo>
 
 #include <algorithm>
+#include <chrono>
+
+using namespace std::chrono_literals;
 
 namespace tempest {
 namespace {
 
 constexpr int kFilesPerTransaction = 50;
+constexpr auto kLongestTransaction = 1s;
 
 const QStringList &musicFilePatterns()
 {
@@ -18,6 +23,31 @@ const QStringList &musicFilePatterns()
         QStringLiteral("*.aac"),  QStringLiteral("*.opus"), QStringLiteral("*.ogg"), QStringLiteral("*.oga"),
     };
     return patterns;
+}
+
+const QStringList &videoFilePatterns()
+{
+    static const QStringList patterns{
+        QStringLiteral("*.mkv"),  QStringLiteral("*.mp4"), QStringLiteral("*.m4v"), QStringLiteral("*.webm"),
+        QStringLiteral("*.avi"),  QStringLiteral("*.mov"), QStringLiteral("*.wmv"), QStringLiteral("*.flv"),
+        QStringLiteral("*.mpg"),  QStringLiteral("*.mpeg"), QStringLiteral("*.ts"), QStringLiteral("*.m2ts"),
+        QStringLiteral("*.ogv"),
+    };
+    return patterns;
+}
+
+bool isVideoName(const QString &path)
+{
+    return videoFilePatterns().contains(u"*." + QFileInfo(path).suffix(), Qt::CaseInsensitive);
+}
+
+/// "Scarlet.Bond_1080p" becomes "Scarlet Bond 1080p".
+QString titleFromFileName(const QString &path)
+{
+    QString name = QFileInfo(path).completeBaseName();
+    if (!name.contains(u' '))
+        name.replace(u'.', u' ').replace(u'_', u' ');
+    return name.simplified();
 }
 
 FileStamp stampOf(const QFileInfo &file)
@@ -57,13 +87,15 @@ ScanResult LibraryScanner::scan(std::stop_token stop, const Progress &progress,
     std::ranges::stable_partition(m_toImport, [this](const FileStamp &file) { return m_changed.contains(file.path); });
 
     const int total = static_cast<int>(m_toImport.size());
-    for (int start = 0; start < total && !stop.stop_requested(); start += kFilesPerTransaction) {
+    for (int next = 0; next < total && !stop.stop_requested();) {
         m_store.transaction([&] {
-            const int end = std::min(start + kFilesPerTransaction, total);
-            for (int i = start; i < end && !stop.stop_requested(); ++i) {
-                importFile(m_toImport.at(i), result);
+            // Videos take long to read, and other changes have to wait.
+            const QDeadlineTimer deadline(kLongestTransaction);
+            const int end = std::min(next + kFilesPerTransaction, total);
+            while (next < end && !deadline.hasExpired() && !stop.stop_requested()) {
+                importFile(m_toImport.at(next++), result);
                 if (progress)
-                    progress(i + 1, total);
+                    progress(next, total);
             }
         });
         if (betweenBatches)
@@ -87,7 +119,7 @@ void LibraryScanner::compareFolder(const LibraryFolder &folder, std::stop_token 
         known.insert(file.stamp.path.toCaseFolded(), file);
 
     QStringList returned;
-    QDirIterator files(folder.path, musicFilePatterns(), QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
+    QDirIterator files(folder.path, m_videos ? musicFilePatterns() + videoFilePatterns() : musicFilePatterns(), QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
     while (files.hasNext()) {
         if (stop.stop_requested())
             return;
@@ -122,6 +154,13 @@ void LibraryScanner::compareFolder(const LibraryFolder &folder, std::stop_token 
 
 void LibraryScanner::importFile(const FileStamp &file, ScanResult &result)
 {
+    // Some files with a video's name only contain music.
+    if (m_videos && isVideoName(file.path)) {
+        if (const std::optional<VideoMetadata> video = m_videos->readVideo(file.path)) {
+            if (const QByteArray hash = m_files.contentHash(file.path); !hash.isEmpty())
+                return importVideo(file, hash, *video, result);
+        }
+    }
     const std::optional<TrackMetadata> metadata = m_files.readMetadata(file.path);
     const QByteArray hash = metadata ? m_files.contentHash(file.path) : QByteArray();
     if (hash.isEmpty()) {
@@ -130,9 +169,37 @@ void LibraryScanner::importFile(const FileStamp &file, ScanResult &result)
         result.unreadableFiles.append(file.path);
         return;
     }
+    importMusic(file, hash, *metadata, result);
+}
 
-    const QList<KnownFile> sameContent = m_store.filesWithContent(file.sizeBytes, hash);
-    std::optional<KnownFile> existing = movedFrom(file, sameContent, *metadata);
+void LibraryScanner::importMusic(const FileStamp &file, const QByteArray &hash, const TrackMetadata &metadata,
+                                 ScanResult &result)
+{
+    const Origin origin = originOf(file, hash, &metadata, result);
+    if (origin.isCopy)
+        return;
+    m_store.saveTrack(file, hash, metadata, artworkFor(file, metadata), origin.existing);
+    ++(origin.existing ? result.updated : result.added);
+}
+
+void LibraryScanner::importVideo(const FileStamp &file, const QByteArray &hash, const VideoMetadata &metadata,
+                                 ScanResult &result)
+{
+    const Origin origin = originOf(file, hash, nullptr, result);
+    if (origin.isCopy)
+        return;
+    m_store.saveVideo(file, hash, titleFromFileName(file.path), metadata, m_files.cacheArtwork(metadata.picture),
+                      origin.existing);
+    ++(origin.existing ? result.updated : result.added);
+}
+
+LibraryScanner::Origin LibraryScanner::originOf(const FileStamp &file, const QByteArray &hash,
+                                                const TrackMetadata *music, ScanResult &result)
+{
+    const auto isOtherKind = [&](const KnownFile &other) { return other.isVideo != (music == nullptr); };
+    QList<KnownFile> sameContent = m_store.filesWithContent(file.sizeBytes, hash);
+    sameContent.removeIf(isOtherKind);
+    std::optional<KnownFile> existing = movedFrom(file, sameContent, music);
     if (!existing) {
         const auto copy = std::ranges::find_if(sameContent, [&](const KnownFile &other) {
             return other.stamp.path.compare(file.path, Qt::CaseInsensitive) != 0 && isInPlace(other);
@@ -140,23 +207,21 @@ void LibraryScanner::importFile(const FileStamp &file, ScanResult &result)
         if (copy != sameContent.cend()) {
             m_store.addCopy(file, hash, *copy);
             ++result.added;
-            return;
+            return {.existing = std::nullopt, .isCopy = true};
         }
-        // Same place, new content: the same track with edited tags. Unless its
+        // Same place, new content: the same item after an edit. Unless its
         // record has moved on to another file during this scan.
         const auto changed = m_changed.constFind(file.path);
-        if (changed != m_changed.cend())
+        if (changed != m_changed.cend() && !isOtherKind(*changed))
             existing = *changed;
     }
     for (auto it = m_changed.begin(); existing && it != m_changed.end();)
         it = it->id == existing->id ? m_changed.erase(it) : std::next(it);
-
-    m_store.saveTrack(file, hash, *metadata, artworkFor(file, *metadata), existing);
-    ++(existing ? result.updated : result.added);
+    return {.existing = existing, .isCopy = false};
 }
 
 std::optional<KnownFile> LibraryScanner::movedFrom(const FileStamp &file, const QList<KnownFile> &sameContent,
-                                                   const TrackMetadata &metadata)
+                                                   const TrackMetadata *music)
 {
     QList<KnownFile> candidates;
     for (const KnownFile &other : sameContent) {
@@ -164,8 +229,8 @@ std::optional<KnownFile> LibraryScanner::movedFrom(const FileStamp &file, const 
             candidates.append(other);
     }
     // Only the content changed at a known path; tags need no guessing there.
-    if (candidates.isEmpty() && !m_changed.contains(file.path))
-        candidates = m_store.missingFilesLike(metadata);
+    if (candidates.isEmpty() && music && !m_changed.contains(file.path))
+        candidates = m_store.missingFilesLike(*music);
     // With more than one possible origin it would be a guess, so do not merge.
     return candidates.size() == 1 ? std::optional(candidates.constFirst()) : std::nullopt;
 }

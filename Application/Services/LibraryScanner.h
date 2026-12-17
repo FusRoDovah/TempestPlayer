@@ -2,6 +2,7 @@
 
 #include "Library/ILibraryStore.h"
 #include "Library/IMediaFiles.h"
+#include "Library/IVideoFiles.h"
 
 #include <QHash>
 
@@ -27,7 +28,11 @@ public:
     /// Called with the number of files done and the number to do.
     using Progress = std::function<void(int done, int total)>;
 
-    LibraryScanner(ILibraryStore &store, IMediaFiles &files) : m_store(store), m_files(files) {}
+    /// Ignores videos if `videos` is null.
+    LibraryScanner(ILibraryStore &store, IMediaFiles &files, IVideoFiles *videos = nullptr)
+        : m_store(store), m_files(files), m_videos(videos)
+    {
+    }
 
     /// Keeps everything finished so far if cancelled.
     /// `betweenBatches` runs now and then while no transaction is open.
@@ -37,13 +42,20 @@ public:
 private:
     void compareFolder(const LibraryFolder &folder, std::stop_token stop, ScanResult &result);
     void importFile(const FileStamp &file, ScanResult &result);
+    void importMusic(const FileStamp &file, const QByteArray &hash, const TrackMetadata &metadata, ScanResult &result);
+    void importVideo(const FileStamp &file, const QByteArray &hash, const VideoMetadata &metadata, ScanResult &result);
+    /// The record to keep for this file. If it is merely another copy of a
+    /// known one, adds it as such and returns nothing.
+    struct Origin { std::optional<KnownFile> existing; bool isCopy = false; };
+    Origin originOf(const FileStamp &file, const QByteArray &hash, const TrackMetadata *music, ScanResult &result);
     /// Finds the record this content belonged to before it was moved.
     std::optional<KnownFile> movedFrom(const FileStamp &file, const QList<KnownFile> &sameContent,
-                                       const TrackMetadata &metadata);
+                                       const TrackMetadata *music);
     QString artworkFor(const FileStamp &file, const TrackMetadata &metadata);
 
     ILibraryStore &m_store;
     IMediaFiles &m_files;
+    IVideoFiles *m_videos;
     QList<FileStamp> m_toImport;
     QHash<QString, KnownFile> m_changed; ///< By path, as found on disk.
     QHash<QString, QString> m_folderArtwork;

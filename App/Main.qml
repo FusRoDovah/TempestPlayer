@@ -11,6 +11,7 @@ Window {
     required property HistoryController history
     required property AudioController audio
     required property TrackController tracks
+    required property VideoController videos
 
     width: 1280
     height: 800
@@ -31,6 +32,7 @@ Window {
         history: window.history
         audio: window.audio
         tracks: window.tracks
+        videos: window.videos
         fullscreen: window.visibility === Window.FullScreen
         onFullscreenRequested: fullscreen => {
             if (fullscreen === shell.fullscreen)

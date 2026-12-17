@@ -40,7 +40,8 @@ QString albumFolderKey(const QString &path)
 }
 
 const auto kKnownFileColumns = QStringLiteral("SELECT f.id, f.entity_id, f.path, f.size_bytes, f.mtime_ms, "
-                                              "f.missing_since FROM media_files f ");
+                                              "f.missing_since, e.kind = 'video' FROM media_files f "
+                                              "JOIN entities e ON e.id = f.entity_id ");
 
 QList<KnownFile> readKnownFiles(Statement &rows)
 {
@@ -51,6 +52,7 @@ QList<KnownFile> readKnownFiles(Statement &rows)
             .entityId = rows.text(1),
             .stamp = {.path = rows.text(2), .sizeBytes = rows.integer(3), .modifiedMs = rows.integer(4)},
             .missing = !rows.isNull(5),
+            .isVideo = rows.integer(6) != 0,
         });
     }
     return files;
@@ -224,6 +226,15 @@ QString SqliteLibraryStore::createEntity(const QString &kind)
     return id;
 }
 
+QString SqliteLibraryStore::entityFor(const std::optional<KnownFile> &existing, const QString &kind)
+{
+    if (!existing)
+        return createEntity(kind);
+    m_db.prepare(QStringLiteral("UPDATE entities SET updated_at = ?, revision = revision + 1 WHERE id = ?"))
+        .bind(1, now()).bind(2, existing->entityId).step();
+    return existing->entityId;
+}
+
 QString SqliteLibraryStore::artistId(const QString &name)
 {
     const QString key = searchText(name);
@@ -348,12 +359,7 @@ void SqliteLibraryStore::updateSearch(const QString &entityId, const TrackMetada
 void SqliteLibraryStore::saveTrack(const FileStamp &stamp, const QByteArray &hash, const TrackMetadata &metadata,
                                    const QString &artworkKey, const std::optional<KnownFile> &existing)
 {
-    const QString id = existing ? existing->entityId : createEntity(QStringLiteral("track"));
-    if (existing) {
-        m_db.prepare(QStringLiteral("UPDATE entities SET updated_at = ?, revision = revision + 1 WHERE id = ?"))
-            .bind(1, now()).bind(2, id).step();
-    }
-
+    const QString id = entityFor(existing, QStringLiteral("track"));
     const QString album = albumId(metadata, stamp.path);
     Statement save = m_db.prepare(QStringLiteral(
         "INSERT INTO tracks(id, title, sort_title, artist_text, album_id, disc_number, track_number, year, "
@@ -392,6 +398,59 @@ void SqliteLibraryStore::saveTrack(const FileStamp &stamp, const QByteArray &has
     updateSearch(id, metadata);
 }
 
+void SqliteLibraryStore::saveVideo(const FileStamp &stamp, const QByteArray &hash, const QString &title,
+                                   const VideoMetadata &metadata, const QString &artworkKey,
+                                   const std::optional<KnownFile> &existing)
+{
+    const QString id = entityFor(existing, QStringLiteral("video"));
+    Statement save = m_db.prepare(QStringLiteral(
+        "INSERT INTO videos(id, title, sort_title, duration_ms) VALUES (?1, ?2, ?3, ?4) "
+        "ON CONFLICT(id) DO UPDATE SET title = ?2, sort_title = ?3, duration_ms = ?4"));
+    save.bind(1, id).bind(2, title).bind(3, sortText(title));
+    bindKnown(save, 4, metadata.durationMs);
+    save.step();
+
+    const QString fileId = existing ? existing->id : EntityId::create().toString();
+    saveFile(fileId, id, stamp, hash, {});
+    Statement details = m_db.prepare(QStringLiteral(
+        "UPDATE media_files SET audio_codec = NULL, video_codec = ?, width = ?, height = ? WHERE id = ?"));
+    bindKnown(details, 1, metadata.codec);
+    bindKnown(details, 2, qint64(metadata.width));
+    bindKnown(details, 3, qint64(metadata.height));
+    details.bind(4, fileId).step();
+    saveArtwork(id, artworkKey);
+}
+
+QList<VideoItem> SqliteLibraryStore::videos()
+{
+    QList<VideoItem> result;
+    Statement rows = m_db.prepare(QStringLiteral(
+        "SELECT v.id, v.title, f.path, f.video_codec, a.cache_key, f.width, f.height, v.duration_ms, "
+        "  p.position_ms, p.updated_at, p.completed_at IS NOT NULL "
+        "FROM videos v "
+        "JOIN media_files f ON f.id = (SELECT c.id FROM media_files c WHERE c.entity_id = v.id "
+        "  AND c.missing_since IS NULL ORDER BY c.path_key LIMIT 1) "
+        "LEFT JOIN playback_positions p ON p.entity_id = v.id "
+        "LEFT JOIN entity_artwork ea ON ea.entity_id = v.id AND ea.role = 'cover' "
+        "LEFT JOIN artwork a ON a.id = ea.artwork_id"));
+    while (rows.step()) {
+        result.append({
+            .id = rows.text(0),
+            .title = rows.text(1),
+            .path = rows.text(2),
+            .codec = rows.text(3),
+            .artworkKey = rows.text(4),
+            .width = static_cast<int>(rows.integer(5)),
+            .height = static_cast<int>(rows.integer(6)),
+            .durationMs = rows.integer(7),
+            .positionMs = rows.integer(8),
+            .lastWatchedMs = rows.integer(9),
+            .watched = rows.integer(10) != 0,
+        });
+    }
+    return result;
+}
+
 void SqliteLibraryStore::addCopy(const FileStamp &stamp, const QByteArray &hash, const KnownFile &original)
 {
     TrackMetadata audio;
@@ -404,7 +463,12 @@ void SqliteLibraryStore::addCopy(const FileStamp &stamp, const QByteArray &hash,
         audio.channels = static_cast<int>(source.integer(3));
         audio.bitrate = static_cast<int>(source.integer(4));
     }
-    saveFile(EntityId::create().toString(), original.entityId, stamp, hash, audio);
+    const QString fileId = EntityId::create().toString();
+    saveFile(fileId, original.entityId, stamp, hash, audio);
+    m_db.prepare(QStringLiteral("UPDATE media_files SET (audio_codec, video_codec, width, height) = "
+                                "(SELECT audio_codec, video_codec, width, height FROM media_files WHERE id = ?1) "
+                                "WHERE id = ?2"))
+        .bind(1, original.id).bind(2, fileId).step();
 }
 
 void SqliteLibraryStore::setMissing(const QString &fileId, bool missing)

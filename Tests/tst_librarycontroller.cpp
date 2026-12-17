@@ -81,7 +81,7 @@ private slots:
         TestLibraryServices services;
         StoreRunner broken([]() -> std::unique_ptr<IStore> { throw std::runtime_error("disk full"); });
         LibraryController library({.runner = broken, .files = services.files, .watcher = services.watcher, .artworkUrl = {}});
-        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Music library error: disk full")));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Library error: disk full")));
         QTRY_VERIFY(library.errorText().contains(QStringLiteral("disk full")));
     }
 

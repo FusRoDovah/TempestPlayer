@@ -3,6 +3,7 @@
 #include "Library/IFolderWatcher.h"
 #include "Library/ILibraryStore.h"
 #include "Library/IMediaFiles.h"
+#include "Library/IVideoFiles.h"
 #include "Models/LibraryModels.h"
 
 #include <QTimer>
@@ -49,6 +50,7 @@ public:
         IMediaFiles &files;
         IFolderWatcher &watcher;
         std::function<QUrl(const QString &key)> artworkUrl;
+        IVideoFiles *videos = nullptr; ///< Without it, videos are ignored.
     };
 
     /// The services must outlive the controller.
@@ -97,7 +99,7 @@ signals:
     void readyChanged();
     void scanChanged();
     void errorTextChanged();
-    /// Tracks may have appeared, changed or disappeared.
+    /// Tracks or videos may have appeared, changed or disappeared.
     void libraryChanged();
     void playRequested(const QList<tempest::TrackItem> &tracks, int index);
 

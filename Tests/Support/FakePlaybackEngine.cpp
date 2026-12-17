@@ -24,8 +24,8 @@ void FakePlaybackEngine::load(const QUrl &source, const LoadOptions &options)
             emit errorOccurred({PlaybackErrorKind::NotFound, QStringLiteral("File not found")});
             return;
         }
-        setDuration(kDurationMs);
-        setPosition(std::clamp<qint64>(options.startMs, 0, kDurationMs));
+        setDuration(m_fileDurationMs);
+        setPosition(std::clamp<qint64>(options.startMs, 0, m_fileDurationMs));
         setState(options.startPaused ? PlaybackState::Paused : PlaybackState::Playing);
     }, Qt::QueuedConnection);
 }

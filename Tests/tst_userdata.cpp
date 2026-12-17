@@ -1,11 +1,13 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
 #include "Migrator.h"
 #include "Services/HistoryRecorder.h"
 #include "Services/QueueKeeper.h"
 #include "Services/StoreRunner.h"
+#include "Services/VideoProgressKeeper.h"
 #include "SqliteStore.h"
 #include "Support/FakePlaybackEngine.h"
 
@@ -173,7 +175,8 @@ private slots:
         HistoryController history(runner);
         auto recorder = std::make_unique<HistoryRecorder>(player, runner);
         connect(recorder.get(), &HistoryRecorder::recorded, &history, &HistoryController::reload);
-        connect(&history, &HistoryController::openRequested, &player, &PlaybackController::open);
+        connect(&history, &HistoryController::openRequested, &player,
+                [&player](const QUrl &file) { player.open(file); });
 
         SqliteStore store(database());
         const auto playFor = [&](int seconds) {
@@ -213,6 +216,81 @@ private slots:
         history.setFilter(HistoryController::All);
         QTRY_COMPARE(history.items()->rowCount(), 0);
         QTRY_VERIFY(store.user().history({}, 10).isEmpty());
+    }
+
+    void continuesVideos()
+    {
+        const QStringList episodes{QStringLiteral("Show 10"), QStringLiteral("Show 2"), QStringLiteral("Show 1")};
+        const auto pathOf = [&](const QString &name) { return m_dir->filePath(name + QStringLiteral(".mkv")); };
+        {
+            SqliteStore store(database());
+            for (const QString &name : episodes) {
+                QFile file(pathOf(name));
+                QVERIFY(file.open(QIODevice::WriteOnly));
+                store.library().saveVideo({pathOf(name), 1, 1}, name.toUtf8(), name,
+                                          {.durationMs = 100'000, .width = 1920, .height = 800,
+                                           .codec = QStringLiteral("hevc"), .picture = {}},
+                                          {}, {});
+            }
+        }
+        StoreRunner runner(opener());
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        VideoController videos(runner);
+        auto keeper = std::make_unique<VideoProgressKeeper>(player, runner);
+        connect(keeper.get(), &VideoProgressKeeper::settled, &videos, &VideoController::reload);
+        connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
+        engine.setFileDuration(100'000);
+        QSignalSpy resumed(&videos, &VideoController::resumed);
+        const auto watch = [&](const QString &name, int seconds) {
+            const QUrl file = QUrl::fromLocalFile(pathOf(name));
+            videos.open(file, name);
+            QTRY_COMPARE(player.source(), file);
+            QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+            engine.setHasVideo(true);
+            for (int i = 0; i < seconds; ++i)
+                engine.advance(1000);
+        };
+
+        QTRY_COMPARE(names(videos.videos()), QStringLiteral("Show 1Show 2Show 10"));
+        QCOMPARE(videos.countIn(m_dir->path()), 3);
+        const QModelIndex first = videos.videos()->index(0, 0);
+        QCOMPARE(first.data(videos.videos()->roleNames().key("details")).toString(), QStringLiteral("1080p HEVC"));
+        QCOMPARE(videos.unfinished()->rowCount(), 0);
+
+        watch(QStringLiteral("Show 1"), 30);
+        QCOMPARE(player.title(), QStringLiteral("Show 1"));
+        SqliteStore store(database());
+        // Already stored in case the computer fails now.
+        QTRY_VERIFY(store.user().videoProgress(pathOf(QStringLiteral("Show 1"))).positionMs >= 25'000);
+        watch(QStringLiteral("Show 2"), 5); // Only a look.
+        watch(QStringLiteral("Show 10"), 95); // All but the credits.
+        player.stop();
+        QTRY_COMPARE(names(videos.unfinished()), QStringLiteral("Show 1"));
+        QCOMPARE(resumed.count(), 0);
+
+        videos.setFilter(VideoController::Watched);
+        QTRY_COMPARE(names(videos.videos()), QStringLiteral("Show 10"));
+        videos.setFilter(VideoController::Unwatched);
+        QCOMPARE(names(videos.videos()), QStringLiteral("Show 2"));
+        videos.setFilter(VideoController::InProgress);
+        QCOMPARE(names(videos.videos()), QStringLiteral("Show 1"));
+        videos.setFilter(VideoController::All);
+        videos.setSearchText(QStringLiteral("SHOW 1"));
+        QCOMPARE(names(videos.videos()), QStringLiteral("Show 1Show 10"));
+
+        watch(QStringLiteral("Show 1"), 1);
+        QCOMPARE(resumed.count(), 1);
+        QCOMPARE(resumed.constFirst().constFirst().toLongLong(), 30'000);
+        QCOMPARE(player.position(), 31'000);
+        keeper.reset(); // As when the application closes.
+        QTRY_COMPARE(store.user().videoProgress(pathOf(QStringLiteral("Show 1"))).positionMs, 31'000);
+
+        videos.setWatched(first.data(Qt::UserRole).toString(), true);
+        QTRY_COMPARE(videos.unfinished()->rowCount(), 0);
+        videos.startOver(QUrl::fromLocalFile(pathOf(QStringLiteral("Show 1"))), QStringLiteral("Show 1"));
+        QCOMPARE(player.position(), 0);
     }
 
     void restoresTheQueue()

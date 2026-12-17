@@ -2,9 +2,8 @@ import QtQuick
 import QtQuick.Templates as T
 
 T.AbstractButton {
-
-    focusPolicy: Qt.TabFocus
     id: root
+    focusPolicy: Qt.TabFocus
 
     width: parent ? parent.width : implicitWidth
     implicitHeight: 32

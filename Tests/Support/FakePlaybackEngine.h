@@ -52,6 +52,8 @@ public:
         emit audioDevicesChanged();
     }
     void setHasVideo(bool hasVideo);
+    /// For every file loaded from now on.
+    void setFileDuration(qint64 durationMs) { m_fileDurationMs = durationMs; }
 
 private:
     bool isLoaded() const;
@@ -62,6 +64,7 @@ private:
     PlaybackState m_state = PlaybackState::Stopped;
     qint64 m_positionMs = 0;
     qint64 m_durationMs = -1;
+    qint64 m_fileDurationMs = kDurationMs;
     double m_volume = 1.0;
     double m_speed = 1.0;
     bool m_hasVideo = false;

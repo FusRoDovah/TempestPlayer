@@ -88,7 +88,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("New music in these folders appears by itself. Removing a folder here never deletes your files.")
+                        text: qsTr("New music and videos in these folders appear by themselves. Removing a folder here never deletes your files.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

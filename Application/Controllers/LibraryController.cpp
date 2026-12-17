@@ -275,7 +275,7 @@ void LibraryController::startScan()
     emit scanChanged();
 
     StoreRunner &runner = m_services.runner;
-    runner.write([this, self = QPointer<QObject>(this), &runner, &files = m_services.files,
+    runner.write([this, self = QPointer<QObject>(this), &runner, &files = m_services.files, videos = m_services.videos,
                   stop = m_stopScan.get_token()](IStore &store) {
         // Only functions passed to post() may use `this`: they are skipped if
         // the controller is gone. Whatever happens, the scan must be reported
@@ -302,7 +302,7 @@ void LibraryController::startScan()
                     reload();
             });
         };
-        result = LibraryScanner(store.library(), files).scan(stop, progress, [&] { runner.runWaitingWrites(store); });
+        result = LibraryScanner(store.library(), files, videos).scan(stop, progress, [&] { runner.runWaitingWrites(store); });
         runner.post(self, [this, formats = store.library().formats()] {
             m_formats.clear();
             m_trackTotal = 0;
@@ -339,8 +339,8 @@ void LibraryController::finishScan(const ScanResult &result)
 
 void LibraryController::fail(const QString &reason)
 {
-    qWarning("Music library error: %ls", qUtf16Printable(reason));
-    m_errorText = tr("The music library has a problem: %1").arg(reason);
+    qWarning("Library error: %ls", qUtf16Printable(reason));
+    m_errorText = tr("The library has a problem: %1").arg(reason);
     emit errorTextChanged();
 }
 

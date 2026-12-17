@@ -41,6 +41,19 @@ public:
     QByteArray folderArtwork(const QString &path) override { return contentHash(path + QStringLiteral("/cover.jpg")); }
 };
 
+/// A video is a text that starts with "video".
+class TextVideos final : public IVideoFiles {
+public:
+    std::optional<VideoMetadata> readVideo(const QString &path) override
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly) || !file.readAll().startsWith("video"))
+            return std::nullopt;
+        return VideoMetadata{.durationMs = 60'000, .width = 1920, .height = 800, .codec = QStringLiteral("hevc"),
+                             .picture = "picture"};
+    }
+};
+
 class TestLibrary : public QObject {
     Q_OBJECT
 
@@ -48,6 +61,7 @@ class TestLibrary : public QObject {
     std::unique_ptr<SqliteStore> m_database;
     ILibraryStore *m_store = nullptr;
     TextFiles m_files;
+    TextVideos m_videos;
 
     QString path(const QString &name) const { return m_dir->filePath(QStringLiteral("Music/") + name); }
 
@@ -93,6 +107,63 @@ private slots:
     {
         m_database.reset();
         m_dir.reset();
+    }
+
+    void importsVideos()
+    {
+        const auto scanAll = [&] { return LibraryScanner(*m_store, m_files, &m_videos).scan({}); };
+        write(QStringLiteral("Films/Scarlet.Bond_1080p.MKV"), QStringLiteral("video 1"));
+        write(QStringLiteral("Films/Song.mp4"), QStringLiteral("Dawn|Shion|Mix|||1")); // Only music inside.
+        write(QStringLiteral("Films/broken.mkv"), QStringLiteral("nothing"));
+        QCOMPARE(scan().added, 0); // Without something to read videos.
+
+        ScanResult result = scanAll();
+        QCOMPARE(result.added, 2);
+        QCOMPARE(result.unreadableFiles, QStringList{path(QStringLiteral("Films/broken.mkv"))});
+        QCOMPARE(titles(), QStringList{QStringLiteral("Dawn")});
+        QCOMPARE(m_store->videos().size(), 1);
+        const VideoItem video = m_store->videos().constFirst();
+        QCOMPARE(video.title, QStringLiteral("Scarlet Bond 1080p"));
+        QCOMPARE(video.codec, QStringLiteral("hevc"));
+        QCOMPARE(video.width, 1920);
+        QCOMPARE(video.durationMs, 60'000);
+        QCOMPARE(video.artworkKey, QStringLiteral("picture"));
+        QCOMPARE(scanAll().added, 0);
+
+        // Renaming keeps what is known about it.
+        IUserStore &user = m_database->user();
+        user.saveVideoPosition(video.path, 20'000, false);
+        QVERIFY(QFile::rename(video.path, path(QStringLiteral("Films/Renamed film.mkv"))));
+        scanAll();
+        QCOMPARE(m_store->videos().size(), 1);
+        VideoItem moved = m_store->videos().constFirst();
+        QCOMPARE(moved.id, video.id);
+        QCOMPARE(moved.title, QStringLiteral("Renamed film"));
+        QCOMPARE(moved.positionMs, 20'000);
+        QVERIFY(moved.lastWatchedMs > 0);
+
+        // A copy is not a second video.
+        write(QStringLiteral("Backup/copy.mkv"), QStringLiteral("video 1"));
+        scanAll();
+        QCOMPARE(m_store->videos().size(), 1);
+
+        user.saveVideoPosition(moved.path, 55'000, true);
+        QCOMPARE(user.videoProgress(moved.path).positionMs, 0);
+        QVERIFY(user.videoProgress(moved.path).watched);
+        user.saveVideoPosition(moved.path, 15'000, false); // Watching again.
+        QCOMPARE(user.videoProgress(moved.path).positionMs, 15'000);
+        QVERIFY(user.videoProgress(moved.path).watched);
+        user.setWatched(moved.id, false);
+        moved = m_store->videos().constFirst();
+        QVERIFY(!moved.watched);
+        QCOMPARE(moved.positionMs, 0);
+
+        // The same place, but now with music in it.
+        QVERIFY(QFile::remove(path(QStringLiteral("Backup/copy.mkv"))));
+        write(QStringLiteral("Films/Renamed film.mkv"), QStringLiteral("Dusk|Shuna|Mix|||2"));
+        scanAll();
+        QVERIFY(m_store->videos().isEmpty());
+        QCOMPARE(titles().size(), 2);
     }
 
     void importsAndGroups()

@@ -11,6 +11,8 @@ tempest_add_layer(tempest_application
     Controllers/PlaylistController.h
     Controllers/TrackController.cpp
     Controllers/TrackController.h
+    Controllers/VideoController.cpp
+    Controllers/VideoController.h
     Models/LibraryModels.cpp
     Models/LibraryModels.h
     Models/PlayQueue.cpp
@@ -29,6 +31,8 @@ tempest_add_layer(tempest_application
     Services/QueueKeeper.h
     Services/StoreRunner.cpp
     Services/StoreRunner.h
+    Services/VideoProgressKeeper.cpp
+    Services/VideoProgressKeeper.h
 )
 set_target_properties(tempest_application PROPERTIES AUTOMOC ON)
 target_link_libraries(tempest_application PUBLIC tempest_core)

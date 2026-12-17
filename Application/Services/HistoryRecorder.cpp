@@ -12,7 +12,7 @@ namespace tempest {
 namespace {
 
 constexpr qint64 kShortestPlayMs = 5'000;
-constexpr qint64 kSaveEveryMs = 30'000; // At most this much is lost in a crash.
+constexpr qint64 kSaveEveryMs = 10'000; // At most this much is lost in a crash.
 constexpr double kCompletedAt = 0.9;
 
 } // namespace

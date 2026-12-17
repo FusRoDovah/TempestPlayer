@@ -42,6 +42,15 @@ public:
     virtual void removeHistory(const QString &historyId) = 0;
     virtual void clearHistory() = 0;
 
+    /// Also works for videos outside the library, as long as the history
+    /// remembers them.
+    virtual VideoProgress videoProgress(const QString &path) = 0;
+    /// Does nothing for videos outside the library. A finished video starts
+    /// from the beginning next time and stays watched from then on.
+    virtual void saveVideoPosition(const QString &path, qint64 positionMs, bool finished) = 0;
+    /// Also forgets the position.
+    virtual void setWatched(const QString &videoId, bool watched) = 0;
+
     /// Each track once, the last played first.
     virtual QList<TrackItem> recentlyPlayed(int limit) = 0;
     virtual QList<GroupItem> recentlyAddedAlbums(int limit) = 0;

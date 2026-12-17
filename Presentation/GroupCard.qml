@@ -3,8 +3,8 @@ import QtQuick.Templates as T
 
 // An album, artist or genre in the library grid.
 T.AbstractButton {
-    focusPolicy: Qt.TabFocus
     id: root
+    focusPolicy: Qt.TabFocus
 
     required property string title
     property string details

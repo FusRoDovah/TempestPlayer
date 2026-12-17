@@ -4,6 +4,7 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/TrackController.h"
+#include "Controllers/VideoController.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
 #include "MediaFiles.h"
@@ -14,7 +15,9 @@
 #include "Services/MediaControlsLink.h"
 #include "Services/QueueKeeper.h"
 #include "Services/StoreRunner.h"
+#include "Services/VideoProgressKeeper.h"
 #include "SqliteStore.h"
+#include "VideoProbe.h"
 #include "WindowsFolderWatcher.h"
 #include "WindowsMediaControls.h"
 
@@ -79,6 +82,7 @@ int main(int argc, char *argv[])
 
     const ArtworkCache artwork(localData.filePath(QStringLiteral("artwork")));
     MediaFiles mediaFiles(artwork);
+    VideoProbe videoProbe;
     WindowsFolderWatcher folderWatcher;
     QDir().mkpath(localData.path());
     StoreRunner stores([path = localData.filePath(QStringLiteral("library.db"))] {
@@ -89,18 +93,24 @@ int main(int argc, char *argv[])
         .files = mediaFiles,
         .watcher = folderWatcher,
         .artworkUrl = [artwork](const QString &key) { return QUrl::fromLocalFile(artwork.pathFor(key)); },
+        .videos = &videoProbe,
     });
     PlaylistController playlists(stores);
     HistoryController history(stores);
+    VideoController videos(stores);
     QueueKeeper queueKeeper(player, stores, settings);
     HistoryRecorder recorder(player, stores);
+    const VideoProgressKeeper videoProgress(player, stores);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&library, &LibraryController::libraryChanged, &playlists, &PlaylistController::reload);
     QObject::connect(&library, &LibraryController::libraryChanged, &history, &HistoryController::reload);
     QObject::connect(&playlists, &PlaylistController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
     QObject::connect(&history, &HistoryController::playRequested, &player, &PlaybackController::playTracks);
-    QObject::connect(&history, &HistoryController::openRequested, &player, &PlaybackController::open);
+    QObject::connect(&history, &HistoryController::openRequested, &videos, [&videos](const QUrl &file) { videos.open(file); });
+    QObject::connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
+    QObject::connect(&videoProgress, &VideoProgressKeeper::settled, &videos, &VideoController::reload);
+    QObject::connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
 
     qmlRegisterType<MpvVideoItem>("Tempest.Video", 1, 0, "VideoSurface");
@@ -113,7 +123,8 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
                                  {QStringLiteral("history"), QVariant::fromValue(&history)},
                                  {QStringLiteral("audio"), QVariant::fromValue(&audio)},
-                                 {QStringLiteral("tracks"), QVariant::fromValue(&tracks)}});
+                                 {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
+                                 {QStringLiteral("videos"), QVariant::fromValue(&videos)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
@@ -127,8 +138,8 @@ int main(int argc, char *argv[])
     const QStringList files = arguments.positionalArguments();
     if (!files.isEmpty()) {
         // mpv needs the video surface to exist before it opens a video.
-        QObject::connect(video, &MpvVideoItem::rendererReady, &player, [&player, file = files.constFirst()] {
-            player.open(QUrl::fromUserInput(file, QDir::currentPath(), QUrl::AssumeLocalFile));
+        QObject::connect(video, &MpvVideoItem::rendererReady, &videos, [&videos, file = files.constFirst()] {
+            videos.open(QUrl::fromUserInput(file, QDir::currentPath(), QUrl::AssumeLocalFile));
         }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
     }
     video->setMpv(mpv);

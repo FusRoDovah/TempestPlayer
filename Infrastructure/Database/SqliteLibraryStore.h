@@ -22,15 +22,20 @@ public:
 
     void saveTrack(const FileStamp &stamp, const QByteArray &hash, const TrackMetadata &metadata,
                    const QString &artworkKey, const std::optional<KnownFile> &existing) override;
+    void saveVideo(const FileStamp &stamp, const QByteArray &hash, const QString &title, const VideoMetadata &metadata,
+                   const QString &artworkKey, const std::optional<KnownFile> &existing) override;
     void addCopy(const FileStamp &stamp, const QByteArray &hash, const KnownFile &original) override;
     void setMissing(const QString &fileId, bool missing) override;
 
     QList<GroupItem> groups(GroupKind kind, const LibraryFilter &filter) override;
     QList<TrackItem> tracks(const LibraryFilter &filter, const std::optional<GroupRef> &group = {}) override;
     QList<FormatCount> formats() override;
+    QList<VideoItem> videos() override;
 
 private:
     QString createEntity(const QString &kind);
+    /// The existing file's entity, marked as changed, or a new one.
+    QString entityFor(const std::optional<KnownFile> &existing, const QString &kind);
     QString artistId(const QString &name);
     QString genreId(const QString &name);
     QString albumId(const TrackMetadata &metadata, const QString &path);

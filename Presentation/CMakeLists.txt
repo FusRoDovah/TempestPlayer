@@ -29,6 +29,7 @@ qt_add_qml_module(tempest_presentation
         PageHeader.qml
         Panel.qml
         PlaylistsPage.qml
+        ProgressLine.qml
         QueuePage.qml
         RepeatButton.qml
         Scroller.qml
@@ -49,7 +50,11 @@ qt_add_qml_module(tempest_presentation
         TrackMenu.qml
         TrackRow.qml
         ValueSlider.qml
+        VideoCard.qml
+        VideoMenu.qml
         VideoPage.qml
+        VideoRow.qml
+        VideosPage.qml
         VolumeControl.qml
     RESOURCES
         Fonts/MaterialSymbolsOutlined.ttf

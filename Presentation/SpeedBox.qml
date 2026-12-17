@@ -2,9 +2,8 @@ import QtQuick
 import QtQuick.Templates as T
 
 T.ComboBox {
-
-    focusPolicy: Qt.TabFocus
     id: root
+    focusPolicy: Qt.TabFocus
 
     required property PlaybackController player
 

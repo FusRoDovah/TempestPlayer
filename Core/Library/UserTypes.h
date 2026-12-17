@@ -18,6 +18,12 @@ struct PlaylistEntry {
     TrackItem track;
 };
 
+/// How far a video was watched.
+struct VideoProgress {
+    qint64 positionMs = 0; ///< Where to continue; 0 for the beginning.
+    bool watched = false;
+};
+
 enum class MediaKind { Music, Video };
 
 struct HistoryItem {

@@ -11,6 +11,8 @@ Item {
     required property HistoryController history
     required property AudioController audio
     required property TrackController tracks
+    required property VideoController videos
+    property string pageBeforeVideo: "home"
     property bool fullscreen: false
     property string page: "home"
     property string pageBeforeNowPlaying: "home"
@@ -20,11 +22,14 @@ Item {
 
     signal fullscreenRequested(bool fullscreen)
 
+    function showVideo(): void {
+        if (page !== "video")
+            pageBeforeVideo = page;
+        page = "video";
+    }
     function expandPlayer(): void {
-        if (player.hasVideo) {
-            page = "video";
-            return;
-        }
+        if (player.hasVideo)
+            return showVideo();
         pageBeforeNowPlaying = page;
         page = "nowplaying";
     }
@@ -38,7 +43,11 @@ Item {
         videoPage.wake();
     }
     // Otherwise a search field of the last page would keep the keyboard.
-    onPageChanged: forceActiveFocus()
+    onPageChanged: {
+        forceActiveFocus();
+        if (page === "videos" || page === "home")
+            videos.reload(); // A video may still be playing.
+    }
 
     Shortcuts {
         id: shortcuts
@@ -79,7 +88,7 @@ Item {
         target: root.player
         function onHasVideoChanged() {
             if (root.player.hasVideo)
-                root.page = "video";
+                root.showVideo();
         }
         function onMediaChanged() {
             if (!root.player.hasMedia && root.page === "nowplaying")
@@ -102,10 +111,7 @@ Item {
         height: parent.height
         page: root.page
         hasVideo: root.player.hasVideo
-        onPageRequested: page => {
-            root.page = page;
-            root.forceActiveFocus();
-        }
+        onPageRequested: page => page === "video" ? root.showVideo() : root.page = page
     }
     Item {
         id: pageArea
@@ -119,6 +125,7 @@ Item {
         anchors.fill: pageArea
         library: root.library
         history: root.history
+        videos: root.videos
         onOpenRequested: fileDialog.open()
         onPageRequested: page => root.page = page
         onSearchRequested: text => {
@@ -158,6 +165,13 @@ Item {
         onMenuRequested: (trackIds, position) => trackMenu.openFor(trackIds, position)
         onAddFolderRequested: folderDialog.open()
     }
+    VideosPage {
+        visible: root.page === "videos"
+        anchors.fill: pageArea
+        videos: root.videos
+        library: root.library
+        onAddFolderRequested: folderDialog.open()
+    }
     SettingsPage {
         visible: root.page === "settings"
         anchors.fill: pageArea
@@ -195,7 +209,7 @@ Item {
         tracks: root.tracks
         fullscreen: root.fullscreen
         onSubtitlesRequested: subtitleDialog.open()
-        onBackRequested: root.page = "home"
+        onBackRequested: root.page = root.pageBeforeVideo
         onFullscreenRequested: fullscreen => root.fullscreenRequested(fullscreen)
     }
 
@@ -234,6 +248,12 @@ Item {
         y: root.page === "video" ? 72 : pageArea.y + pageArea.height - height - Theme.md
     }
     Connections {
+        target: root.videos
+        function onResumed(positionMs) {
+            toast.show(qsTr("Continued at %1. Press Home to start over.").arg(Theme.formatTime(positionMs)));
+        }
+    }
+    Connections {
         target: root.tracks
         function onSubtitlesRejected() { toast.show(qsTr("This subtitle file could not be read.")); }
     }
@@ -250,7 +270,7 @@ Item {
             if (root.player.hasVideo && TrackController.isSubtitleFile(drop.urls[0]))
                 root.tracks.addSubtitles(drop.urls[0]);
             else
-                root.player.open(drop.urls[0]);
+                root.videos.open(drop.urls[0]);
         }
         Rectangle {
             anchors { fill: parent; margins: Theme.sm }
@@ -262,7 +282,7 @@ Item {
     }
     FolderDialog {
         id: folderDialog
-        title: qsTr("Choose a music folder")
+        title: qsTr("Choose a folder with music or videos")
         onAccepted: root.library.addFolder(selectedFolder)
     }
     FileDialog {
@@ -278,6 +298,6 @@ Item {
             qsTr("Music and video") + " (*.flac *.mp3 *.wav *.m4a *.aac *.opus *.ogg *.mkv *.mp4 *.webm *.avi *.mov)",
             qsTr("All files") + " (*)"
         ]
-        onAccepted: root.player.open(selectedFile)
+        onAccepted: root.videos.open(selectedFile)
     }
 }

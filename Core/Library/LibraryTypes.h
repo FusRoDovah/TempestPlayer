@@ -35,6 +35,14 @@ struct TrackMetadata {
     QByteArray artwork; ///< The embedded front cover in its original format.
 };
 
+struct VideoMetadata {
+    qint64 durationMs = 0;
+    int width = 0;
+    int height = 0;
+    QString codec; ///< FFmpeg's name, such as "hevc".
+    QByteArray picture; ///< A frame from the video as JPEG; may be empty.
+};
+
 struct FileStamp {
     QString path;
     qint64 sizeBytes = 0;
@@ -52,6 +60,7 @@ struct KnownFile {
     QString entityId;
     FileStamp stamp;
     bool missing = false;
+    bool isVideo = false;
 };
 
 enum class GroupKind { Album, Artist, Genre };
@@ -83,6 +92,20 @@ struct TrackItem {
     qint64 durationMs = 0;
     std::optional<double> trackGain; ///< ReplayGain in dB.
     std::optional<double> albumGain;
+};
+
+struct VideoItem {
+    QString id;
+    QString title;
+    QString path;
+    QString codec;
+    QString artworkKey;
+    int width = 0;
+    int height = 0;
+    qint64 durationMs = 0;
+    qint64 positionMs = 0;   ///< Where to continue; 0 for the beginning.
+    qint64 lastWatchedMs = 0; ///< When; 0 if never.
+    bool watched = false;    ///< Was played to its end at least once.
 };
 
 struct LibraryFilter {

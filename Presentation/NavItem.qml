@@ -3,8 +3,8 @@ import QtQuick.Templates as T
 
 // One entry in the sidebar. Disabled entries belong to pages not built yet.
 T.AbstractButton {
-    focusPolicy: Qt.TabFocus
     id: root
+    focusPolicy: Qt.TabFocus
 
     property bool current: false
     property bool compact: false

@@ -321,7 +321,9 @@ These are created in the phase that needs them, so they can still change.
 ```sql
 -- 002: adds media_kind and path to playback_history; see Migrations/002_history_source.sql
 
--- 003: series and anime (Phases 8 and 9)
+-- 003: when a video was watched to its end (Phase 5)
+
+-- 004: series and anime (Phases 8 and 9)
 CREATE TABLE series (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   series_type TEXT NOT NULL CHECK (series_type IN ('tv','anime')),
@@ -357,7 +359,7 @@ CREATE TABLE anime_watch_progress (
   revision INTEGER NOT NULL DEFAULT 1, deleted_at INTEGER
 ) STRICT;
 
--- 004: outgoing queues (Phase 10)
+-- 005: outgoing queues (Phase 10)
 CREATE TABLE scrobble_queue (
   id INTEGER PRIMARY KEY, history_id TEXT UNIQUE REFERENCES playback_history(id),
   artist TEXT NOT NULL, track TEXT NOT NULL, album TEXT, duration_ms INTEGER,
@@ -450,6 +452,8 @@ Status: done, including the full-window "now playing" screen.
 6. SMTC, media keys, keyboard shortcuts.
 
 ### Phase 5: Basic video
+Built, except for the test in step 6. A video counts as watched from 90 % on. Its position is stored every 5 seconds.
+
 1. Fullscreen with auto-hiding controls, seek, speed.
 2. Audio and subtitle track selection, external subtitles, subtitle delay.
 3. Resume positions and video history. *Check: the position survives a forced exit.*

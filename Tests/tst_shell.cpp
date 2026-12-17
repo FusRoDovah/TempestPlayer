@@ -3,6 +3,7 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/TrackController.h"
+#include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
@@ -32,6 +33,8 @@ private slots:
         LibraryController library(services.services());
         PlaylistController playlists(services.runner);
         HistoryController history(services.runner);
+        VideoController videos(services.runner);
+        connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
         connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
         connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
 
@@ -45,7 +48,8 @@ private slots:
              {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
              {QStringLiteral("history"), QVariant::fromValue(&history)},
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
-             {QStringLiteral("tracks"), QVariant::fromValue(&tracks)}}));
+             {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
+             {QStringLiteral("videos"), QVariant::fromValue(&videos)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);
@@ -58,7 +62,7 @@ private slots:
 
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "playlists", "nowplaying", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "playlists", "nowplaying", "videos", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -110,7 +114,7 @@ private slots:
         QTest::keyClick(&window, Qt::Key_S);
         QCOMPARE(window.activeFocusItem()->property("text").toString(), QStringLiteral("s"));
         QVERIFY(!player.shuffle());
-        QTest::keyClick(&window, Qt::Key_5, Qt::ControlModifier);
+        QTest::keyClick(&window, Qt::Key_6, Qt::ControlModifier);
         QCOMPARE(shell->property("page").toString(), QStringLiteral("settings"));
         QTest::keyClick(&window, Qt::Key_S);
         QVERIFY(player.shuffle());
