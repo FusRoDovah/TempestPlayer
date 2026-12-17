@@ -1,4 +1,8 @@
 qt_add_executable(tempest_player main.cpp)
+if(WIN32)
+    enable_language(RC)
+    target_sources(tempest_player PRIVATE Icon/TempestPlayer.rc)
+endif()
 
 qt_add_qml_module(tempest_player
     URI Tempest.App

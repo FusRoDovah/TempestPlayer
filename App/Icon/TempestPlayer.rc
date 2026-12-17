@@ -1,0 +1,4 @@
+// Windows shows the first icon for the program file. Qt looks for this name and
+// uses it for the window and the taskbar.
+// TempestPlayer.ico is drawn from icon.svg, and up to 32 pixels from icon-small.svg.
+IDI_ICON1 ICON "TempestPlayer.ico"
