@@ -1,5 +1,7 @@
 #include "TagReader.h"
 
+#include "Library/ArtistNames.h"
+
 #include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -122,7 +124,10 @@ std::optional<TrackMetadata> readTags(const QString &path)
 
     const TagLib::PropertyMap tags = file.properties();
     track.title = firstValue(tags, "TITLE");
-    track.artists = values(tags, "ARTIST");
+    // Taggers such as beets and TempestDL list each artist in ARTISTS, and
+    // all of them in one text in ARTIST.
+    QStringList artists = values(tags, "ARTISTS");
+    track.artists = separateArtists(artists.isEmpty() ? values(tags, "ARTIST") : artists);
     track.albumArtist = firstValue(tags, "ALBUMARTIST");
     track.album = firstValue(tags, "ALBUM");
     track.genres = values(tags, "GENRE");

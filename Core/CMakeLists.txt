@@ -1,4 +1,6 @@
 tempest_add_layer(tempest_core
+    Library/ArtistNames.cpp
+    Library/ArtistNames.h
     Library/IFolderWatcher.h
     Library/ILibraryStore.h
     Library/IMediaFiles.h

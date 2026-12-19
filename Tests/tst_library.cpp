@@ -1,3 +1,4 @@
+#include "Library/ArtistNames.h"
 #include "Services/LibraryScanner.h"
 #include "SqliteStore.h"
 
@@ -93,6 +94,22 @@ class TestLibrary : public QObject {
     }
 
 private slots:
+    void separatesArtists()
+    {
+        const auto separate = [](const QStringList &names) { return separateArtists(names).join(u'|'); };
+        // Several values are taken as they are.
+        QCOMPARE(separate({"Eurythmics", "Annie Lennox", "Dave Stewart", "annie lennox"}),
+                 QStringLiteral("Eurythmics|Annie Lennox|Dave Stewart"));
+        // One text is only split where no name is cut apart.
+        QCOMPARE(separate({"Simon & Garfunkel"}), QStringLiteral("Simon & Garfunkel"));
+        QCOMPARE(separate({"Earth, Wind & Fire"}), QStringLiteral("Earth, Wind & Fire"));
+        QCOMPARE(separate({"AC/DC"}), QStringLiteral("AC/DC"));
+        QCOMPARE(separate({"Daft Punk feat. Pharrell Williams"}), QStringLiteral("Daft Punk|Pharrell Williams"));
+        QCOMPARE(separate({"A FT. B; C / D"}), QStringLiteral("A|B|C|D"));
+        QCOMPARE(separate({"Artist Featuring Someone"}), QStringLiteral("Artist|Someone"));
+        QCOMPARE(separate({" ", ""}), QString());
+    }
+
     void init()
     {
         m_dir = std::make_unique<QTemporaryDir>();

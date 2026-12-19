@@ -18,6 +18,7 @@ qt_add_resources(tempest_database "migrations"
         Migrations/001_initial.sql
         Migrations/002_history_source.sql
         Migrations/003_watched.sql
+        Migrations/004_reread_artists.sql
 )
 target_link_libraries(tempest_database
     PUBLIC tempest_core
