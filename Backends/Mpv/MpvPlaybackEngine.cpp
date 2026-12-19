@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <optional>
 #include <utility>
 
 namespace tempest {
@@ -307,10 +308,15 @@ void MpvPlaybackEngine::readAudioDevices(const mpv_node &list)
 
 void MpvPlaybackEngine::processEvents()
 {
+    // mpv hands over waiting events before waiting log messages, but those
+    // say what went wrong. So failures are handled last.
+    std::optional<mpv_event_end_file> failure;
     for (;;) {
         const mpv_event *event = mpv_wait_event(m_mpv.get(), 0);
         switch (event->event_id) {
         case MPV_EVENT_NONE:
+            if (failure)
+                handleEndOfFile(*failure);
             return;
         case MPV_EVENT_PROPERTY_CHANGE:
         case MPV_EVENT_GET_PROPERTY_REPLY:
@@ -328,9 +334,14 @@ void MpvPlaybackEngine::processEvents()
         case MPV_EVENT_PLAYBACK_RESTART:
             m_seeking = false;
             break;
-        case MPV_EVENT_END_FILE:
-            handleEndOfFile(*static_cast<mpv_event_end_file *>(event->data));
+        case MPV_EVENT_END_FILE: {
+            const auto &end = *static_cast<mpv_event_end_file *>(event->data);
+            if (end.reason == MPV_END_FILE_REASON_ERROR)
+                failure = end;
+            else
+                handleEndOfFile(end);
             break;
+        }
         case MPV_EVENT_LOG_MESSAGE:
             handleLogMessage(*static_cast<mpv_event_log_message *>(event->data));
             break;

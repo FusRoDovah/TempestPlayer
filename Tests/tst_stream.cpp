@@ -5,11 +5,13 @@
 #include "Services/PlaybackSwitch.h"
 #include "Support/FakePlaybackEngine.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
+#include <QThread>
 
 using namespace tempest;
 
@@ -17,6 +19,7 @@ class TestStream : public QObject {
     Q_OBJECT
 
     QTcpServer m_server;
+    int m_answers = 0;
 
     QString address(const char *path) const
     {
@@ -28,7 +31,7 @@ private slots:
     {
         connect(&m_server, &QTcpServer::newConnection, this, [this] {
             QTcpSocket *socket = m_server.nextPendingConnection();
-            connect(socket, &QTcpSocket::readyRead, socket, [socket] {
+            connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
                 const QByteArray path = socket->readAll().split(' ').value(1);
                 QByteArray status = "200 OK";
                 QByteArray body = "<!doctype html><html><body>Hello</body></html>";
@@ -43,7 +46,9 @@ private slots:
                 }
                 socket->write("HTTP/1.1 " + status + "\r\n" + headers + "Connection: close\r\nContent-Length: "
                               + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->flush();
                 socket->disconnectFromHost();
+                ++m_answers;
             });
         });
         QVERIFY(m_server.listen(QHostAddress::LocalHost));
@@ -87,6 +92,17 @@ private slots:
         QCOMPARE(streams.failedAddress(), address("secret"));
         QVERIFY(!streams.isActive());
         QVERIFY2(!log.join(u'\n').contains(u"hush"), qPrintable(log.join(u'\n')));
+
+        // Also when everything arrives at once, as in a busy application.
+        QVERIFY(streams.open(address("secret")));
+        const int answers = m_answers;
+        QElapsedTimer timer;
+        timer.start();
+        while (m_answers == answers && timer.elapsed() < 5000)
+            QCoreApplication::processEvents();
+        QThread::msleep(300);
+        QTRY_VERIFY(!player.errorText().isEmpty());
+        QVERIFY2(player.errorText().contains(u"403"), qPrintable(player.errorText()));
 
         QVERIFY(streams.open(address("page.html")));
         QTRY_COMPARE(player.errorText(), QStringLiteral("This address leads to a web page or to an unsupported format."));
