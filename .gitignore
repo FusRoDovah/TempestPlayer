@@ -5,3 +5,5 @@ vcpkg_installed/
 .claude/settings.local.json
 *.user
 build-personal/
+dist/
+*.lnk

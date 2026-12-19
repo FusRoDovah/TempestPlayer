@@ -14,6 +14,6 @@
 
 `third_party/mpv/render_d3d11.h` is copied from mpv and is under the ISC licence included in the file.
 
-The font licences are in `Presentation/Fonts/Licenses`.
+The font licences are in `Presentation/Fonts/Licenses`, the LGPL and GPL texts in `third_party/licenses`. A packaged program has all of them in its `Licenses` folder.
 
 **Before any public release:** the libmpv package comes from <https://github.com/zhongfly/mpv-winbuild>, whose author does not guarantee the licensing. Build libmpv ourselves, list every library it contains, and include the full licence texts.

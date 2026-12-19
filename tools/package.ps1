@@ -41,6 +41,10 @@ try {
 
     Copy-Item THIRD_PARTY_LICENSES.md $Out
     Copy-Item Presentation\Fonts\Licenses (Join-Path $Out 'Licenses') -Recurse
+    Copy-Item third_party\licenses\*.txt (Join-Path $Out 'Licenses')
+    foreach ($library in 'sqlite3', 'taglib', 'zlib') {
+        Copy-Item "$Build\vcpkg_installed\x64-windows\share\$library\copyright" (Join-Path $Out "Licenses\$library.txt")
+    }
 
     $files = (Get-ChildItem $Out -Recurse -File | Measure-Object -Sum Length)
     Write-Output ("{0}: {1} files, {2:N0} MB" -f $Out, $files.Count, ($files.Sum / 1MB))
