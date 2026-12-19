@@ -269,10 +269,17 @@ Item {
                         checked: root.presence.hideTitles
                         onToggled: root.presence.hideTitles = checked
                     }
+                    Toggle {
+                        Layout.fillWidth: true
+                        enabled: root.presence.enabled && !root.presence.hideTitles
+                        text: qsTr("Find album covers online")
+                        checked: root.presence.findCovers
+                        onToggled: root.presence.findCovers = checked
+                    }
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("Uses the Discord app on this computer; no login needed. File names and folders are never shown, and covers only for YouTube videos.")
+                        text: qsTr("Uses the Discord app on this computer; no login needed. File names, folders and your own pictures are never sent. To find a cover, the names of the artist, album and song are sent to MusicBrainz.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

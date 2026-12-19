@@ -42,6 +42,7 @@ target_link_libraries(tempest_player PRIVATE
     tempest_backend_mpv_quick
     tempest_backend_youtube
     tempest_discord
+    tempest_covers
 )
 if(TEMPEST_WITH_SPOTIFY)
     target_compile_definitions(tempest_player PRIVATE TEMPEST_WITH_SPOTIFY)

@@ -1,5 +1,6 @@
 #include "PlaylistController.h"
 
+#include "Services/FolderPlaylists.h"
 #include "Services/M3uFile.h"
 #include "Services/StoreRunner.h"
 
@@ -51,6 +52,10 @@ QString PlaylistController::openName() const
 {
     if (m_openId == kFavoritesId)
         return tr("Favorites");
+    if (openIsFolder()) {
+        const auto folder = std::ranges::find(m_folderPlaylists.items(), m_openId, &PlaylistItem::id);
+        return folder == m_folderPlaylists.items().cend() ? QString() : folder->name;
+    }
     const auto playlist = std::ranges::find(m_playlists.items(), m_openId, &PlaylistItem::id);
     return playlist == m_playlists.items().cend() ? QString() : playlist->name;
 }
@@ -60,12 +65,25 @@ void PlaylistController::reload()
     struct Content {
         QList<PlaylistItem> playlists;
         QList<TrackItem> favorites;
+        QList<FolderPlaylist> folders;
     };
     m_runner.query(
         this,
-        [](IStore &store) { return Content{store.user().playlists(), store.user().favorites()}; },
+        [](IStore &store) {
+            return Content{store.user().playlists(), store.user().favorites(),
+                           findFolderPlaylists(trackFiles(store.library()), &isTempestDlFolder)};
+        },
         [this](const Content &content) {
             m_playlists.setItems(content.playlists);
+            QList<PlaylistItem> folders;
+            m_folderTracks.clear();
+            for (const FolderPlaylist &folder : content.folders) {
+                folders.append(folder.playlist);
+                m_folderTracks.insert(folder.playlist.id, folder.tracks);
+            }
+            m_folderPlaylists.setItems(folders);
+            if (openIsFolder())
+                reloadOpen(); // The folder's songs may have changed.
             m_favorites.clear();
             for (const TrackItem &track : content.favorites)
                 m_favorites.insert(track.id);
@@ -83,6 +101,11 @@ void PlaylistController::reloadOpen()
     if (m_openId.isEmpty()) {
         m_entryIds.clear();
         m_tracks.setItems({});
+        return;
+    }
+    if (openIsFolder()) {
+        m_entryIds.clear();
+        m_tracks.setItems(m_folderTracks.value(m_openId));
         return;
     }
     m_runner.query(

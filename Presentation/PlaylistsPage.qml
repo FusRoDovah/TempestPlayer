@@ -114,6 +114,39 @@ Item {
                                                    name => root.playlists.rename(card.playlistId, name))
                 }
             }
+            // Playlists TempestDL downloaded into folders; they follow the folders.
+            footer: Column {
+                width: list.width - Theme.md
+                topPadding: folderRepeater.count > 0 ? Theme.lg : 0
+                spacing: Theme.sm
+                Text {
+                    visible: folderRepeater.count > 0
+                    text: qsTr("FROM TEMPESTDL")
+                    font { family: Theme.mono; pixelSize: 11 }
+                    color: Theme.accent
+                }
+                Repeater {
+                    id: folderRepeater
+                    model: root.playlists.folderPlaylists
+                    delegate: CardRow {
+                        required property int index
+                        required property string playlistId
+                        required property string name
+                        required property string codec
+                        required property int trackCount
+                        required property real durationMs
+                        width: parent.width
+                        title: name
+                        details: [root.trackCount(trackCount), root.duration(durationMs)].concat(codec !== "" ? [codec] : []).join(" · ")
+                        iconName: "folder_special"
+                        reorderable: false
+                        removable: false
+                        position: index
+                        total: folderRepeater.count
+                        onClicked: root.playlists.open(playlistId)
+                    }
+                }
+            }
         }
     }
 
@@ -159,7 +192,8 @@ Item {
                 iconName: "music_note"
                 artwork: root.library.artworkUrl(artworkKey)
                 current: root.player.trackId === trackId
-                reorderable: !root.showsFavorites
+                reorderable: !root.showsFavorites && !root.playlists.openIsFolder
+                removable: !root.playlists.openIsFolder
                 position: index
                 total: tracks.count
                 removeIcon: root.showsFavorites ? "heart_minus" : "close"

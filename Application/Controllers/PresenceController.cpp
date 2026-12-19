@@ -10,6 +10,7 @@ namespace {
 
 const QString kEnabledKey = QStringLiteral("discord.enabled");
 const QString kHideTitlesKey = QStringLiteral("discord.hideTitles");
+const QString kFindCoversKey = QStringLiteral("discord.findCovers");
 // Discord accepts about five changes in 20 seconds.
 constexpr qint64 kFewestMsBetween = 4'000;
 constexpr qint64 kToleranceMs = 2'000;
@@ -17,11 +18,13 @@ constexpr qint64 kToleranceMs = 2'000;
 } // namespace
 
 PresenceController::PresenceController(PlaybackController &player, IPresence &presence, ISettingsStore &settings,
-                                       Switch connect, Clock clock, QObject *parent)
+                                       Switch connect, Clock clock, ICoverFinder *covers, QObject *parent)
     : QObject(parent), m_player(player), m_presence(presence), m_settings(settings), m_connect(std::move(connect)),
       m_clock(clock ? std::move(clock) : Clock(&QDateTime::currentMSecsSinceEpoch)),
+      m_covers(covers),
       m_enabled(settings.value(kEnabledKey, false).toBool()),
-      m_hideTitles(settings.value(kHideTitlesKey, false).toBool())
+      m_hideTitles(settings.value(kHideTitlesKey, false).toBool()),
+      m_findCovers(settings.value(kFindCoversKey, true).toBool())
 {
     m_later.setSingleShot(true);
     QObject::connect(&m_later, &QTimer::timeout, this, &PresenceController::send);
@@ -59,6 +62,44 @@ void PresenceController::setHideTitles(bool hide)
     update();
 }
 
+void PresenceController::setFindCovers(bool find)
+{
+    if (find == m_findCovers)
+        return;
+    m_findCovers = find;
+    m_settings.setValue(kFindCoversKey, find);
+    emit settingsChanged();
+    update();
+}
+
+// Empty if nothing should be searched for.
+QString PresenceController::coverKey() const
+{
+    if (!m_covers || !m_findCovers || m_hideTitles || m_player.hasVideo() || !m_player.source().isLocalFile()
+        || m_player.artist().isEmpty())
+        return {};
+    // The songs of an album share its cover.
+    const QString album = m_player.album();
+    return m_player.artist() + u'\n' + (album.isEmpty() ? m_player.title() : album);
+}
+
+void PresenceController::findCover()
+{
+    const QString key = coverKey();
+    if (key.isEmpty() || key == m_searching || m_found.contains(key))
+        return;
+    m_searching = key;
+    m_covers->find({m_player.artist(), m_player.album(), m_player.title()},
+                   [this, key](const std::optional<QString> &address) {
+        m_searching.clear();
+        if (!address)
+            return; // No connection, perhaps. Tried again with the next change.
+        m_found.insert(key, *address);
+        if (key == coverKey())
+            update();
+    });
+}
+
 std::optional<PresenceActivity> PresenceController::activity() const
 {
     const PlaybackState state = m_player.state();
@@ -79,6 +120,8 @@ std::optional<PresenceActivity> PresenceController::activity() const
         // Only public pictures can be shown; local covers stay on this computer.
         if (const std::optional<YouTubeLink> link = YouTubeLink::parse(m_player.source()); link && !link->videoId.isEmpty())
             activity.imageUrl = QStringLiteral("https://i.ytimg.com/vi/%1/hqdefault.jpg").arg(link->videoId);
+        else if (const QString key = coverKey(); !key.isEmpty())
+            activity.imageUrl = m_found.value(key);
     }
     if (!paused) {
         const double speed = m_player.speed() > 0 ? m_player.speed() : 1.0;
@@ -100,6 +143,8 @@ void PresenceController::followPosition()
 void PresenceController::update()
 {
     const std::optional<PresenceActivity> next = activity();
+    if (next)
+        findCover();
     m_expectedStartMs = next ? next->startMs : 0;
     const auto same = [&] {
         if (!m_hasSent || next.has_value() != m_sent.has_value())

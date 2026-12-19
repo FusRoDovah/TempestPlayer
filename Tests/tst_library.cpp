@@ -1,4 +1,5 @@
 #include "Library/ArtistNames.h"
+#include "Services/FolderPlaylists.h"
 #include "Services/LibraryScanner.h"
 #include "SqliteStore.h"
 
@@ -94,6 +95,37 @@ class TestLibrary : public QObject {
     }
 
 private slots:
+    void findsFolderPlaylists()
+    {
+        const auto song = [](const QString &path, const QString &album) {
+            return TrackItem{.id = path, .title = {}, .artist = {}, .album = album, .path = path, .codec = QStringLiteral("MP3"),
+                             .artworkKey = {}, .durationMs = 1000};
+        };
+        const QList<TrackItem> tracks{
+            song("E:/DL/Mix 10/b.mp3", "One"), song("E:/DL/Mix 10/a.mp3", "Two"),
+            song("E:/DL/Album/1.mp3", "Same"), song("E:/DL/Album/2.mp3", "same"),
+            song("E:/DL/Mix 2/x.mp3", "One"), song("E:/DL/Mix 2/y.mp3", "Three"),
+            song("E:/Other/Mixed/x.mp3", "One"), song("E:/Other/Mixed/y.mp3", "Two"),
+        };
+        const QList<FolderPlaylist> found = findFolderPlaylists(tracks, [](const QString &folder) { return folder.startsWith(u"E:/DL"); });
+        QCOMPARE(found.size(), 2); // One album, and an unmarked folder, are left out.
+        QCOMPARE(found.at(0).playlist.name, QStringLiteral("Mix 2"));
+        QCOMPARE(found.at(1).playlist.name, QStringLiteral("Mix 10"));
+        QCOMPARE(found.at(1).playlist.id, QStringLiteral("folder:E:/DL/Mix 10"));
+        QCOMPARE(found.at(1).tracks.at(0).path, QStringLiteral("E:/DL/Mix 10/a.mp3"));
+        QCOMPARE(found.at(1).playlist.trackCount, 2);
+        QCOMPARE(found.at(1).playlist.durationMs, 2000);
+        QCOMPARE(found.at(1).playlist.codec, QStringLiteral("MP3"));
+
+        QTemporaryDir dir;
+        QVERIFY(!isTempestDlFolder(dir.path()));
+        QFile ini(dir.filePath(QStringLiteral("desktop.ini")));
+        QVERIFY(ini.open(QIODevice::WriteOnly));
+        ini.write("[.ShellClassInfo]\r\nIconResource=folder-cover-be58fd1298.ico,0\r\n");
+        ini.close();
+        QVERIFY(isTempestDlFolder(dir.path()));
+    }
+
     void separatesArtists()
     {
         const auto separate = [](const QStringList &names) { return separateArtists(names).join(u'|'); };
@@ -303,6 +335,23 @@ private slots:
         QVERIFY(QFile::remove(path(QStringLiteral("1.flac"))));
         scan();
         QCOMPARE(m_store->tracks({}).constFirst().path, path(QStringLiteral("copy.flac")));
+    }
+
+    void playlistFoldersKeepCopies()
+    {
+        for (const char *name : {"Mix A/s.mp3", "Mix B/s.mp3"})
+            write(QString::fromLatin1(name), QStringLiteral("Shared|X|One|X||1"));
+        write(QStringLiteral("Mix A/a.mp3"), QStringLiteral("Only A|X|Two|X||1"));
+        write(QStringLiteral("Mix B/b.mp3"), QStringLiteral("Only B|X|Three|X||1"));
+        scan();
+        QCOMPARE(titles().size(), 3);
+        const QList<FolderPlaylist> found = findFolderPlaylists(trackFiles(*m_store), [](const QString &) { return true; });
+        QCOMPARE(found.size(), 2);
+        for (const FolderPlaylist &folder : found) {
+            QCOMPARE(folder.tracks.size(), 2);
+            QCOMPARE(folder.tracks.at(1).title, QStringLiteral("Shared"));
+            QVERIFY(folder.tracks.at(1).path.contains(folder.playlist.name));
+        }
     }
 
     void hidesAndRestoresLostFiles()

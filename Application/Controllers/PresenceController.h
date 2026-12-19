@@ -1,9 +1,11 @@
 #pragma once
 
+#include "Presence/ICoverFinder.h"
 #include "Presence/IPresence.h"
 #include "Settings/ISettingsStore.h"
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QTimer>
 
 #include <functional>
@@ -18,6 +20,8 @@ class PresenceController : public QObject {
     Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled NOTIFY settingsChanged)
     /// Shows only "Listening to music" or "Watching a video".
     Q_PROPERTY(bool hideTitles READ hidesTitles WRITE setHideTitles NOTIFY settingsChanged)
+    /// Looks for a song's cover on the internet, for Discord to show.
+    Q_PROPERTY(bool findCovers READ findsCovers WRITE setFindCovers NOTIFY settingsChanged)
     Q_PROPERTY(bool connected READ isConnected NOTIFY connectedChanged)
 
 public:
@@ -27,14 +31,16 @@ public:
     /// All must outlive the controller. The switch turns the connection on and
     /// off. The clock gives milliseconds since the epoch.
     PresenceController(PlaybackController &player, IPresence &presence, ISettingsStore &settings, Switch connect,
-                       Clock clock = {}, QObject *parent = nullptr);
+                       Clock clock = {}, ICoverFinder *covers = nullptr, QObject *parent = nullptr);
 
     bool isEnabled() const { return m_enabled; }
     bool hidesTitles() const { return m_hideTitles; }
+    bool findsCovers() const { return m_findCovers; }
     bool isConnected() const { return m_presence.isConnected(); }
 
     void setEnabled(bool enabled);
     void setHideTitles(bool hide);
+    void setFindCovers(bool find);
 
     /// What would be shown now.
     std::optional<PresenceActivity> activity() const;
@@ -46,6 +52,8 @@ signals:
 private:
     void update();
     void followPosition();
+    QString coverKey() const;
+    void findCover();
     void send();
 
     PlaybackController &m_player;
@@ -53,8 +61,12 @@ private:
     ISettingsStore &m_settings;
     Switch m_connect;
     Clock m_clock;
+    ICoverFinder *m_covers;
     bool m_enabled = false;
     bool m_hideTitles = false;
+    bool m_findCovers = true;
+    QHash<QString, QString> m_found; ///< Addresses by song; empty if there is none.
+    QString m_searching;
     std::optional<PresenceActivity> m_sent;
     bool m_hasSent = true; ///< Discord starts out showing nothing.
     QElapsedTimer m_sinceSent;

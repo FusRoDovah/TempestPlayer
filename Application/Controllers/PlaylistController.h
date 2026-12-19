@@ -31,6 +31,10 @@ class PlaylistController : public QObject {
     Q_PROPERTY(QString openId READ openId NOTIFY openChanged)
     Q_PROPERTY(QString openName READ openName NOTIFY openChanged)
     Q_PROPERTY(QAbstractItemModel *tracks READ tracks CONSTANT)
+    /// Playlists that TempestDL downloaded into folders of their own. They
+    /// follow the folders and cannot be changed here.
+    Q_PROPERTY(QAbstractItemModel *folderPlaylists READ folderPlaylists CONSTANT)
+    Q_PROPERTY(bool openIsFolder READ openIsFolder NOTIFY openChanged)
 
 public:
     /// The runner must outlive the controller.
@@ -42,6 +46,8 @@ public:
     QString openId() const { return m_openId; }
     QString openName() const;
     QAbstractItemModel *tracks() { return &m_tracks; }
+    QAbstractItemModel *folderPlaylists() { return &m_folderPlaylists; }
+    bool openIsFolder() const { return m_openId.startsWith(u"folder:"); }
 
     void reload();
 
@@ -82,6 +88,8 @@ private:
 
     StoreRunner &m_runner;
     PlaylistListModel m_playlists;
+    PlaylistListModel m_folderPlaylists;
+    QHash<QString, QList<TrackItem>> m_folderTracks;
     TrackListModel m_tracks;
     QStringList m_entryIds; ///< One for each track; empty for the favorites.
     QSet<QString> m_favorites;

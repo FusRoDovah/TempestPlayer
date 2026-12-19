@@ -8,6 +8,7 @@
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "CoverArtArchive.h"
 #include "DiscordIpc.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
@@ -140,7 +141,8 @@ int main(int argc, char *argv[])
     VideoController videos(stores);
     QueueKeeper queueKeeper(player, stores, settings);
     DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
-    PresenceController presence(player, discord, settings, [&discord](bool enabled) { discord.setEnabled(enabled); });
+    CoverArtArchive covers;
+    PresenceController presence(player, discord, settings, [&discord](bool enabled) { discord.setEnabled(enabled); }, {}, &covers);
     HistoryRecorder recorder(player, stores);
     const VideoProgressKeeper videoProgress(player, stores);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);

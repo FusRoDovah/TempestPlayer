@@ -24,6 +24,8 @@ tempest_add_layer(tempest_application
     Models/PlayQueue.cpp
     Models/PlayQueue.h
     Services/DisplayKeeper.cpp
+    Services/FolderPlaylists.cpp
+    Services/FolderPlaylists.h
     Services/DisplayKeeper.h
     Services/HistoryRecorder.cpp
     Services/HistoryRecorder.h

@@ -1,4 +1,5 @@
 #include "Controllers/PlaybackController.h"
+#include "CoverArtArchive.h"
 #include "Controllers/PresenceController.h"
 #include "DiscordIpc.h"
 #include "JsonSettingsStore.h"
@@ -10,6 +11,8 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTest>
 #include <QtEndian>
 
@@ -164,6 +167,80 @@ private slots:
 
         controller.setEnabled(false);
         QVERIFY(!connected);
+    }
+
+    void findsCoversOnline()
+    {
+        QTcpServer server;
+        QStringList asked;
+        bool broken = false;
+        connect(&server, &QTcpServer::newConnection, this, [&] {
+            QTcpSocket *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+                const QString path = QUrl::fromPercentEncoding(socket->readAll().split(' ').value(1));
+                asked.append(path);
+                QByteArray status = "404 Not Found";
+                QByteArray body;
+                if (broken) {
+                    status = "503 Busy";
+                } else if (path.contains(u"release:\"Album\" AND artist:\"A\"")) {
+                    status = "200 OK";
+                    body = R"({"releases":[{"release-group":{"id":"bare"}},{"release-group":{"id":"good"}}]})";
+                } else if (path.startsWith(u"/search")) {
+                    status = "200 OK";
+                    body = R"({"releases":[]})";
+                } else if (path.contains(u"/good/")) {
+                    status = "307 Temporary Redirect\r\nLocation: http://elsewhere.invalid/";
+                }
+                socket->write("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: "
+                              + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString base = QStringLiteral("http://127.0.0.1:%1/").arg(server.serverPort());
+        CoverArtArchive covers({.search = QUrl(base + QStringLiteral("search")), .pictures = base}, 0);
+
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        RecordedPresence presence;
+        PresenceController controller(player, presence, settings, [](bool) {}, {}, &covers);
+        const auto play = [&](const QString &artist, const QString &album) {
+            player.playTracks({{.id = QStringLiteral("1"), .title = QStringLiteral("Song"), .artist = artist, .album = album,
+                                .path = QStringLiteral(TEMPEST_FIXTURES "/Music/sample.mp3"), .codec = {}, .artworkKey = {}}}, 0);
+        };
+        play(QStringLiteral("A, B"), QStringLiteral("Album"));
+        QTest::qWait(50);
+        QVERIFY(asked.isEmpty()); // Nothing is sent while Discord is off.
+
+        controller.setEnabled(true);
+        // Found under the first artist; the first album has no picture.
+        QTRY_COMPARE(controller.activity()->imageUrl, base + QStringLiteral("release-group/good/front-250"));
+        const qsizetype requests = asked.size();
+        player.togglePlay();
+        player.togglePlay();
+        QTest::qWait(50);
+        QCOMPARE(asked.size(), requests); // Remembered.
+        controller.setHideTitles(true);
+        QVERIFY(controller.activity()->imageUrl.isEmpty());
+        play(QStringLiteral("Other"), QStringLiteral("Secret"));
+        QTest::qWait(50);
+        QCOMPARE(asked.size(), requests);
+
+        // A failed search is repeated; an empty one is not.
+        broken = true;
+        controller.setHideTitles(false);
+        QTRY_COMPARE(asked.size(), requests + 5); // Busy: four more attempts.
+        QTest::qWait(50);
+        broken = false;
+        player.togglePlay();
+        QTRY_COMPARE(asked.size(), requests + 7); // By album, then by title.
+        QTest::qWait(50);
+        player.togglePlay();
+        QTest::qWait(50);
+        QCOMPARE(asked.size(), requests + 7);
+        QVERIFY(controller.activity()->imageUrl.isEmpty());
     }
 };
 
