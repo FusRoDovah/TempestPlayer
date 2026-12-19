@@ -51,6 +51,7 @@ Item {
         delegate: CardRow {
             required property int index
             required property string subtitle
+            required artists
             required property bool isVideo
             required property date startedAt
             required property real endPosition

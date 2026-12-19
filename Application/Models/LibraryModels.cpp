@@ -18,6 +18,7 @@ enum Role {
     QualityRole,
     TrackNumberRole,
     DurationRole,
+    ArtistsRole,
 };
 
 } // namespace
@@ -66,6 +67,7 @@ QVariant TrackListModel::data(const QModelIndex &index, int role) const
     case QualityRole: return qualityText(track);
     case TrackNumberRole: return track.trackNumber;
     case DurationRole: return track.durationMs;
+    case ArtistsRole: return track.artists;
     }
     return {};
 }
@@ -81,6 +83,7 @@ QHash<int, QByteArray> TrackListModel::roleNames() const
         {QualityRole, "quality"},
         {TrackNumberRole, "trackNumber"},
         {DurationRole, "durationMs"},
+        {ArtistsRole, "artists"},
     };
 }
 

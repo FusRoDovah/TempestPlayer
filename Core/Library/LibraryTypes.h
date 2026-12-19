@@ -92,6 +92,13 @@ struct TrackItem {
     qint64 durationMs = 0;
     std::optional<double> trackGain; ///< ReplayGain in dB.
     std::optional<double> albumGain;
+    QStringList artists; ///< Each name of `artist`; empty outside the library.
+};
+
+/// An artist as the library knows the name.
+struct ArtistRef {
+    QString id;
+    QString name;
 };
 
 struct VideoItem {
@@ -111,6 +118,7 @@ struct VideoItem {
 struct LibraryFilter {
     QString text;  ///< Every word must appear in the title, artist or album.
     QString codec; ///< Empty for all formats.
+    QString artistId; ///< Empty for all artists.
 };
 
 struct GroupRef {

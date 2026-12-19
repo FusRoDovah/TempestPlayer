@@ -72,7 +72,7 @@ Rectangle {
                 }
                 NavItem {
                     text: qsTr("Music"); icon.name: "library_music"
-                    current: root.page === "music"
+                    current: root.page === "music" || root.page === "artist"
                     onClicked: root.pageRequested("music")
                 }
                 NavItem {

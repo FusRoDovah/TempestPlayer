@@ -10,6 +10,7 @@ Item {
     required property PlaylistController playlists
     required property HistoryController history
     required property StatsController stats
+    required property ArtistController artist
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
@@ -25,6 +26,7 @@ Item {
     property bool fullscreen: false
     property string page: "home"
     property string pageBeforeNowPlaying: "home"
+    property string pageBeforeArtist: "music"
     /// Where the video picture belongs right now. It stays loaded, hidden
     /// behind the page, while another page is open.
     /// Filled by the personal build with the Spotify page.
@@ -43,8 +45,14 @@ Item {
     function expandPlayer(): void {
         if (player.hasVideo)
             return showVideo();
-        pageBeforeNowPlaying = page;
+        // Otherwise Back would lead from one to the other and never out.
+        if (page !== "artist" || pageBeforeArtist !== "nowplaying")
+            pageBeforeNowPlaying = page;
         page = "nowplaying";
+    }
+    function leaveArtist(): void {
+        if (!artist.back())
+            page = pageBeforeArtist === "nowplaying" && !player.hasMedia ? "music" : pageBeforeArtist;
     }
     function askForPlaylist(trackIds: var): void {
         nameDialog.ask(qsTr("New playlist"), qsTr("Create"), "", name => root.playlists.create(name, trackIds));
@@ -86,6 +94,8 @@ Item {
                 root.fullscreenRequested(false);
             else if (root.page === "nowplaying")
                 root.page = root.pageBeforeNowPlaying;
+            else if (root.page === "artist")
+                root.leaveArtist();
         }
         onNowPlayingRequested: {
             if (root.player.hasMedia && root.page !== "nowplaying")
@@ -111,6 +121,19 @@ Item {
                 root.page = root.pageBeforeNowPlaying;
         }
         function onFinished() { root.fullscreenRequested(false); }
+    }
+
+    Connections {
+        target: Links
+        function onArtistRequested(name) { root.artist.open(name, root.page === "artist"); }
+    }
+    Connections {
+        target: root.artist
+        function onOpened() {
+            if (root.page !== "artist")
+                root.pageBeforeArtist = root.page;
+            root.page = "artist";
+        }
     }
 
     Item { id: hiddenHost; anchors.fill: parent }
@@ -189,6 +212,20 @@ Item {
         playlists: root.playlists
         onMenuRequested: (trackIds, position) => trackMenu.openFor(trackIds, position)
         onAddFolderRequested: folderDialog.open()
+    }
+    ArtistPage {
+        visible: root.page === "artist"
+        anchors.fill: pageArea
+        artist: root.artist
+        library: root.library
+        player: root.player
+        playlists: root.playlists
+        onBackRequested: root.leaveArtist()
+        onAlbumRequested: albumId => {
+            root.library.showAlbum(albumId);
+            root.page = "music";
+        }
+        onMenuRequested: (trackIds, position) => trackMenu.openFor(trackIds, position)
     }
     VideosPage {
         visible: root.page === "videos"

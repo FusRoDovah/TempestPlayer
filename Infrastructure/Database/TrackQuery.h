@@ -9,7 +9,10 @@ namespace tempest {
 /// Continue with more joins, WHERE or ORDER BY.
 QString selectTracks();
 /// The number of columns selectTracks() returns, before any extra ones.
-inline constexpr int kTrackColumns = 14;
+inline constexpr int kTrackColumns = 15;
+/// The names of a track's artists as one text for readNames().
+QString selectNames(const QString &trackId);
+QStringList readNames(const QString &names);
 /// The same, with further columns for the caller.
 QString selectTracksAnd(const QString &extraColumns);
 

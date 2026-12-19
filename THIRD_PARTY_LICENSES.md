@@ -9,6 +9,7 @@
 | Space Grotesk, Space Mono | Google Fonts, Dec 2026 | OFL-1.1 | embedded fonts |
 | Ubuntu | Google Fonts, Dec 2026 | Ubuntu Font Licence 1.0 | embedded font |
 | Material Symbols Outlined | Dec 2026 | Apache-2.0 | embedded icon font |
+| libwebp | part of Qt Image Formats 6.12.1 | BSD-3-Clause | inside Qt's WebP plugin |
 | TagLib | 2.3.1 | LGPL-2.1 or MPL-1.1 | DLL |
 | zlib | 1.3.2 | Zlib | DLL, used by TagLib |
 

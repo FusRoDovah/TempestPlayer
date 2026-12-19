@@ -4,6 +4,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/ArtistController.h"
 #include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
@@ -38,6 +39,7 @@ private slots:
         PlaylistController playlists(services.runner);
         HistoryController history(services.runner);
         StatsController stats(services.runner);
+        ArtistController artist(services.runner);
         VideoController videos(services.runner);
         StreamController streams(engine, player);
         ChapterController chapters(engine, player);
@@ -61,6 +63,7 @@ private slots:
              {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
              {QStringLiteral("history"), QVariant::fromValue(&history)},
              {QStringLiteral("stats"), QVariant::fromValue(&stats)},
+             {QStringLiteral("artist"), QVariant::fromValue(&artist)},
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
@@ -119,6 +122,42 @@ private slots:
         QTRY_COMPARE(player.queue()->count(), int(2 * library.trackIds().size()));
         history.reload();
         visitAll();
+
+        // An artist opens from anywhere, and Escape leads back.
+        shell->setProperty("page", QStringLiteral("playlists"));
+        artist.open(QStringLiteral("rimuru"));
+        QTRY_COMPARE(shell->property("page").toString(), QStringLiteral("artist"));
+        QCOMPARE(artist.name(), QStringLiteral("Rimuru"));
+        QVERIFY(artist.tracks()->rowCount() > 0);
+        QTest::qWait(100);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QCOMPARE(shell->property("page").toString(), QStringLiteral("playlists"));
+
+        // Every visible name is a link, in the mini player and in lists.
+        for (const auto *page : {"home", "queue", "history", "playlists"}) {
+            shell->setProperty("page", QLatin1String(page));
+            QTest::qWait(100);
+            const auto shown = [&] {
+                QList<QQuickItem *> names;
+                for (QQuickItem *text : shell->findChildren<QQuickItem *>(QStringLiteral("artistText"))) {
+                    const QPointF middle = text->mapToScene({0, text->height() / 2});
+                    if (text->isVisible() && text->width() > 20 && !text->property("artists").toStringList().isEmpty()
+                        && QRectF(QPointF(), window.size()).contains(middle))
+                        names.append(text);
+                }
+                return names;
+            };
+            QVERIFY(!shown().isEmpty());
+            QQuickItem *text = shown().constLast();
+            const int before = int(text->property("plain").toString().indexOf(text->property("artists").toStringList().constFirst()));
+            const QPoint at = text->mapToScene({5 + before * 7.0, text->height() / 2}).toPoint();
+            QTest::mouseMove(&window, at - QPoint(0, 1));
+            QTest::qWait(50);
+            QTest::mouseClick(&window, Qt::LeftButton, {}, at);
+            QTRY_COMPARE(shell->property("page").toString(), QStringLiteral("artist"));
+            QTest::keyClick(&window, Qt::Key_Escape);
+            QCOMPARE(shell->property("page").toString(), QLatin1String(page));
+        }
         playlists.close();
         shell->setProperty("page", QStringLiteral("home"));
 

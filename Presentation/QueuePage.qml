@@ -49,6 +49,7 @@ Item {
         delegate: CardRow {
             required property int index
             required property string artist
+            required artists
             required property string quality
             required property real durationMs
 

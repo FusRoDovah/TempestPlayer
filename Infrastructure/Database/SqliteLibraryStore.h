@@ -29,6 +29,7 @@ public:
 
     QList<GroupItem> groups(GroupKind kind, const LibraryFilter &filter) override;
     QList<TrackItem> tracks(const LibraryFilter &filter, const std::optional<GroupRef> &group = {}) override;
+    std::optional<ArtistRef> findArtist(const QString &name) override;
     QList<FormatCount> formats() override;
     QList<VideoItem> videos() override;
 

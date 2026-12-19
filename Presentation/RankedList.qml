@@ -79,14 +79,11 @@ Rectangle {
                             font { family: Theme.body; pixelSize: 14; weight: Font.Medium }
                             color: Theme.text
                         }
-                        Text {
+                        ArtistText {
                             width: parent.width
-                            visible: text !== ""
-                            text: row.modelData.subtitle
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font { family: Theme.body; pixelSize: 12 }
-                            color: Theme.textMuted
+                            visible: plain !== ""
+                            plain: row.modelData.subtitle
+                            artists: row.modelData.artists ?? []
                         }
                     }
                     Text {

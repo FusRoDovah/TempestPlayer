@@ -321,11 +321,11 @@ QList<HistoryItem> SqliteUserStore::history(const std::optional<MediaKind> &kind
     QList<HistoryItem> result;
     Statement rows = m_db.prepare(QStringLiteral(
         "SELECT h.id, h.entity_id, h.path, h.title_snapshot, h.subtitle_snapshot, a.cache_key, h.media_kind, "
-        "  h.started_at, h.played_ms, h.end_position_ms, h.duration_ms, h.completed "
+        "  h.started_at, h.played_ms, h.end_position_ms, h.duration_ms, h.completed, %1 "
         "FROM playback_history h "
         "LEFT JOIN entity_artwork ea ON ea.entity_id = h.entity_id AND ea.role = 'cover' "
         "LEFT JOIN artwork a ON a.id = ea.artwork_id "
-        "WHERE h.deleted_at IS NULL AND (?1 IS NULL OR h.media_kind = ?1) ORDER BY h.started_at DESC, h.id DESC LIMIT ?2"));
+        "WHERE h.deleted_at IS NULL AND (?1 IS NULL OR h.media_kind = ?1) ORDER BY h.started_at DESC, h.id DESC LIMIT ?2").arg(selectNames(QStringLiteral("h.entity_id"))));
     bindText(rows, 1, kind ? kindName(*kind) : QString());
     rows.bind(2, qint64(limit));
     while (rows.step()) {
@@ -342,6 +342,7 @@ QList<HistoryItem> SqliteUserStore::history(const std::optional<MediaKind> &kind
             .endPositionMs = rows.integer(9),
             .durationMs = rows.integer(10),
             .completed = rows.integer(11) != 0,
+            .artists = readNames(rows.text(12)),
         });
     }
     return result;

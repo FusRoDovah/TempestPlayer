@@ -1,5 +1,6 @@
 #include "Controllers/PlaybackController.h"
 #include "CoverArtArchive.h"
+#include "DeezerCovers.h"
 #include "Controllers/PresenceController.h"
 #include "DiscordIpc.h"
 #include "JsonSettingsStore.h"
@@ -167,6 +168,69 @@ private slots:
 
         controller.setEnabled(false);
         QVERIFY(!connected);
+    }
+
+    void picksTheRightSongAtDeezer()
+    {
+        const auto match = [](const char *artist, const char *title, const char *album, const char *picture) {
+            return DeezerCovers::Match{QString::fromUtf8(artist), QString::fromUtf8(title), QString::fromUtf8(album),
+                                       QString::fromLatin1(picture)};
+        };
+        const ICoverFinder::Song song{.artist = QStringLiteral("Seeed, Guest"), .album = QStringLiteral("The Album!"),
+                                      .title = QStringLiteral("Augen-Bling")};
+        QCOMPARE(DeezerCovers::pictureFor(song, {
+            match("Someone", "Augenbling", "The Album", "https://x/cover-band"),
+            match("SEEED", "Another", "The Album", "https://x/other-song"),
+            match("Seeed", "Augenbling (feat. Guest)", "Best Of", "https://x/best-of"),
+            match("Seeed", "Augenbling", "The Album", "https://x/album"),
+        }), QStringLiteral("https://x/album"));
+        QCOMPARE(DeezerCovers::pictureFor(song, {match("Seeed", "Augenbling", "Best Of", "https://x/best-of")}),
+                 QStringLiteral("https://x/best-of"));
+        QCOMPARE(DeezerCovers::pictureFor(song, {match("Seeed", "Augenbling", "The Album", "http://x/unsafe"),
+                                                 match("", "", "", "https://x/nothing")}), QString());
+        const ICoverFinder::Song japanese{.artist = QString::fromUtf8("ヨルシカ"), .album = {}, .title = QString::fromUtf8("春泥棒")};
+        QCOMPARE(DeezerCovers::pictureFor(japanese, {match("ヨルシカ", "だから僕は", "", "https://x/no"),
+                                                     match("ヨルシカ", "春泥棒", "", "https://x/yes")}),
+                 QStringLiteral("https://x/yes"));
+    }
+
+    void asksDeezerFirst()
+    {
+        struct Next : ICoverFinder {
+            int asked = 0;
+            void find(const Song &, Done done) override { ++asked; done(QStringLiteral("https://next")); }
+        } next;
+        QTcpServer server;
+        QByteArray body = R"({"data":[{"title":"Song","artist":{"name":"A"},"album":{"title":"X","cover_big":"https://x/a"}}]})";
+        QString query;
+        connect(&server, &QTcpServer::newConnection, this, [&] {
+            QTcpSocket *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+                query = QUrl::fromPercentEncoding(socket->readAll().split(' ').value(1));
+                socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size())
+                              + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        DeezerCovers covers(next, QUrl(QStringLiteral("http://127.0.0.1:%1/search").arg(server.serverPort())));
+        QString found;
+        const auto find = [&] {
+            found.clear();
+            covers.find({.artist = QStringLiteral("A, B"), .album = {}, .title = QStringLiteral("Song")},
+                        [&](const std::optional<QString> &address) { found = address.value_or(QStringLiteral("failed")); });
+        };
+        find();
+        QTRY_COMPARE(found, QStringLiteral("https://x/a"));
+        QVERIFY2(query.endsWith(u"q=A Song"), qPrintable(query));
+        QCOMPARE(next.asked, 0);
+        body = R"({"data":[]})";
+        find();
+        QTRY_COMPARE(found, QStringLiteral("https://next"));
+        server.close(); // Not reachable.
+        find();
+        QTRY_COMPARE(found, QStringLiteral("https://next"));
+        QCOMPARE(next.asked, 2);
     }
 
     void findsCoversOnline()

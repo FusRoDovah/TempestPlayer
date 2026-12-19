@@ -10,6 +10,7 @@ Window {
     required property PlaylistController playlists
     required property HistoryController history
     required property StatsController stats
+    required property ArtistController artist
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
@@ -38,6 +39,7 @@ Window {
         playlists: window.playlists
         history: window.history
         stats: window.stats
+        artist: window.artist
         audio: window.audio
         tracks: window.tracks
         videos: window.videos

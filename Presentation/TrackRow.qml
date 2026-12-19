@@ -11,6 +11,7 @@ T.AbstractButton {
     required property string trackId
     required property string title
     required property string artist
+    required property var artists
     required property string album
     required property string quality
     required property int trackNumber
@@ -70,14 +71,13 @@ T.AbstractButton {
             font { family: Theme.body; pixelSize: 14 }
             color: root.current ? Theme.accent : Theme.text
         }
-        Text {
+        ArtistText {
             visible: root.wide
             Layout.fillWidth: true
             Layout.preferredWidth: 2
-            text: root.artist
-            elide: Text.ElideRight
-            font { family: Theme.body; pixelSize: 13 }
-            color: Theme.textMuted
+            plain: root.artist
+            artists: root.artists
+            font.pixelSize: 13
         }
         Text {
             visible: root.wide

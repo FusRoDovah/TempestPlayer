@@ -96,13 +96,13 @@ Item {
                         font { family: Theme.headline; pixelSize: 24; variableAxes: ({ "wght": 700 }); letterSpacing: -0.25 }
                         color: Theme.text
                     }
-                    Text {
+                    ArtistText {
                         width: parent.width
-                        visible: text !== ""
-                        text: [root.player.artist, root.player.album].filter(part => part !== "").join(" · ")
-                        elide: Text.ElideRight
-                        font { family: Theme.body; pixelSize: 14 }
-                        color: Theme.textMuted
+                        visible: plain !== ""
+                        plain: [root.player.artist, root.player.album].filter(part => part !== "").join(" · ")
+                        artists: root.player.artists
+                        restCursor: Qt.ArrowCursor
+                        font.pixelSize: 14
                     }
                 }
                 ActionButton {

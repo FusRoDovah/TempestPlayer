@@ -45,13 +45,11 @@ Rectangle {
                     font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
                     color: Theme.text
                 }
-                Text {
+                ArtistText {
                     width: parent.width
-                    visible: text !== ""
-                    text: root.player.artist
-                    elide: Text.ElideRight
-                    font { family: Theme.body; pixelSize: 12 }
-                    color: Theme.textMuted
+                    visible: plain !== ""
+                    plain: root.player.artist
+                    artists: root.player.artists
                 }
             }
             IconButton {

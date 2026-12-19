@@ -39,6 +39,7 @@ struct HistoryItem {
     qint64 endPositionMs = 0;
     qint64 durationMs = 0;
     bool completed = false;
+    QStringList artists; ///< Only read: the song's artists in the library.
 };
 
 } // namespace tempest

@@ -1,11 +1,13 @@
 tempest_add_layer(tempest_presentation ControllersQml.h)
 target_link_libraries(tempest_presentation PUBLIC tempest_core tempest_application Qt6::Quick)
 
-set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(Theme.qml Links.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(tempest_presentation
     URI Tempest.Ui
     QML_FILES
         ActionButton.qml
+        ArtistPage.qml
+        ArtistText.qml
         CardList.qml
         CardRow.qml
         ConfirmDialog.qml
@@ -62,6 +64,7 @@ qt_add_qml_module(tempest_presentation
         VideosPage.qml
         VolumeControl.qml
         ZoomButtons.qml
+        Links.qml
     RESOURCES
         Fonts/MaterialSymbolsOutlined.ttf
         Fonts/SpaceGrotesk.ttf

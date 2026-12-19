@@ -148,6 +148,7 @@ Item {
                     height: parent.height - Theme.md
                     title: cell.title
                     details: root.groupDetails(cell.subtitle, cell.variousArtists, cell.year, cell.trackCount)
+                    artists: cell.variousArtists || cell.subtitle === "" ? [] : [cell.subtitle]
                     artwork: root.library.artworkUrl(cell.artworkKey)
                     placeholder: root.library.view === LibraryController.Artists ? "artist"
                                : root.library.view === LibraryController.Genres ? "graphic_eq" : "album"
@@ -191,18 +192,22 @@ Item {
                             font { family: Theme.mono; pixelSize: 11 }
                             color: Theme.accent
                         }
-                        Text {
+                        ArtistText {
                             Layout.fillWidth: true
-                            text: root.library.selection.title ?? ""
+                            plain: root.library.selection.title ?? ""
+                            artists: root.library.view === LibraryController.Artists ? [plain] : []
+                            restCursor: Qt.ArrowCursor
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
                             font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
                             color: Theme.text
                         }
-                        Text {
+                        ArtistText {
                             Layout.fillWidth: true
-                            text: {
+                            artists: root.library.selection.variousArtists || !root.library.selection.subtitle ? [] : [root.library.selection.subtitle]
+                            restCursor: Qt.ArrowCursor
+                            plain: {
                                 const s = root.library.selection;
                                 if (s.id === undefined)
                                     return "";
@@ -233,6 +238,13 @@ Item {
                         text: qsTr("Queue All")
                         icon.name: "playlist_add"
                         onClicked: root.playlists.enqueue(root.library.trackIds(), false)
+                    }
+                    SquareButton {
+                        visible: root.library.view === LibraryController.Artists
+                        implicitWidth: 36; implicitHeight: 36
+                        label: qsTr("Open artist page")
+                        icon.name: "open_in_full"
+                        onClicked: Links.artistRequested(root.library.selection.title)
                     }
                     SquareButton {
                         id: menuButton

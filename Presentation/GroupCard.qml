@@ -8,6 +8,7 @@ T.AbstractButton {
 
     required property string title
     property string details
+    property var artists: [] ///< Names in the details that lead to their page.
     property alias artwork: cover.source
     property alias placeholder: cover.placeholder
     property alias placeholderColor: cover.placeholderColor
@@ -35,13 +36,7 @@ T.AbstractButton {
                 font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
                 color: Theme.text
             }
-            Text {
-                width: parent.width
-                text: root.details
-                elide: Text.ElideRight
-                font { family: Theme.body; pixelSize: 12 }
-                color: Theme.textMuted
-            }
+            ArtistText { width: parent.width; plain: root.details; artists: root.artists }
         }
     }
 }

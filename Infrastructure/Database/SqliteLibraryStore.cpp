@@ -107,6 +107,10 @@ Condition matching(const LibraryFilter &filter)
         condition.values.append(filter.codec);
     }
     condition.sql += u')';
+    if (!filter.artistId.isEmpty()) {
+        condition.sql += QStringLiteral(" AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id = ?)");
+        condition.values.append(filter.artistId);
+    }
 
     // The index finds any run of three or more characters. Shorter words,
     // common in Japanese, have to be compared with every row.
@@ -582,6 +586,19 @@ QList<TrackItem> SqliteLibraryStore::tracks(const LibraryFilter &filter, const s
     while (rows.step())
         result.append(readTrack(rows));
     return result;
+}
+
+std::optional<ArtistRef> SqliteLibraryStore::findArtist(const QString &name)
+{
+    Statement known = m_db.prepare(QStringLiteral("SELECT id, name FROM artists WHERE match_key = ?"));
+    if (known.bind(1, searchText(name)).step())
+        return ArtistRef{known.text(0), known.text(1)};
+    Statement first = m_db.prepare(QStringLiteral(
+        "SELECT ar.id, ar.name FROM tracks t JOIN track_artists x ON x.track_id = t.id JOIN artists ar ON ar.id = x.artist_id "
+        "WHERE t.artist_text = ? ORDER BY x.position LIMIT 1"));
+    if (first.bind(1, name).step())
+        return ArtistRef{first.text(0), first.text(1)};
+    return std::nullopt;
 }
 
 QList<FormatCount> SqliteLibraryStore::formats()

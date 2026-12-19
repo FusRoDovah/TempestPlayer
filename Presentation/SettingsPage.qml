@@ -279,7 +279,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("Uses the Discord app on this computer; no login needed. File names, folders and your own pictures are never sent. To find a cover, the names of the artist, album and song are sent to MusicBrainz.")
+                        text: qsTr("Uses the Discord app on this computer; no login needed. File names, folders and your own pictures are never sent. To find a cover, the names of the artist, album and song are sent to Deezer and, if it does not know the song, to MusicBrainz.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

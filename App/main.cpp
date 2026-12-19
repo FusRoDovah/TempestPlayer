@@ -5,11 +5,13 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/ArtistController.h"
 #include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "CoverArtArchive.h"
+#include "DeezerCovers.h"
 #include "DiscordIpc.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
@@ -140,16 +142,20 @@ int main(int argc, char *argv[])
     PlaylistController playlists(stores);
     HistoryController history(stores);
     StatsController stats(stores);
+    ArtistController artist(stores);
     VideoController videos(stores);
     QueueKeeper queueKeeper(player, stores, settings);
     DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
-    CoverArtArchive covers;
+    CoverArtArchive coverArchive;
+    DeezerCovers covers(coverArchive);
     PresenceController presence(player, discord, settings, [&discord](bool enabled) { discord.setEnabled(enabled); }, {}, &covers);
     HistoryRecorder recorder(player, stores);
     const VideoProgressKeeper videoProgress(player, stores);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&library, &LibraryController::libraryChanged, &playlists, &PlaylistController::reload);
     QObject::connect(&library, &LibraryController::libraryChanged, &history, &HistoryController::reload);
+    QObject::connect(&library, &LibraryController::libraryChanged, &artist, &ArtistController::reload);
+    QObject::connect(&artist, &ArtistController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&playlists, &PlaylistController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
     QObject::connect(&history, &HistoryController::playRequested, &player, &PlaybackController::playTracks);
@@ -184,6 +190,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
                                  {QStringLiteral("history"), QVariant::fromValue(&history)},
                                  {QStringLiteral("stats"), QVariant::fromValue(&stats)},
+                                 {QStringLiteral("artist"), QVariant::fromValue(&artist)},
                                  {QStringLiteral("audio"), QVariant::fromValue(&audio)},
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},

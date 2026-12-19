@@ -25,7 +25,7 @@ Item {
 
     function listed(items: var, byTime: bool): var {
         return items.map(item => ({
-            title: item.title, subtitle: item.subtitle, artwork: library.artworkUrl(item.artworkKey),
+            title: item.title, subtitle: item.subtitle, artists: item.trackId && item.subtitle ? [item.subtitle] : [], artwork: library.artworkUrl(item.artworkKey),
             value: byTime ? Theme.formatDuration(item.playedMs) : item.plays === 1 ? qsTr("1 play") : qsTr("%1 plays").arg(item.plays)
         }));
     }
@@ -198,6 +198,8 @@ Item {
                     title: qsTr("Top Artists")
                     placeholder: "artist"
                     items: root.listed(root.stats.artists, false)
+                    clickable: true
+                    onActivated: row => Links.artistRequested(root.stats.artists[row].title)
                 }
                 RankedList {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop

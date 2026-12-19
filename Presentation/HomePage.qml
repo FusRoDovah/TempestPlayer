@@ -135,6 +135,7 @@ Item {
                     GroupCard {
                         required property int index
                         required property string artist
+                        required artists
                         required property string quality
                         required property string artworkKey
                         // One full row.
@@ -176,6 +177,7 @@ Item {
                         details: [variousArtists ? qsTr("Various Artists") : subtitle,
                                   trackCount === 1 ? qsTr("1 track") : qsTr("%1 tracks").arg(trackCount)]
                                  .filter(part => part !== "").join(" · ")
+                        artists: variousArtists ? [] : [subtitle]
                         iconName: "album"
                         artwork: root.library.artworkUrl(artworkKey)
                         reorderable: false

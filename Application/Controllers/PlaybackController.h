@@ -19,6 +19,8 @@ class PlaybackController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY mediaChanged)
+    /// The artist's names one by one; empty if it was opened as a file.
+    Q_PROPERTY(QStringList artists READ artists NOTIFY mediaChanged)
     Q_PROPERTY(QString album READ album NOTIFY mediaChanged)
     /// For example "FLAC 24-bit · 96 kHz".
     Q_PROPERTY(QString quality READ quality NOTIFY mediaChanged)
@@ -27,6 +29,7 @@ class PlaybackController : public QObject {
     /// Library details of the current item; empty if it was opened as a file.
     Q_PROPERTY(QString trackId READ trackId NOTIFY mediaChanged)
     Q_PROPERTY(QString artworkKey READ artworkKey NOTIFY mediaChanged)
+    Q_PROPERTY(QUrl source READ source NOTIFY mediaChanged)
     Q_PROPERTY(bool hasMedia READ hasMedia NOTIFY mediaChanged)
     Q_PROPERTY(tempest::PlayQueue *queue READ queue CONSTANT)
     Q_PROPERTY(bool hasNext READ hasNext NOTIFY hasNextChanged)
@@ -57,6 +60,7 @@ public:
     QString title() const { return m_title; }
     QUrl source() const { return m_source; }
     QString artist() const { return m_current.artist; }
+    QStringList artists() const { return m_current.artists; }
     QString album() const { return m_current.album; }
     QString quality() const { return qualityText(m_current); }
     QVariant gain() const;

@@ -1,3 +1,4 @@
+#include "Controllers/ArtistController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
@@ -295,6 +296,45 @@ private slots:
         const auto queue = play.constFirst().at(0).value<QList<TrackItem>>();
         QCOMPARE(queue.size(), 3);
         QCOMPARE(queue.at(play.constFirst().at(1).toInt()).title, second);
+    }
+
+    void showsEverythingByAnArtist()
+    {
+        addTracks(QStringLiteral("ab"));
+        {
+            SqliteStore store(database());
+            TrackMetadata duet{.title = QStringLiteral("d"), .artists = {QStringLiteral("Shion"), QStringLiteral("Earth, Wind")}};
+            duet.album = QStringLiteral("Album a");
+            duet.codec = QStringLiteral("FLAC");
+            store.library().transaction([&] { store.library().saveTrack({filePath(u'd'), 1, 1}, "d", duet, {}, {}); });
+            const QList<TrackItem> tracks = store.library().tracks({});
+            const auto song = std::ranges::find(tracks, QStringLiteral("d"), &TrackItem::title);
+            QCOMPARE(song->artists, duet.artists); // The comma does not split a name.
+        }
+        StoreRunner runner(opener());
+        ArtistController artist(runner);
+        QSignalSpy opened(&artist, &ArtistController::opened);
+        artist.open(QStringLiteral("RIMURU"));
+        QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(artist.name(), QStringLiteral("Rimuru"));
+        QCOMPARE(names(artist.tracks()), QStringLiteral("ab"));
+        QCOMPARE(artist.albums()->rowCount(), 2);
+
+        artist.open(QStringLiteral("Shion, Earth, Wind"), true); // As shown with the song.
+        QTRY_COMPARE(opened.count(), 2);
+        QCOMPARE(artist.name(), QStringLiteral("Shion"));
+        QCOMPARE(names(artist.tracks()), QStringLiteral("d"));
+        artist.open(QStringLiteral("Nobody"), true);
+        QTest::qWait(50);
+        QCOMPARE(opened.count(), 2);
+
+        QVERIFY(artist.back());
+        QTRY_COMPARE(artist.name(), QStringLiteral("Rimuru"));
+        QVERIFY(!artist.back());
+        QSignalSpy play(&artist, &ArtistController::playRequested);
+        artist.play(1);
+        QCOMPARE(play.count(), 1);
+        QCOMPARE(play.constFirst().at(1).toInt(), 1);
     }
 
     void dividesTimeIntoBars()

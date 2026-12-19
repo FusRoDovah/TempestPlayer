@@ -9,6 +9,7 @@ T.AbstractButton {
 
     required property string title
     property string details
+    property var artists: [] ///< Names in the details that lead to their page.
     property string trailing
     property string iconName
     property url artwork
@@ -85,11 +86,11 @@ T.AbstractButton {
                 font { family: Theme.headline; pixelSize: Math.round(Math.max(13, Math.min(20, 9 + 6 * root.zoom))); variableAxes: ({ "wght": 600 }) }
                 color: Theme.text
             }
-            Text {
+            ArtistText {
                 width: parent.width
-                visible: text !== ""
-                text: root.details
-                elide: Text.ElideRight
+                visible: plain !== ""
+                plain: root.details
+                artists: root.artists
                 font { family: Theme.mono; pixelSize: 11 }
                 color: root.current ? Theme.accent : Theme.textMuted
             }

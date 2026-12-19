@@ -43,6 +43,9 @@ public:
     virtual QList<GroupItem> groups(GroupKind kind, const LibraryFilter &filter) = 0;
     /// All tracks, or those of one album, artist or genre.
     virtual QList<TrackItem> tracks(const LibraryFilter &filter, const std::optional<GroupRef> &group = {}) = 0;
+    /// Upper and lower case do not matter. For several names as shown with a
+    /// song, such as "A, B", this is the first of them.
+    virtual std::optional<ArtistRef> findArtist(const QString &name) = 0;
     virtual QList<FormatCount> formats() = 0;
     /// Every video that has a file, in no particular order.
     virtual QList<VideoItem> videos() = 0;

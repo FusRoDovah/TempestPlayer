@@ -21,6 +21,7 @@ enum Role {
     DurationRole,
     ProgressRole,
     PlayableRole,
+    ArtistsRole,
 };
 
 } // namespace
@@ -37,6 +38,7 @@ QVariant HistoryListModel::data(const QModelIndex &index, int role) const
     case StartedAtRole: return QDateTime::fromMSecsSinceEpoch(item.startedAtMs);
     case EndPositionRole: return item.endPositionMs;
     case DurationRole: return item.durationMs;
+    case ArtistsRole: return item.artists;
     case ProgressRole:
         if (item.completed)
             return 1.0;
@@ -57,6 +59,7 @@ QHash<int, QByteArray> HistoryListModel::roleNames() const
         {DurationRole, "durationMs"},
         {ProgressRole, "progress"},
         {PlayableRole, "playable"},
+        {ArtistsRole, "artists"},
     };
 }
 

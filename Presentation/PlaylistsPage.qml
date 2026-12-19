@@ -194,6 +194,7 @@ Item {
                 required property int index
                 required property string trackId
                 required property string artist
+                required artists
                 required property string album
                 required property string artworkKey
                 required property real durationMs

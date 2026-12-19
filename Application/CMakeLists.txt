@@ -23,6 +23,8 @@ tempest_add_layer(tempest_application
     Models/LibraryModels.h
     Models/PlayQueue.cpp
     Models/PlayQueue.h
+    Controllers/ArtistController.cpp
+    Controllers/ArtistController.h
     Controllers/StatsController.cpp
     Controllers/StatsController.h
     Services/DisplayKeeper.cpp
