@@ -21,12 +21,6 @@ Item {
     readonly property bool isEmpty: showsTracks ? trackList.count === 0 : grid.count === 0
     readonly property bool isFiltered: library.searchText !== "" || library.format !== ""
 
-    function zoomBy(step: real): void {
-        library.zoom = Math.round((library.zoom + step) * 4) / 4;
-    }
-    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: root.visible && !root.showsTracks; onActivated: root.zoomBy(0.25) }
-    Shortcut { sequences: [StandardKey.ZoomOut]; enabled: root.visible && !root.showsTracks; onActivated: root.zoomBy(-0.25) }
-
     function groupDetails(subtitle: string, variousArtists: bool, year: int, trackCount: int): string {
         const parts = [];
         if (library.view === LibraryController.Albums)
@@ -102,25 +96,7 @@ Item {
             color: Theme.accent
         }
         Item { Layout.fillWidth: true }
-        // Card size; also Ctrl + mouse wheel and Ctrl + plus or minus.
-        Row {
-            visible: !root.showsTracks
-            spacing: Theme.xs
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                label: qsTr("Smaller cards")
-                icon.name: "zoom_out"
-                enabled: root.library.zoom > 0.5
-                onClicked: root.zoomBy(-0.25)
-            }
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                label: qsTr("Larger cards")
-                icon.name: "zoom_in"
-                enabled: root.library.zoom < 2
-                onClicked: root.zoomBy(0.25)
-            }
-        }
+        ZoomButtons { id: zoom; visible: !root.showsTracks; library: root.library }
         TabStrip {
             options: [
                 { value: LibraryController.Artists, text: qsTr("Artists") },
@@ -154,7 +130,7 @@ Item {
             model: root.library.groups
             WheelHandler {
                 acceptedModifiers: Qt.ControlModifier
-                onWheel: event => root.zoomBy(event.angleDelta.y > 0 ? 0.25 : -0.25)
+                onWheel: event => zoom.zoomBy(event.angleDelta.y > 0 ? 0.25 : -0.25)
             }
             delegate: Item {
                 id: cell

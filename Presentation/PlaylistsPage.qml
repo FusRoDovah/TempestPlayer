@@ -33,6 +33,7 @@ Item {
             id: header
             width: parent.width
             title: qsTr("Playlists & Favorites")
+            ZoomButtons { id: listZoom; anchors.verticalCenter: parent.verticalCenter; library: root.library }
             ActionButton { large: true; text: qsTr("Import"); icon.name: "file_open"; onClicked: importDialog.open() }
             ActionButton {
                 large: true
@@ -47,6 +48,10 @@ Item {
             anchors { left: parent.left; top: header.bottom; bottom: parent.bottom; margins: Theme.lg }
             width: Math.min(1024, parent.width - 2 * Theme.lg)
             model: root.playlists.playlists
+            WheelHandler {
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: event => listZoom.zoomBy(event.angleDelta.y > 0 ? 0.25 : -0.25)
+            }
             header: Rectangle {
                 width: list.width - Theme.md
                 height: 104 + Theme.lg
@@ -94,6 +99,7 @@ Item {
                 required property real durationMs
 
                 width: list.width - Theme.md
+                zoom: root.library.zoom
                 title: name
                 details: [root.trackCount(trackCount)].concat(trackCount > 0 ? [root.duration(durationMs)] : [],
                                                              codec !== "" ? [codec] : []).join(" · ")
@@ -136,6 +142,7 @@ Item {
                         required property int trackCount
                         required property real durationMs
                         width: parent.width
+                        zoom: root.library.zoom
                         title: name
                         details: [root.trackCount(trackCount), root.duration(durationMs)].concat(codec !== "" ? [codec] : []).join(" · ")
                         iconName: "folder_special"
@@ -162,6 +169,7 @@ Item {
             onBackRequested: root.playlists.close()
             title: root.playlists.openName
             details: root.trackCount(tracks.count)
+            ZoomButtons { id: trackZoom; anchors.verticalCenter: parent.verticalCenter; library: root.library }
             ActionButton { large: true; enabled: tracks.count > 0; text: qsTr("Export"); icon.name: "save"; onClicked: exportDialog.open() }
             ActionButton {
                 large: true
@@ -177,6 +185,10 @@ Item {
             anchors { left: parent.left; top: openHeader.bottom; bottom: parent.bottom; margins: Theme.lg }
             width: Math.min(1024, parent.width - 2 * Theme.lg)
             model: root.playlists.tracks
+            WheelHandler {
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: event => trackZoom.zoomBy(event.angleDelta.y > 0 ? 0.25 : -0.25)
+            }
             delegate: CardRow {
                 id: track
                 required property int index
@@ -187,6 +199,7 @@ Item {
                 required property real durationMs
 
                 width: tracks.width - Theme.md
+                zoom: root.library.zoom
                 details: [artist, album].filter(part => part !== "").join(" · ")
                 trailing: Theme.formatTime(durationMs)
                 iconName: "music_note"

@@ -13,6 +13,8 @@ T.AbstractButton {
     property string iconName
     property url artwork
     property bool current: false
+    property real zoom: 1
+    readonly property int coverSize: Math.max(24, Math.round(40 * zoom))
     property bool reorderable: true
     property bool removable: true
     property string removeIcon: "close"
@@ -27,7 +29,7 @@ T.AbstractButton {
     signal moveRequested(int to)
     signal removeRequested()
 
-    implicitHeight: 64
+    implicitHeight: Math.max(44, coverSize + 24)
     leftPadding: Theme.md
     rightPadding: Theme.md
     z: handle.drag.active ? 1 : 0
@@ -67,7 +69,7 @@ T.AbstractButton {
         }
         CoverArt {
             visible: root.iconName !== ""
-            implicitWidth: 40; implicitHeight: 40
+            implicitWidth: root.coverSize; implicitHeight: root.coverSize
             color: Theme.surfaceHigh
             border.width: 0
             source: root.artwork
@@ -80,7 +82,7 @@ T.AbstractButton {
                 width: parent.width
                 text: root.title
                 elide: Text.ElideRight
-                font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
+                font { family: Theme.headline; pixelSize: Math.round(Math.max(13, Math.min(20, 9 + 6 * root.zoom))); variableAxes: ({ "wght": 600 }) }
                 color: Theme.text
             }
             Text {

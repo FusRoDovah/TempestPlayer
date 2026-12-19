@@ -61,6 +61,7 @@ qt_add_qml_module(tempest_presentation
         VideoRow.qml
         VideosPage.qml
         VolumeControl.qml
+        ZoomButtons.qml
     RESOURCES
         Fonts/MaterialSymbolsOutlined.ttf
         Fonts/SpaceGrotesk.ttf
