@@ -16,6 +16,7 @@ Window {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property ExtensionController extensions
     required property PresenceController presence
     required property YouTubeEngine youtube
     /// Only in the personal build.
@@ -45,6 +46,7 @@ Window {
         videos: window.videos
         streams: window.streams
         chapters: window.chapters
+        extensions: window.extensions
         presence: window.presence
         website: window.youtube.website
         hasSpotify: window.spotify !== null

@@ -10,11 +10,14 @@ qt_add_qml_module(tempest_presentation
         ArtistText.qml
         CardList.qml
         CardRow.qml
+        CatalogPage.qml
         ConfirmDialog.qml
         CoverArt.qml
         DelayBox.qml
         EmptyHint.qml
         EqualizerBand.qml
+        ExtensionOptions.qml
+        ExtensionsPage.qml
         GroupCard.qml
         HistoryPage.qml
         HomePage.qml

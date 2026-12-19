@@ -2,6 +2,9 @@
 
 #include "MpvHandle.h"
 #include "Playback/IPlaybackEngine.h"
+#include "Playback/StreamRequest.h"
+
+#include <QHash>
 
 namespace tempest {
 
@@ -12,6 +15,8 @@ public:
     explicit MpvPlaybackEngine(MpvHandle mpv, QObject *parent = nullptr);
     ~MpvPlaybackEngine() override;
 
+    /// Says what loading this address needs besides it. Replaces the last one.
+    void prepare(const StreamRequest &stream) { m_prepared = stream; }
     void load(const QUrl &source, const LoadOptions &options = {}) override;
     void setNext(const std::optional<QUrl> &source) override;
     void play() override;
@@ -62,6 +67,7 @@ private:
     void requestProperty(quint64 id, const char *name, mpv_format format);
     void setFlag(const char *property, bool value);
     void setText(const char *property, const QByteArray &value);
+    void setHeaders(const QMap<QString, QString> &headers);
 
     void setState(PlaybackState state);
     void setPosition(qint64 positionMs);
@@ -92,7 +98,10 @@ private:
     qint64 m_nextEntry = -1; ///< Waiting in mpv's playlist, or -1.
     bool m_loaded = false;
     bool m_isLocal = true;
+    StreamRequest m_prepared;
+    bool m_isPrepared = false; ///< The current item is the prepared one.
     QString m_httpError; ///< For example "HTTP error 403 Forbidden".
+    QHash<QString, int> m_logged; ///< How often each message came, leaving out its numbers.
 
     bool m_paused = false;
     bool m_buffering = false;

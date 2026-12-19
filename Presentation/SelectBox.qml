@@ -24,6 +24,7 @@ T.ComboBox {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.displayText
+        textFormat: Text.PlainText
         font: root.font
         color: Theme.text
     }
@@ -47,6 +48,7 @@ T.ComboBox {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             text: option.modelData[root.textRole]
+            textFormat: Text.PlainText
             font: root.font
             color: option.highlighted ? Theme.textOnSelected : Theme.text
         }

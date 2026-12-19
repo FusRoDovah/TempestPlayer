@@ -1,6 +1,7 @@
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/PresenceController.h"
+#include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
@@ -10,9 +11,11 @@
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
+#include "Support/FakeExtensionHost.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
 
+#include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -43,6 +46,21 @@ private slots:
         VideoController videos(services.runner);
         StreamController streams(engine, player);
         ChapterController chapters(engine, player);
+        FakeExtensionHost extensionHost;
+        extensionHost.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        const QUrl repository(QStringLiteral("https://a.example/index.json"));
+        extensionHost.indexes.insert(repository, {{FakeExtensionHost::extension(QStringLiteral("2"))}, 3});
+        const auto answer = [&](const char *method, QByteArray json) {
+            extensionHost.answers[QLatin1String(method)] = QJsonDocument::fromJson('[' + json.replace('\'', '"') + ']').array().at(0);
+        };
+        answer("supportsLatest", "true");
+        answer("getPopular", "{'list': [{'name': 'Film', 'link': '/f'}]}");
+        answer("getDetail", "{'description': 'About', 'episodes': [{'name': 'Film', 'url': '/f/1'}]}");
+        answer("getVideoList", "[{'url': 'https://a.example/f.mp4', 'quality': '720p'}]");
+        answer("getSourcePreferences", "[{'key': 'q', 'listPreference': {'title': 'Quality', 'entries': ['A'], 'entryValues': ['a']}},"
+            "{'key': 's', 'switchPreferenceCompat': {'title': 'Switch', 'value': true}}, {'key': 't', 'editTextPreference': {'title': 'Text'}},"
+            "{'key': 'm', 'multiSelectListPreference': {'title': 'Many', 'entries': ['A'], 'entryValues': ['a'], 'values': ['a']}}]");
+        ExtensionController extensions(extensionHost, settings);
         class NoPresence final : public IPresence {
         public:
             void setActivity(const std::optional<PresenceActivity> &) override {}
@@ -69,6 +87,7 @@ private slots:
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+             {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
              {QStringLiteral("presence"), QVariant::fromValue(&presence)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
@@ -94,7 +113,7 @@ private slots:
         });
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "url", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "url", "extensions", "catalog", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -122,6 +141,40 @@ private slots:
         QTRY_COMPARE(player.queue()->count(), int(2 * library.trackIds().size()));
         history.reload();
         visitAll();
+
+        // An extension's list, one of its titles, and its settings.
+        QVERIFY(extensions.addRepository(repository.toString()));
+        shell->setProperty("page", QStringLiteral("extensions"));
+        extensionHost.flush();
+        QTest::qWait(50);
+        // Typing goes on while the list below changes.
+        auto *filter = shell->findChild<QQuickItem *>(QStringLiteral("pluginFilter"));
+        QVERIFY(filter);
+        filter->forceActiveFocus();
+        for (const Qt::Key key : {Qt::Key_2, Qt::Key_X, Qt::Key_Backspace, Qt::Key_Backspace, Qt::Key_1}) {
+            QTest::keyClick(&window, key);
+            QTest::qWait(20);
+        }
+        QCOMPARE(filter->property("text").toString(), QStringLiteral("1"));
+        filter->setProperty("text", QString());
+        shell->setProperty("page", QStringLiteral("catalog"));
+        extensionHost.flush();
+        QCOMPARE(extensions.sourceId(), QStringLiteral("1"));
+        QCOMPARE(extensions.results()->rowCount(), 1);
+        QTest::qWait(50);
+        extensions.loadOptions();
+        extensionHost.flush();
+        auto *options = shell->findChild<QObject *>(QStringLiteral("extensionOptions"));
+        QVERIFY(options);
+        QMetaObject::invokeMethod(options, "open");
+        QTest::qWait(50);
+        QMetaObject::invokeMethod(options, "close");
+        extensions.openItem(0);
+        extensionHost.flush();
+        QCOMPARE(extensions.streams().size(), 1);
+        QTest::qWait(50);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QVERIFY(extensions.item().isNull());
 
         // An artist opens from anywhere, and Escape leads back.
         shell->setProperty("page", QStringLiteral("playlists"));

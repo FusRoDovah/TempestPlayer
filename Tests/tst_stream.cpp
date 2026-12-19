@@ -13,6 +13,8 @@
 #include <QTest>
 #include <QThread>
 
+#include <algorithm>
+
 using namespace tempest;
 
 class TestStream : public QObject {
@@ -32,13 +34,25 @@ private slots:
         connect(&m_server, &QTcpServer::newConnection, this, [this] {
             QTcpSocket *socket = m_server.nextPendingConnection();
             connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
-                const QByteArray path = socket->readAll().split(' ').value(1);
+                const QByteArray request = socket->readAll();
+                const QByteArray path = request.split(' ').value(1);
                 QByteArray status = "200 OK";
                 QByteArray body = "<!doctype html><html><body>Hello</body></html>";
                 QByteArray headers = "Content-Type: text/html\r\n";
-                if (path.startsWith("/secret")) {
+                const bool isGuarded = path.startsWith("/guarded");
+                const bool isInvited = request.contains("Referer: https://a.example/?a=1,2\r\n") && request.contains("X-Pass: yes\r\n");
+                if (path.startsWith("/extra.srt")) {
+                    QFile file(QStringLiteral(TEMPEST_FIXTURES "/Video/extra.srt"));
+                    if (file.open(QIODevice::ReadOnly))
+                        body = file.readAll();
+                } else if (path.startsWith("/silent.png")) {
+                    QFile file(QStringLiteral(TEMPEST_FIXTURES "/cover.png"));
+                    if (file.open(QIODevice::ReadOnly))
+                        body = file.readAll();
+                    headers = "Content-Type: image/png\r\n";
+                } else if (path.startsWith("/secret") || (isGuarded && !isInvited)) {
                     status = "403 Forbidden";
-                } else if (path.startsWith("/radio")) {
+                } else if (path.startsWith("/radio") || isGuarded) {
                     QFile file(QStringLiteral(TEMPEST_FIXTURES "/Music/sample.mp3"));
                     if (file.open(QIODevice::ReadOnly))
                         body = file.readAll();
@@ -116,6 +130,64 @@ private slots:
         QCOMPARE(streams.failedAddress(), address("page.html")); // Another one failed.
         player.stop();
         QVERIFY(!streams.isActive());
+    }
+
+    void sendsWhatAStreamNeeds()
+    {
+        MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
+        QSignalSpy titles(&engine, &IPlaybackEngine::titleChanged);
+        const QUrl source(address("guarded"));
+        engine.load(source);
+        QTRY_COMPARE(engine.state(), PlaybackState::Failed);
+
+        engine.prepare({.source = source,
+                        .title = QStringLiteral("Mine"),
+                        .headers = {{QStringLiteral("Referer"), QStringLiteral("https://a.example/?a=1,2")},
+                                    {QStringLiteral("X-Pass"), QStringLiteral("yes")},
+                                    {QStringLiteral("X-Bad"), QStringLiteral("a\r\nX-Pass: no")}},
+                        .subtitles = {{QUrl(address("extra.srt")), QStringLiteral("English")}},
+                        .audio = {}});
+        engine.load(source);
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        const auto hasSubtitles = [&] {
+            return std::ranges::any_of(engine.tracks(), [](const MediaTrack &track) {
+                return track.kind == TrackKind::Subtitle && track.title == u"English";
+            });
+        };
+        QTRY_VERIFY(hasSubtitles());
+        QVERIFY(titles.isEmpty()); // The file's own title does not replace the given one.
+
+        // Other addresses do not get the headers.
+        engine.load(QUrl(address("guarded?other")));
+        QTRY_COMPARE(engine.state(), PlaybackState::Failed);
+    }
+
+    void playsSeparateSound()
+    {
+        MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
+        const auto selected = [&] {
+            QStringList titles;
+            for (const MediaTrack &track : engine.tracks()) {
+                if (track.kind == TrackKind::Audio && track.selected)
+                    titles << track.title;
+            }
+            return titles;
+        };
+        const QList<StreamRequest::Track> sound = {{QUrl(address("radio?1")), QStringLiteral("First")},
+                                                   {QUrl(address("radio?2")), QStringLiteral("Second")}};
+        // A picture without sound takes the first one ...
+        const QUrl silent(address("silent.png"));
+        engine.prepare({.source = silent, .title = {}, .headers = {}, .subtitles = {}, .audio = sound});
+        engine.load(silent);
+        QTRY_COMPARE(selected(), QStringList{QStringLiteral("First")});
+
+        // ... and one that has sound keeps its own.
+        const QUrl radio(address("radio"));
+        engine.prepare({.source = radio, .title = {}, .headers = {}, .subtitles = {}, .audio = sound});
+        engine.load(radio);
+        QTRY_COMPARE(std::ranges::count(engine.tracks(), TrackKind::Audio, &MediaTrack::kind), 3);
+        QCOMPARE(selected().size(), 1);
+        QVERIFY(!selected().contains(u"First") && !selected().contains(u"Second"));
     }
 
     void switchesBetweenEngines()

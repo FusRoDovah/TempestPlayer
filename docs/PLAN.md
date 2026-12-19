@@ -16,7 +16,7 @@ Status: **approved 16 December 2026**; Phases 1 and 2 are done except for automa
 | Discord Social SDK | 1.9 / 1.10 | Decide in Phase 10 | Presence works without login. The terms page refused automated access (HTTP 403), so **whether a media player may use the SDK is unconfirmed**. The guide tells games to use the Playing type. |
 | AniList API | n/a | Phase 9 | Docs still state the degraded limit of 30 requests/minute. |
 
-vcpkg therefore supplies only TagLib and SQLite. The MyAnimeList and Last.fm details were not re-checked; that happens before Phases 9 and 10.
+vcpkg therefore supplies TagLib and SQLite, and since December 2026 also QuickJS-ng and lexbor for extensions (section 4.2). The MyAnimeList and Last.fm details were not re-checked; that happens before Phases 9 and 10.
 
 ### What is out of date in the spec
 
@@ -86,6 +86,7 @@ The folder tree follows section 14 of the spec, plus `App/` (executable and wiri
 | `tempest_network` | `Infrastructure/Networking` | core, Qt Network |
 | `tempest_platform_win` | `Infrastructure/Secrets` | core, Windows SDK |
 | `tempest_media_controls_win` | `Infrastructure/Platform` | core, Windows SDK |
+| `tempest_extensions` | `Infrastructure/Extensions` | core, Qt Network, QuickJS-ng, lexbor, Windows SDK |
 | `tempest_backend_mpv` | `Backends/Mpv` | core, libmpv |
 | `tempest_backend_mpv_quick` | `Backends/Mpv/Quick` | backend_mpv, Qt Quick, D3D11 |
 | `tempest_presentation` | `Presentation/` | core, application, Qt Quick |
@@ -114,6 +115,17 @@ Proposed design, to be confirmed at the start of Phase 9:
 - **Sources:** a source plugin returns either `direct` media, played by libmpv, or an `embed`, shown in a web view with the site's own player. A template is in `Plugins/Templates/Source`. Sources must be official APIs or otherwise permitted.
 - **YouTube (on hold, decided 16 December 2026):** not scheduled. When it resumes, Settings gets a YouTube section where users enter, test and remove their own API key. The key is kept in Windows Credential Manager, never in the settings file. Design so far: search through the YouTube Data API, playback in YouTube's embedded player. Each user needs their own API key, and Google's default limit is 100 searches a day. The equalizer, screenshots and other mpv features do not apply to embeds. This needs Qt WebView with Microsoft's WebView2, a **new dependency to approve** first. YouTube also requires a valid `Referer` header, so embedding needs a small prototype.
 - **Repositories:** a URL to a JSON index listing versions and SHA-256 hashes. HTTPS only, hashes checked before install, and an update that asks for new permissions needs approval again.
+
+### 4.2 Mangayomi extensions
+
+Built in December 2026, ahead of Phase 9. The app runs JavaScript video extensions in Mangayomi's format. They are not `.tplug` packages, and their rules differ from section 4.1 because the format has no manifest of hosts and no hashes.
+
+- **Parts:** `IExtensionHost` in core, `tempest_extensions` in `Infrastructure/Extensions`, `ExtensionController`, and the Plugins and Catalog pages.
+- **Engine:** QuickJS-ng instead of `QJSEngine`, which has no `async` functions and no limit on memory. Lexbor reads the web pages.
+- **Access:** HTTP and HTTPS only. Scripts have no file system or process access. Addresses in the home network are blocked, unless the host is the extension's own website or the user entered it in a setting.
+- **Limits:** 256 MB of memory, 10 seconds of computing without a pause, 3 minutes for a request in total and 32 MB for each answer.
+- **Repositories:** HTTPS only, except on this computer. None is included.
+- **Not supported:** Dart, manga and novels, torrents, web view scripts, XPath and Mangayomi's readers for single video hosts.
 
 ## 5. Initial database schema
 

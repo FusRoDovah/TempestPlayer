@@ -29,6 +29,7 @@ Rectangle {
         Icon { id: icon; visible: name !== ""; size: 24; color: Theme.accent }
         Text {
             id: title
+            textFormat: Text.PlainText
             Layout.fillWidth: !details.visible
             elide: Text.ElideRight
             font { family: Theme.headline; pixelSize: 24; variableAxes: ({ "wght": 700 }); letterSpacing: -0.25 }

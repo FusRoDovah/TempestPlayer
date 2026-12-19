@@ -28,6 +28,7 @@ T.Switch {
     contentItem: Text {
         rightPadding: 56
         text: root.text
+        textFormat: Text.PlainText
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         font { family: Theme.body; pixelSize: 14 }

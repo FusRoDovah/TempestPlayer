@@ -1,0 +1,15 @@
+[
+    {
+        "id": 739104417,
+        "name": "Internet Archive",
+        "lang": "en",
+        "baseUrl": "https://archive.org",
+        "iconUrl": "https://archive.org/images/glogo.png",
+        "version": "1.0.0",
+        "itemType": 1,
+        "isManga": false,
+        "isNsfw": false,
+        "sourceCodeLanguage": 1,
+        "sourceCodeUrl": "internet-archive.js"
+    }
+]

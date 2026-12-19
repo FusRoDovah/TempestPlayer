@@ -16,6 +16,7 @@ Item {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property ExtensionController extensions
     required property PresenceController presence
     /// Set while a player from this website covers the stage.
     property url website
@@ -96,6 +97,8 @@ Item {
                 root.page = root.pageBeforeNowPlaying;
             else if (root.page === "artist")
                 root.leaveArtist();
+            else if (root.page === "catalog")
+                root.extensions.closeItem();
         }
         onNowPlayingRequested: {
             if (root.player.hasMedia && root.page !== "nowplaying")
@@ -239,6 +242,22 @@ Item {
         visible: root.page === "spotify"
         anchors.fill: pageArea
     }
+    ExtensionsPage {
+        visible: root.page === "extensions"
+        anchors.fill: pageArea
+        extensions: root.extensions
+        confirmDialog: confirmDialog
+        onCatalogRequested: id => {
+            root.extensions.openSource(id);
+            root.page = "catalog";
+        }
+    }
+    CatalogPage {
+        visible: root.page === "catalog"
+        anchors.fill: pageArea
+        extensions: root.extensions
+        onExtensionsRequested: root.page = "extensions"
+    }
     UrlPage {
         id: urlPage
         visible: root.page === "url"
@@ -336,6 +355,10 @@ Item {
     Connections {
         target: root.tracks
         function onSubtitlesRejected() { toast.show(qsTr("This subtitle file could not be read.")); }
+    }
+    Connections {
+        target: root.extensions
+        function onNotice(text) { toast.show(text); }
     }
     Connections {
         target: root.playlists

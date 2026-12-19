@@ -12,6 +12,8 @@
 | libwebp | part of Qt Image Formats 6.12.1 | BSD-3-Clause | inside Qt's WebP plugin |
 | TagLib | 2.3.1 | LGPL-2.1 or MPL-1.1 | DLL |
 | zlib | 1.3.2 | Zlib | DLL, used by TagLib |
+| lexbor | 3.0.1 | Apache-2.0 | DLL, reads web pages for extensions |
+| QuickJS-ng | 0.16.2 | MIT, with Unicode data under Unicode-3.0 | part of the program, runs extensions |
 
 `third_party/mpv/render_d3d11.h` is copied from mpv and is under the ISC licence included in the file.
 

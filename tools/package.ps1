@@ -31,7 +31,7 @@ try {
 
     if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
     New-Item -ItemType Directory $Out | Out-Null
-    foreach ($file in 'TempestPlayer.exe', 'libmpv-2.dll', 'sqlite3.dll', 'tag.dll', 'z.dll') {
+    foreach ($file in 'TempestPlayer.exe', 'libmpv-2.dll', 'sqlite3.dll', 'tag.dll', 'z.dll', 'lexbor.dll') {
         Copy-Item (Join-Path $bin $file) $Out
     }
     & (Join-Path $QtRoot 'bin\windeployqt.exe') --release --no-translations --no-compiler-runtime `
@@ -42,7 +42,7 @@ try {
     Copy-Item THIRD_PARTY_LICENSES.md $Out
     Copy-Item Presentation\Fonts\Licenses (Join-Path $Out 'Licenses') -Recurse
     Copy-Item third_party\licenses\*.txt (Join-Path $Out 'Licenses')
-    foreach ($library in 'sqlite3', 'taglib', 'zlib') {
+    foreach ($library in 'sqlite3', 'taglib', 'zlib', 'lexbor', 'quickjs-ng') {
         Copy-Item "$Build\vcpkg_installed\x64-windows\share\$library\copyright" (Join-Path $Out "Licenses\$library.txt")
     }
 

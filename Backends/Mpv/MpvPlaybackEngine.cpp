@@ -167,7 +167,10 @@ void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
     }
 
     m_isLocal = source.isLocalFile();
+    m_isPrepared = source == m_prepared.source;
+    setHeaders(m_isPrepared ? m_prepared.headers : QMap<QString, QString>());
     m_httpError.clear();
+    m_logged.clear();
     m_paused = options.startPaused;
     setFlag("pause", m_paused);
     const QByteArray start = "start=" + QByteArray::number(std::max<qint64>(0, options.startMs) / 1000.0, 'f', 3);
@@ -357,6 +360,10 @@ void MpvPlaybackEngine::handleLogMessage(const mpv_event_log_message &message)
     static const QRegularExpression httpError(QStringLiteral("HTTP error \\d{3}[\\w -]*"));
     if (const QRegularExpressionMatch match = httpError.match(text); match.hasMatch())
         m_httpError = match.captured().trimmed();
+    // Some streams cause the same warning for every frame.
+    static const QRegularExpression numbers(QStringLiteral("\\d+"));
+    if (++m_logged[QString(text).remove(numbers)] > 5)
+        return;
     // Addresses can contain passwords and access tokens.
     static const QRegularExpression secrets(QStringLiteral("(?<=://)[^/\\s@]+@|(?<=\\w)[?#][^\\s'\"]+"));
     if (text.contains(u"://"))
@@ -401,6 +408,17 @@ void MpvPlaybackEngine::handleFileLoaded()
     if (!m_equalizerStored)
         adjustEqualizer();
     updateLoadedState();
+    if (m_isPrepared) {
+        // Some streams are only a picture, with the sound at another address.
+        int64_t audio = 0;
+        bool isSilent = mpv_get_property(m_mpv.get(), "current-tracks/audio/id", MPV_FORMAT_INT64, &audio) < 0;
+        for (const StreamRequest::Track &track : m_prepared.audio) {
+            command({"audio-add", mpvTarget(track.source), isSilent ? "select" : "auto", track.label.toUtf8()});
+            isSilent = false;
+        }
+        for (const StreamRequest::Track &track : m_prepared.subtitles)
+            command({"sub-add", mpvTarget(track.source), "auto", track.label.toUtf8()});
+    }
     // mpv reports no change if two items in a row have the same value.
     requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);
     requestProperty(VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
@@ -445,7 +463,7 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
         break;
     case Title:
     case RadioTitle:
-        if (hasValue && !m_isLocal && m_startedEntry == m_expectedEntry)
+        if (hasValue && !m_isLocal && !(m_isPrepared && !m_prepared.title.isEmpty()) && m_startedEntry == m_expectedEntry)
             emit titleChanged(QString::fromUtf8(*static_cast<char **>(property.data)).trimmed());
         break;
     case ChapterList:
@@ -574,6 +592,28 @@ void MpvPlaybackEngine::setFlag(const char *property, bool value)
 {
     int flag = value;
     mpv_set_property_async(m_mpv.get(), 0, property, MPV_FORMAT_FLAG, &flag);
+}
+
+void MpvPlaybackEngine::setHeaders(const QMap<QString, QString> &headers)
+{
+    QList<QByteArray> lines;
+    for (auto header = headers.begin(); header != headers.end(); ++header) {
+        // A line break would start a header of its own.
+        if (!(header.key() + header.value()).contains(QRegularExpression(QStringLiteral("[\\r\\n]"))))
+            lines.append((header.key() + QStringLiteral(": ") + header.value()).toUtf8());
+    }
+    QList<mpv_node> values;
+    for (QByteArray &line : lines) {
+        mpv_node value{};
+        value.format = MPV_FORMAT_STRING;
+        value.u.string = line.data();
+        values.append(value);
+    }
+    mpv_node_list list{.num = static_cast<int>(values.size()), .values = values.data(), .keys = nullptr};
+    mpv_node node{};
+    node.format = MPV_FORMAT_NODE_ARRAY;
+    node.u.list = &list;
+    mpv_set_property_async(m_mpv.get(), 0, "http-header-fields", MPV_FORMAT_NODE, &node);
 }
 
 void MpvPlaybackEngine::setText(const char *property, const QByteArray &value)

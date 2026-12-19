@@ -117,6 +117,30 @@ Rectangle {
 
                 Text {
                     x: Theme.md
+                    text: qsTr("EXTENSIONS")
+                    font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.4 }
+                    color: Theme.outline
+                }
+                NavItem {
+                    compact: true; text: qsTr("Plugins"); icon.name: "extension"
+                    current: root.page === "extensions"
+                    onClicked: root.pageRequested("extensions")
+                }
+                NavItem {
+                    compact: true; text: qsTr("Catalog"); icon.name: "travel_explore"
+                    current: root.page === "catalog"
+                    onClicked: root.pageRequested("catalog")
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
+
+            Column {
+                width: parent.width
+                spacing: Theme.xs
+
+                Text {
+                    x: Theme.md
                     text: qsTr("TOOLS & PLAYBACK")
                     font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.4 }
                     color: Theme.outline

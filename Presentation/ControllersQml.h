@@ -2,6 +2,7 @@
 
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
+#include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -56,6 +57,13 @@ struct StreamControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::StreamController)
     QML_NAMED_ELEMENT(StreamController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct ExtensionControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::ExtensionController)
+    QML_NAMED_ELEMENT(ExtensionController)
     QML_UNCREATABLE("Provided by the application")
 };
 

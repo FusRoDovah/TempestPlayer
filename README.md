@@ -37,4 +37,14 @@ To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`. Use `--data-fol
 
 ## Plugins
 
-The app cannot load plugins yet. A source plugin template that runs with Node.js is in [Plugins/Templates/Source](Plugins/Templates/Source).
+TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). On the *Plugins* page, add the address of a repository (its anime index, a `.json` file) and install what you need. The *Catalog* page then shows the films and series of an installed extension.
+
+No repository is included, and the ones you add are made by other people. Use only those that you trust, and whose videos you are allowed to watch.
+
+- **Works:** extensions written in JavaScript, with search, episodes, settings, subtitles, separate sound tracks and request headers.
+- **Does not work:** extensions written in Dart or for manga and novels, torrents, and extensions that need a hidden browser or Mangayomi's own readers for certain video hosts. The app says which function is missing.
+- **Limits:** an extension cannot read your files or start programs, and it cannot reach devices in your home network unless you enter their address in its settings. It can contact any website.
+
+[Plugins/Mangayomi](Plugins/Mangayomi) has an example for public domain films from the Internet Archive. To try it, run `python -m http.server 8123 --bind 127.0.0.1` in that folder and add `http://127.0.0.1:8123/index.json`.
+
+TempestPlayer's own plugin format is not ready yet. A source plugin template that runs with Node.js is in [Plugins/Templates/Source](Plugins/Templates/Source).

@@ -25,6 +25,7 @@ T.Popup {
         spacing: Theme.md
         Text {
             id: heading
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }

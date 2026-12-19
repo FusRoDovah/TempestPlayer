@@ -1,0 +1,210 @@
+#pragma once
+
+#include "Extensions/IExtensionHost.h"
+#include "Playback/StreamRequest.h"
+
+#include <QAbstractListModel>
+#include <QMap>
+#include <QObject>
+#include <QVariant>
+
+#include <optional>
+
+namespace tempest {
+
+class ISettingsStore;
+
+/// What an extension lists: films or series.
+struct CatalogItem {
+    QString title;
+    QString link; ///< Only the extension knows what it means.
+    QString cover;
+};
+
+class CatalogModel : public QAbstractListModel {
+    Q_OBJECT
+
+public:
+    using QAbstractListModel::QAbstractListModel;
+
+    int rowCount(const QModelIndex &parent = {}) const override { return parent.isValid() ? 0 : int(m_items.size()); }
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    const QList<CatalogItem> &items() const { return m_items; }
+    void clear();
+    void append(const QList<CatalogItem> &items);
+
+private:
+    QList<CatalogItem> m_items;
+};
+
+/// Two pages: the one to manage extensions and their repositories, and the one
+/// to look around in what an installed extension lists and to play it.
+class ExtensionController : public QObject {
+    Q_OBJECT
+    // Managing
+    /// A list of {address, error, unsupported}.
+    Q_PROPERTY(QVariantList repositories READ repositories NOTIFY catalogChanged)
+    /// A list of {id, name, language, version, website, icon, adult, installed,
+    /// update, busy}. Installed ones come first.
+    Q_PROPERTY(QVariantList extensions READ extensions NOTIFY catalogChanged)
+    Q_PROPERTY(int installedCount READ installedCount NOTIFY catalogChanged)
+    Q_PROPERTY(bool refreshing READ isRefreshing NOTIFY catalogChanged)
+    Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY catalogChanged)
+
+    // Looking around
+    /// A list of {value, text}.
+    Q_PROPERTY(QVariantList sources READ sources NOTIFY catalogChanged)
+    Q_PROPERTY(QString sourceId READ sourceId NOTIFY sourceChanged)
+    Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceChanged)
+    Q_PROPERTY(bool hasLatest READ hasLatest NOTIFY sourceChanged)
+    Q_PROPERTY(Listing listing READ listing NOTIFY resultsChanged)
+    Q_PROPERTY(QString query READ query NOTIFY resultsChanged)
+    Q_PROPERTY(QAbstractItemModel *results READ results CONSTANT)
+    Q_PROPERTY(bool loading READ isLoading NOTIFY resultsChanged)
+    Q_PROPERTY(QString resultsError READ resultsError NOTIFY resultsChanged)
+
+    /// Null or {title, cover, description, genres, status, author, loading, error}.
+    Q_PROPERTY(QVariant item READ item NOTIFY itemChanged)
+    /// A list of {title, details}.
+    Q_PROPERTY(QVariantList episodes READ episodes NOTIFY itemChanged)
+
+    Q_PROPERTY(int episode READ episode NOTIFY streamsChanged)
+    Q_PROPERTY(bool streamsLoading READ areStreamsLoading NOTIFY streamsChanged)
+    Q_PROPERTY(QString streamsError READ streamsError NOTIFY streamsChanged)
+    /// A list of {title, details}, best first.
+    Q_PROPERTY(QVariantList streams READ streams NOTIFY streamsChanged)
+
+    /// A list of {key, kind, title, summary, choices, value}. The kind is
+    /// "choice", "choices", "switch" or "text".
+    Q_PROPERTY(QVariantList options READ options NOTIFY optionsChanged)
+
+public:
+    enum Listing { Popular, Latest, Search };
+    Q_ENUM(Listing)
+
+    /// Both must outlive the controller.
+    ExtensionController(IExtensionHost &host, ISettingsStore &settings, QObject *parent = nullptr);
+
+    QVariantList repositories() const;
+    QVariantList extensions() const;
+    int installedCount() const { return int(m_installed.size()); }
+    bool isRefreshing() const { return m_fetching > 0; }
+    QString searchText() const { return m_searchText; }
+    void setSearchText(const QString &text);
+
+    QVariantList sources() const;
+    QString sourceId() const { return m_source.id; }
+    QString sourceName() const { return m_source.name; }
+    bool hasLatest() const { return m_hasLatest; }
+    Listing listing() const { return m_listing; }
+    QString query() const { return m_query; }
+    QAbstractItemModel *results() { return &m_results; }
+    bool isLoading() const { return m_loading; }
+    QString resultsError() const { return m_resultsError; }
+    QVariant item() const { return m_item ? QVariant(*m_item) : QVariant(); }
+    QVariantList episodes() const;
+    int episode() const { return m_episode; }
+    bool areStreamsLoading() const { return m_streamsLoading; }
+    QString streamsError() const { return m_streamsError; }
+    QVariantList streams() const;
+    QVariantList options() const { return m_options; }
+
+    /// Also takes the "Add to Mangayomi" links of websites. Returns false if
+    /// the text is no address.
+    Q_INVOKABLE bool addRepository(const QString &text);
+    /// Installed extensions stay.
+    Q_INVOKABLE void removeRepository(const QString &address);
+    Q_INVOKABLE void refresh();
+    /// Reads the repositories if that did not happen yet.
+    Q_INVOKABLE void ensureCatalog();
+    /// Also updates.
+    Q_INVOKABLE void install(const QString &id);
+    Q_INVOKABLE void remove(const QString &id);
+
+    Q_INVOKABLE void openSource(const QString &id);
+    Q_INVOKABLE void show(tempest::ExtensionController::Listing listing, const QString &query = {});
+    Q_INVOKABLE void loadMore();
+    Q_INVOKABLE void openItem(int row);
+    Q_INVOKABLE void closeItem();
+    /// Looks for the streams of an episode.
+    Q_INVOKABLE void openEpisode(int row);
+    Q_INVOKABLE void play(int stream);
+
+    Q_INVOKABLE void loadOptions();
+    Q_INVOKABLE void setOption(const QString &key, const QVariant &value);
+
+    /// Nothing if the text names no repository.
+    static std::optional<QUrl> repositoryFrom(const QString &text);
+    /// Whether a version is newer, such as "1.10" after "1.9".
+    static bool isNewer(const QString &version, const QString &than);
+
+signals:
+    void catalogChanged();
+    void sourceChanged();
+    void resultsChanged();
+    void itemChanged();
+    void streamsChanged();
+    void optionsChanged();
+    void notice(const QString &text);
+    void playRequested(const tempest::StreamRequest &stream);
+
+private:
+    struct Repository {
+        ExtensionIndex index;
+        QString error;
+    };
+    struct Episode {
+        QString title;
+        QString details;
+        QString link;
+    };
+    struct Stream {
+        StreamRequest request;
+        QString label;
+    };
+
+    void fetch(const QString &address);
+    void loadPage();
+    void clearItem();
+    void clearStreams();
+    const ExtensionInfo *listed(const QString &id) const;
+    QUrl webAddress(const QString &text) const;
+
+    IExtensionHost &m_host;
+    ISettingsStore &m_settings;
+
+    QStringList m_addresses;
+    QMap<QString, Repository> m_repositories;
+    QMap<QString, ExtensionInfo> m_installed;
+    QStringList m_installing;
+    QString m_searchText;
+    int m_fetching = 0;
+
+    ExtensionInfo m_source;
+    bool m_hasLatest = false;
+    Listing m_listing = Popular;
+    QString m_query;
+    CatalogModel m_results;
+    int m_page = 0;
+    bool m_hasMore = false;
+    bool m_loading = false;
+    QString m_resultsError;
+
+    std::optional<QVariantMap> m_item;
+    QList<Episode> m_episodes;
+    int m_episode = -1;
+    QList<Stream> m_streams;
+    bool m_streamsLoading = false;
+    QString m_streamsError;
+    QVariantList m_options;
+
+    // Answers to questions that nobody asks any more are ignored.
+    int m_sourceRequest = 0;
+    int m_resultsRequest = 0;
+    int m_itemRequest = 0;
+    int m_streamsRequest = 0;
+};
+
+} // namespace tempest

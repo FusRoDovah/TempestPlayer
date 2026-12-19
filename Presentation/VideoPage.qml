@@ -126,6 +126,7 @@ Item {
                 verticalCenter: parent.verticalCenter
             }
             text: root.player.title
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
             color: Theme.text

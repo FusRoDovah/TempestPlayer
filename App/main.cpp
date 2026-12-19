@@ -1,5 +1,6 @@
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
+#include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -15,6 +16,7 @@
 #include "DiscordIpc.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
+#include "MangayomiExtensions.h"
 #include "MediaFiles.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoItem.h"
@@ -166,6 +168,12 @@ int main(int argc, char *argv[])
                      [&videos](const QUrl &address) { videos.open(address); });
     QObject::connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
     QObject::connect(&player, &PlaybackController::mediaChanged, &videos, [&] { videos.setCurrent(player.source()); });
+    MangayomiExtensions extensionHost(localData.filePath(QStringLiteral("extensions")));
+    ExtensionController extensions(extensionHost, settings);
+    QObject::connect(&extensions, &ExtensionController::playRequested, &videos, [&](const StreamRequest &stream) {
+        mpvEngine.prepare(stream);
+        videos.open(stream.source, stream.title);
+    });
     QObject::connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &stats, &StatsController::reload);
@@ -196,6 +204,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+                                 {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)},
 #ifdef TEMPEST_WITH_SPOTIFY

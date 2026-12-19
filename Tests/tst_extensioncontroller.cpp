@@ -1,0 +1,192 @@
+#include "Controllers/ExtensionController.h"
+#include "JsonSettingsStore.h"
+#include "Support/FakeExtensionHost.h"
+
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace tempest;
+
+class TestExtensionController : public QObject {
+    Q_OBJECT
+
+    /// With single quotes, for readability.
+    static QJsonValue json(const char *text) { return QJsonDocument::fromJson('[' + QByteArray(text).replace('\'', '"') + ']').array().at(0); }
+    static QVariantMap row(const QVariantList &list, int index) { return list.value(index).toMap(); }
+
+private slots:
+    void recognizesRepositories()
+    {
+        const auto read = [](const char *text) {
+            return ExtensionController::repositoryFrom(QString::fromLatin1(text)).value_or(QUrl()).toString();
+        };
+        QCOMPARE(read(" https://a.example/index.json "), QStringLiteral("https://a.example/index.json"));
+        QCOMPARE(read("a.example/index.json"), QStringLiteral("https://a.example/index.json"));
+        QCOMPARE(read("mangayomi://add-repo?repo_name=x&manga_url=https://a.example/m.json&anime_url=https%3A%2F%2Fa.example%2Fa.json"),
+                 QStringLiteral("https://a.example/a.json"));
+        for (const char *wrong : {"", "hello", "https://a.example", "file:///C:/x.json", "mangayomi://add-repo?manga_url=https://a.example/m.json"})
+            QCOMPARE(read(wrong), QString());
+    }
+
+    void comparesVersions()
+    {
+        QVERIFY(ExtensionController::isNewer(QStringLiteral("0.1.10"), QStringLiteral("0.1.9")));
+        QVERIFY(!ExtensionController::isNewer(QStringLiteral("1.0"), QStringLiteral("1.0.0")));
+        QVERIFY(!ExtensionController::isNewer(QStringLiteral("1.0"), QStringLiteral("1.1")));
+    }
+
+    void managesExtensions()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        const QString address = QStringLiteral("https://a.example/index.json");
+        host.have.insert(QStringLiteral("2"), FakeExtensionHost::extension(QStringLiteral("2"), QStringLiteral("1.9")));
+        host.indexes.insert(QUrl(address), {{FakeExtensionHost::extension(QStringLiteral("1")), FakeExtensionHost::extension(QStringLiteral("2"), QStringLiteral("1.10"))}, 7});
+        {
+            ExtensionController extensions(host, settings);
+            QCOMPARE(extensions.extensions().size(), 1);
+            QVERIFY(!extensions.addRepository(QStringLiteral("nonsense")));
+            QVERIFY(extensions.addRepository(address));
+            QCOMPARE(row(extensions.repositories(), 0)[QStringLiteral("unsupported")].toInt(), 7);
+            // The installed one is first and has an update.
+            QCOMPARE(extensions.extensions().size(), 2);
+            QCOMPARE(row(extensions.extensions(), 0)[QStringLiteral("update")].toString(), QStringLiteral("1.10"));
+            QVERIFY(!row(extensions.extensions(), 1)[QStringLiteral("installed")].toBool());
+            extensions.install(QStringLiteral("2"));
+            QCOMPARE(row(extensions.extensions(), 0)[QStringLiteral("update")].toString(), QString());
+            extensions.install(QStringLiteral("1"));
+            QCOMPARE(extensions.installedCount(), 2);
+            extensions.setSearchText(QStringLiteral("extension 1"));
+            QCOMPARE(extensions.extensions().size(), 1);
+        }
+        ExtensionController again(host, settings);
+        QCOMPARE(again.repositories().size(), 1);
+        again.removeRepository(address);
+        QVERIFY(again.repositories().isEmpty());
+        QCOMPARE(again.installedCount(), 2);
+        again.remove(QStringLiteral("1"));
+        QCOMPARE(again.installedCount(), 1);
+        again.addRepository(QStringLiteral("https://b.example/gone.json"));
+        QCOMPARE(row(again.repositories(), 0)[QStringLiteral("error")].toString(), QStringLiteral("Not found"));
+    }
+
+    void findsAndPlays()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        ExtensionController extensions(host, settings);
+        QSignalSpy played(&extensions, &ExtensionController::playRequested);
+
+        host.answers[QStringLiteral("supportsLatest")] = true;
+        host.answers[QStringLiteral("getPopular")] = json(
+            "{'list': [{'name': 'Film', 'link': '/f', 'imageUrl': 'https://a.example/f.jpg'}, {'name': 'Show', 'link': '/s', 'imageUrl': 'file:///c:/x.png'}, {'name': 'No link'}], 'hasNextPage': true}");
+        extensions.openSource(QStringLiteral("1"));
+        QVERIFY(extensions.isLoading());
+        host.flush();
+        QVERIFY(extensions.hasLatest());
+        QAbstractItemModel *results = extensions.results();
+        QCOMPARE(results->rowCount(), 2);
+        QCOMPARE(results->index(0, 0).data(results->roleNames().key("cover")).toString(), QStringLiteral("https://a.example/f.jpg"));
+        QCOMPARE(results->index(1, 0).data(results->roleNames().key("cover")).toString(), QString()); // No files.
+        // The same page again ends the list.
+        extensions.loadMore();
+        QCOMPARE(host.lastArguments, QJsonArray{2});
+        host.flush();
+        QCOMPARE(results->rowCount(), 2);
+        host.calls.clear();
+        extensions.loadMore();
+        QVERIFY(host.calls.isEmpty());
+
+        // A series
+        host.answers[QStringLiteral("getDetail")] = json(
+            "{'description': 'About', 'genre': ['A', 'B'], 'status': 1, 'episodes': [{'name': 'Episode 1', 'url': '/s/1', 'dateUpload': '1700000000000'}, {'name': 'Episode 2', 'url': '/s/2'}, {'name': 'Broken'}]}");
+        extensions.openItem(1);
+        QVERIFY(extensions.item().toMap()[QStringLiteral("loading")].toBool());
+        host.flush();
+        QCOMPARE(host.lastArguments, QJsonArray{QStringLiteral("/s")});
+        const QVariantMap item = extensions.item().toMap();
+        QCOMPARE(item[QStringLiteral("title")].toString(), QStringLiteral("Show"));
+        QCOMPARE(item[QStringLiteral("status")].toString(), QStringLiteral("Completed"));
+        QCOMPARE(extensions.episodes().size(), 2);
+        QCOMPARE(extensions.episode(), -1);
+
+        host.answers[QStringLiteral("getVideoList")] = json(
+            "[{'url': 'magnet:?xt=1', 'quality': 'Torrent'},"
+            "{'url': 'https://cdn.example/1.m3u8', 'quality': '1080p', 'headers': {'Referer': 'https://a.example/'},"
+            "'subtitles': [{'file': 'https://cdn.example/en.vtt', 'label': 'English'}, {'file': 'C:/secret.txt', 'label': 'Bad'}]}]");
+        extensions.openEpisode(1);
+        QVERIFY(extensions.areStreamsLoading());
+        host.flush();
+        QCOMPARE(extensions.streams().size(), 1);
+        extensions.play(0);
+        QCOMPARE(played.size(), 1);
+        const StreamRequest stream = played[0][0].value<StreamRequest>();
+        QCOMPARE(stream.source, QUrl(QStringLiteral("https://cdn.example/1.m3u8")));
+        QCOMPARE(stream.title, QStringLiteral("Show - Episode 2"));
+        QCOMPARE(stream.headers.value(QStringLiteral("Referer")), QStringLiteral("https://a.example/"));
+        QCOMPARE(stream.subtitles.size(), 1);
+
+        host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'magnet:?xt=1', 'quality': 'Torrent'}]");
+        extensions.openEpisode(0);
+        host.flush();
+        QVERIFY(extensions.streams().isEmpty());
+        QVERIFY(extensions.streamsError().contains(u"torrent"));
+
+        // Answers that come too late are ignored.
+        extensions.openEpisode(0);
+        extensions.closeItem();
+        host.flush();
+        QVERIFY(extensions.item().isNull());
+        QVERIFY(extensions.streamsError().isEmpty());
+
+        // A film has one entry, which opens by itself.
+        host.answers[QStringLiteral("getDetail")] = json("{'chapters': [{'name': 'Watch', 'url': '/f/1'}]}");
+        host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'https://cdn.example/f.mp4', 'quality': '720p'}]");
+        extensions.openItem(0);
+        host.flush();
+        extensions.play(0);
+        QCOMPARE(played[1][0].value<StreamRequest>().title, QStringLiteral("Film"));
+
+        host.answers[QStringLiteral("search")] = json("{'list': [], 'hasNextPage': false}");
+        extensions.show(ExtensionController::Search, QStringLiteral(" slime "));
+        QCOMPARE(host.lastArguments, (QJsonArray{QStringLiteral("slime"), 1, QJsonArray()}));
+        host.flush();
+        QCOMPARE(results->rowCount(), 0);
+        host.answers.remove(QStringLiteral("getPopular"));
+        extensions.show(ExtensionController::Popular);
+        host.flush();
+        QCOMPARE(extensions.resultsError(), QStringLiteral("not implemented"));
+    }
+
+    void showsSettings()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getSourcePreferences")] = json(
+            "[{'key': 'q', 'listPreference': {'title': 'Quality', 'valueIndex': 1, 'entries': ['Low', 'High'], 'entryValues': ['l', 'h']}},"
+            "{'key': 's', 'switchPreferenceCompat': {'title': 'Switch', 'value': true}},"
+            "{'key': 'm', 'multiSelectListPreference': {'title': 'Many', 'entries': ['A', 'B'], 'entryValues': ['a', 'b'], 'values': ['b']}},"
+            "{'key': 't', 'editTextPreference': {'title': 'Text', 'value': 'x'}},"
+            "{'key': '?', 'somethingNew': {'title': 'Unknown'}}]");
+        ExtensionController extensions(host, settings);
+        extensions.openSource(QStringLiteral("1"));
+        extensions.loadOptions();
+        host.flush();
+        QCOMPARE(extensions.options().size(), 4);
+        QCOMPARE(row(extensions.options(), 0)[QStringLiteral("value")].toString(), QStringLiteral("h"));
+        QCOMPARE(row(extensions.options(), 1)[QStringLiteral("value")].toBool(), true);
+        QCOMPARE(row(extensions.options(), 2)[QStringLiteral("value")].toList(), QVariantList{QStringLiteral("b")});
+        extensions.setOption(QStringLiteral("q"), QStringLiteral("l"));
+        QCOMPARE(host.chosen.value(u"q").toString(), QStringLiteral("l"));
+        QCOMPARE(row(extensions.options(), 0)[QStringLiteral("value")].toString(), QStringLiteral("l"));
+        extensions.loadOptions();
+        host.flush();
+        QCOMPARE(row(extensions.options(), 0)[QStringLiteral("value")].toString(), QStringLiteral("l"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestExtensionController)
+#include "tst_extensioncontroller.moc"

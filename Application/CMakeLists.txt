@@ -3,6 +3,8 @@ tempest_add_layer(tempest_application
     Controllers/AudioController.h
     Controllers/ChapterController.cpp
     Controllers/ChapterController.h
+    Controllers/ExtensionController.cpp
+    Controllers/ExtensionController.h
     Controllers/HistoryController.cpp
     Controllers/HistoryController.h
     Controllers/LibraryController.cpp

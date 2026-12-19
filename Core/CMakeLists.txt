@@ -1,4 +1,5 @@
 tempest_add_layer(tempest_core
+    Extensions/IExtensionHost.h
     Library/ArtistNames.cpp
     Library/ArtistNames.h
     Library/IFolderWatcher.h
@@ -18,6 +19,7 @@ tempest_add_layer(tempest_core
     Playback/IMediaControls.h
     Playback/IPlaybackEngine.cpp
     Playback/IPlaybackEngine.h
+    Playback/StreamRequest.h
     Playback/YouTubeLink.cpp
     Playback/YouTubeLink.h
     Presence/ICoverFinder.h
