@@ -26,6 +26,9 @@ Item {
     property string pageBeforeNowPlaying: "home"
     /// Where the video picture belongs right now. It stays loaded, hidden
     /// behind the page, while another page is open.
+    /// Filled by the personal build with the Spotify page.
+    property bool hasSpotify: false
+    readonly property Item spotifyHost: spotifyArea
     readonly property Item videoHost: page === "video" ? videoPage.stage : hiddenHost
 
     signal fullscreenRequested(bool fullscreen)
@@ -122,6 +125,7 @@ Item {
         height: parent.height
         page: root.page
         hasVideo: root.player.hasVideo
+        hasSpotify: root.hasSpotify
         onPageRequested: page => page === "video" ? root.showVideo() : root.page = page
     }
     Item {
@@ -182,6 +186,11 @@ Item {
         videos: root.videos
         library: root.library
         onAddFolderRequested: folderDialog.open()
+    }
+    Item {
+        id: spotifyArea
+        visible: root.page === "spotify"
+        anchors.fill: pageArea
     }
     UrlPage {
         id: urlPage

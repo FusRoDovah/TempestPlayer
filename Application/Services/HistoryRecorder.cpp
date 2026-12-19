@@ -45,7 +45,8 @@ void HistoryRecorder::begin()
 
 void HistoryRecorder::follow(qint64 positionMs)
 {
-    if (positionMs <= 0)
+    // Spotify keeps its own history; its plays are not counted here.
+    if (positionMs <= 0 || m_player.source().scheme() == u"spotify")
         return; // Also reported when playback stops; keep where that was.
     constexpr qint64 longestStepMs = 3'000; // Anything longer was a jump.
     const qint64 step = positionMs - m_item.endPositionMs;

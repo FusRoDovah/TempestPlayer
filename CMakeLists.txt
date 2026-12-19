@@ -18,6 +18,10 @@ endif()
 # One root for all QML modules, so tools can resolve imports between them.
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 
+# Spotify is for the personal build only: Spotify's rules do not allow it in
+# a player that also plays other services. Off unless asked for.
+option(TEMPEST_WITH_SPOTIFY "Build the personal Spotify integration" OFF)
+
 include(cmake/Layers.cmake)
 include(CTest)
 

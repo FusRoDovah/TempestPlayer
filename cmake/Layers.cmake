@@ -12,6 +12,8 @@ set(TEMPEST_ALLOWED_tempest_platform_win tempest_core Qt6::Core advapi32)
 set(TEMPEST_ALLOWED_tempest_media_controls_win tempest_core Qt6::Core runtimeobject shcore shlwapi)
 set(TEMPEST_ALLOWED_tempest_discord      tempest_core Qt6::Core Qt6::Network)
 set(TEMPEST_ALLOWED_tempest_backend_mpv  tempest_core Qt6::Core mpv::mpv)
+# Only in the personal build; see TEMPEST_WITH_SPOTIFY.
+set(TEMPEST_ALLOWED_tempest_spotify      tempest_core tempest_application Qt6::Core Qt6::Network)
 set(TEMPEST_ALLOWED_tempest_backend_youtube tempest_core Qt6::Core Qt6::Network)
 set(TEMPEST_ALLOWED_tempest_backend_mpv_quick tempest_backend_mpv Qt6::Quick d3d11)
 

@@ -5,6 +5,7 @@ Rectangle {
 
     required property string page
     required property bool hasVideo
+    property bool hasSpotify: false
     signal pageRequested(string page)
 
     implicitWidth: 256
@@ -80,6 +81,12 @@ Rectangle {
                 text: qsTr("History"); icon.name: "history"
                 current: root.page === "history"
                 onClicked: root.pageRequested("history")
+            }
+            NavItem {
+                visible: root.hasSpotify
+                text: qsTr("Spotify"); icon.name: "graphic_eq"
+                current: root.page === "spotify"
+                onClicked: root.pageRequested("spotify")
             }
             NavItem {
                 text: qsTr("Settings"); icon.name: "settings"

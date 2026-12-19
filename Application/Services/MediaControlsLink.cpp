@@ -51,7 +51,7 @@ void MediaControlsLink::showItem()
         .title = m_player.title(),
         .artist = m_player.artist(),
         .album = m_player.album(),
-        .artworkPath = m_player.artworkKey().isEmpty() ? QString() : m_artworkPath(m_player.artworkKey()),
+        .artworkPath = m_player.artworkKey().isEmpty() || m_player.artworkKey().startsWith(u"https://") ? QString() : m_artworkPath(m_player.artworkKey()),
         .isVideo = m_player.hasVideo(),
     });
 }

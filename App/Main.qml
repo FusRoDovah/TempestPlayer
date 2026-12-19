@@ -16,6 +16,8 @@ Window {
     required property ChapterController chapters
     required property PresenceController presence
     required property YouTubeEngine youtube
+    /// Only in the personal build.
+    property QtObject spotify: null
 
     width: 1280
     height: 800
@@ -41,6 +43,7 @@ Window {
         chapters: window.chapters
         presence: window.presence
         website: window.youtube.website
+        hasSpotify: window.spotify !== null
         fullscreen: window.visibility === Window.FullScreen
         onFullscreenRequested: fullscreen => {
             if (fullscreen === shell.fullscreen)
@@ -70,6 +73,15 @@ Window {
     Connections {
         target: window.youtube
         function onShowRequested() { shell.showVideo(); }
+    }
+    // The page is only part of the personal build, so it is found by name.
+    Loader {
+        parent: shell.spotifyHost
+        anchors.fill: parent
+        Component.onCompleted: {
+            if (window.spotify !== null)
+                setSource(Qt.resolvedUrl("SpotifyPage.qml"), { spotify: window.spotify, player: window.player });
+        }
     }
     VideoSurface {
         objectName: "videoSurface"

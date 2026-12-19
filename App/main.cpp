@@ -26,6 +26,16 @@
 #include "WindowsFolderWatcher.h"
 #include "WindowsMediaControls.h"
 #include "YouTubeEngine.h"
+#ifdef TEMPEST_WITH_SPOTIFY
+#include "CredentialManagerStore.h"
+#include "SpotifyApi.h"
+#include "SpotifyAuth.h"
+#include "SpotifyController.h"
+#include "SpotifyEngine.h"
+
+#include <QDesktopServices>
+#include <QNetworkAccessManager>
+#endif
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -87,7 +97,19 @@ int main(int argc, char *argv[])
             "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,MediaSessionService");
     MpvPlaybackEngine mpvEngine(mpv);
     YouTubeEngine youtube;
-    PlaybackSwitch playback(mpvEngine, youtube, &StreamController::isYouTube);
+    PlaybackSwitch web(mpvEngine, youtube, &StreamController::isYouTube);
+#ifdef TEMPEST_WITH_SPOTIFY
+    // Only in the personal build. The Client ID and the sign-in stay in
+    // Windows Credential Manager.
+    CredentialManagerStore secrets;
+    QNetworkAccessManager network;
+    SpotifyAuth spotifyAuth(secrets, network);
+    SpotifyApi spotifyApi(spotifyAuth, network);
+    SpotifyEngine spotifyEngine(spotifyApi);
+    PlaybackSwitch playback(web, spotifyEngine, &SpotifyEngine::handles);
+#else
+    IPlaybackEngine &playback = web;
+#endif
     PlaybackController player(playback, settings);
     AudioController audio(playback, settings);
     TrackController tracks(playback, player);
@@ -133,6 +155,14 @@ int main(int argc, char *argv[])
                      [&videos](const QUrl &address) { videos.open(address); });
     QObject::connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
+#ifdef TEMPEST_WITH_SPOTIFY
+    SpotifyController spotify(spotifyAuth, spotifyApi, spotifyEngine);
+    QObject::connect(&spotify, &SpotifyController::playRequested, &player, &PlaybackController::playTracks);
+    QObject::connect(&spotify, &SpotifyController::linkRequested, &app, [](const QUrl &url) { QDesktopServices::openUrl(url); });
+    QObject::connect(&spotifyAuth, &SpotifyAuth::browserRequested, &app, [](const QUrl &url) { QDesktopServices::openUrl(url); });
+    qmlRegisterUncreatableType<SpotifyController>("Tempest.Spotify", 1, 0, "SpotifyController", QStringLiteral("Provided by the application"));
+    qmlRegisterUncreatableType<SpotifyItemModel>("Tempest.Spotify", 1, 0, "SpotifyItemModel", QStringLiteral("Provided by the application"));
+#endif
 
     qmlRegisterType<MpvVideoItem>("Tempest.Video", 1, 0, "VideoSurface");
     qmlRegisterUncreatableType<YouTubeEngine>("Tempest.Video", 1, 0, "YouTubeEngine", QStringLiteral("Provided by the application"));
@@ -150,7 +180,11 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
-                                 {QStringLiteral("youtube"), QVariant::fromValue(&youtube)}});
+                                 {QStringLiteral("youtube"), QVariant::fromValue(&youtube)},
+#ifdef TEMPEST_WITH_SPOTIFY
+                                 {QStringLiteral("spotify"), QVariant::fromValue(&spotify)},
+#endif
+                                });
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

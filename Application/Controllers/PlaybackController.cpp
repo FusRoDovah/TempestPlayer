@@ -10,6 +10,12 @@
 namespace tempest {
 namespace {
 
+// Spotify's tracks are addresses like "spotify:track:ID"; the rest are files.
+QUrl sourceOf(const TrackItem &track)
+{
+    return track.path.startsWith(u"spotify:") ? QUrl(track.path) : QUrl::fromLocalFile(track.path);
+}
+
 const QString kVolumeKey = QStringLiteral("playback.volume");
 const QString kShuffleKey = QStringLiteral("playback.shuffle");
 const QString kRepeatKey = QStringLiteral("playback.repeat");
@@ -210,7 +216,7 @@ void PlaybackController::prepareNext()
 {
     std::optional<QUrl> next;
     if (const int row = rowAfterEnd(); row >= 0)
-        next = QUrl::fromLocalFile(m_queue.items().at(row).path);
+        next = sourceOf(m_queue.items().at(row));
     if (next == m_next)
         return;
     m_next = next;
@@ -263,7 +269,7 @@ void PlaybackController::previous()
 void PlaybackController::setMediaFromQueue(int row)
 {
     const TrackItem track = m_queue.items().at(row);
-    setMedia(QUrl::fromLocalFile(track.path), track.title, track);
+    setMedia(sourceOf(track), track.title, track);
 }
 
 void PlaybackController::setMedia(const QUrl &source, const QString &title, const TrackItem &track)
@@ -331,6 +337,9 @@ QString PlaybackController::describe(const PlaybackError &error) const
 {
     const bool isFile = m_source.isLocalFile();
     const bool isYouTube = YouTubeLink::parse(m_source).has_value();
+    // Spotify's engine writes its own messages.
+    if (m_source.scheme() == u"spotify" && !error.message.isEmpty())
+        return error.message;
     switch (error.kind) {
     case PlaybackErrorKind::NotFound:
         return isFile ? tr("This file no longer exists.") : tr("There is nothing at this address.");

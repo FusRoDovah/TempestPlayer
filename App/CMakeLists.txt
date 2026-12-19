@@ -4,9 +4,13 @@ if(WIN32)
     target_sources(tempest_player PRIVATE Icon/TempestPlayer.rc)
 endif()
 
+set(TEMPEST_APP_QML Main.qml YouTubeView.qml)
+if(TEMPEST_WITH_SPOTIFY)
+    list(APPEND TEMPEST_APP_QML SpotifyPage.qml)
+endif()
 qt_add_qml_module(tempest_player
     URI Tempest.App
-    QML_FILES Main.qml YouTubeView.qml
+    QML_FILES ${TEMPEST_APP_QML}
 )
 
 set_target_properties(tempest_player PROPERTIES
@@ -39,4 +43,8 @@ target_link_libraries(tempest_player PRIVATE
     tempest_backend_youtube
     tempest_discord
 )
+if(TEMPEST_WITH_SPOTIFY)
+    target_compile_definitions(tempest_player PRIVATE TEMPEST_WITH_SPOTIFY)
+    target_link_libraries(tempest_player PRIVATE tempest_spotify tempest_platform_win Qt6::Network)
+endif()
 tempest_deploy_mpv(tempest_player)

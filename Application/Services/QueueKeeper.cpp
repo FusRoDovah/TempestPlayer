@@ -48,7 +48,10 @@ QueueKeeper::~QueueKeeper()
 
 void QueueKeeper::save()
 {
-    m_runner.write([ids = m_player.queue()->trackIds()](IStore &store) { store.user().saveQueue(ids); });
+    // Only library tracks have an ID; Spotify's are not kept.
+    QStringList ids = m_player.queue()->trackIds();
+    ids.removeAll(QString());
+    m_runner.write([ids](IStore &store) { store.user().saveQueue(ids); });
 }
 
 } // namespace tempest

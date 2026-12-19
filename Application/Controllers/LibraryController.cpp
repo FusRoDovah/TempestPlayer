@@ -170,6 +170,8 @@ QStringList LibraryController::trackIds(int row) const
 
 QUrl LibraryController::artworkUrl(const QString &key) const
 {
+    if (key.startsWith(u"https://")) // Pictures from Spotify.
+        return QUrl(key);
     return key.isEmpty() ? QUrl() : m_services.artworkUrl(key);
 }
 

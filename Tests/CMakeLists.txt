@@ -92,3 +92,6 @@ add_test(NAME tst_layercheck
 set_tests_properties(tst_layercheck PROPERTIES
     PASS_REGULAR_EXPRESSION "Layer violation: tempest_core must not link tempest_database"
 )
+if(TEMPEST_WITH_SPOTIFY)
+    tempest_add_test(tst_spotify LIBRARIES tempest_spotify Qt6::Network)
+endif()

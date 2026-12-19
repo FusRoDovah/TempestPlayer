@@ -44,6 +44,7 @@ bool StreamController::isActive() const
 {
     const PlaybackState state = m_player.state();
     return m_player.hasMedia() && !m_player.source().isLocalFile() && !isYouTube(m_player.source())
+        && m_player.source().scheme() != u"spotify"
         && state != PlaybackState::Stopped && state != PlaybackState::Failed;
 }
 

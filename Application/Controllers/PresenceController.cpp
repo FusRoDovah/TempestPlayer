@@ -64,6 +64,9 @@ std::optional<PresenceActivity> PresenceController::activity() const
     const PlaybackState state = m_player.state();
     if (!m_enabled || !m_player.hasMedia() || state == PlaybackState::Stopped || state == PlaybackState::Failed)
         return std::nullopt;
+    // The Spotify app shows its songs on Discord by itself.
+    if (m_player.source().scheme() == u"spotify")
+        return std::nullopt;
     const bool video = m_player.hasVideo();
     const bool paused = state == PlaybackState::Paused;
     PresenceActivity activity{.kind = video ? PresenceActivity::Kind::Watching : PresenceActivity::Kind::Listening};
