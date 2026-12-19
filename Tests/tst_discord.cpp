@@ -1,0 +1,171 @@
+#include "Controllers/PlaybackController.h"
+#include "Controllers/PresenceController.h"
+#include "DiscordIpc.h"
+#include "JsonSettingsStore.h"
+#include "Support/FakePlaybackEngine.h"
+
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QSignalSpy>
+#include <QTest>
+#include <QtEndian>
+
+using namespace tempest;
+
+/// Plays the part of the Discord app.
+class FakeDiscord : public QObject {
+    Q_OBJECT
+
+public:
+    explicit FakeDiscord(const QString &name)
+    {
+        connect(&server, &QLocalServer::newConnection, this, [this] {
+            client = server.nextPendingConnection();
+            connect(client, &QLocalSocket::readyRead, this, &FakeDiscord::read);
+        });
+        server.listen(name);
+    }
+
+    void send(quint32 opcode, const QJsonObject &message)
+    {
+        const QByteArray json = QJsonDocument(message).toJson(QJsonDocument::Compact);
+        QByteArray frame(8, Qt::Uninitialized);
+        qToLittleEndian<quint32>(opcode, frame.data());
+        qToLittleEndian<quint32>(quint32(json.size()), frame.data() + 4);
+        client->write(frame + json);
+    }
+
+    QLocalServer server;
+    QLocalSocket *client = nullptr;
+    QList<QPair<quint32, QJsonObject>> received;
+
+private:
+    void read()
+    {
+        buffer += client->readAll();
+        while (buffer.size() >= 8) {
+            const quint32 length = qFromLittleEndian<quint32>(buffer.constData() + 4);
+            if (buffer.size() < 8 + qsizetype(length))
+                return;
+            received.append({qFromLittleEndian<quint32>(buffer.constData()),
+                             QJsonDocument::fromJson(buffer.mid(8, length)).object()});
+            buffer.remove(0, 8 + length);
+        }
+    }
+    QByteArray buffer;
+};
+
+class RecordedPresence final : public IPresence {
+public:
+    void setActivity(const std::optional<PresenceActivity> &activity) override { shown.append(activity); }
+    bool isConnected() const override { return true; }
+    QList<std::optional<PresenceActivity>> shown;
+};
+
+class TestDiscord : public QObject {
+    Q_OBJECT
+
+private slots:
+    void talksToDiscord()
+    {
+        // Pipe 0 is missing, as when another program took the name.
+        const QString prefix = QStringLiteral("tempest-test-ipc-%1-").arg(QCoreApplication::applicationPid());
+        auto discord = std::make_unique<FakeDiscord>(prefix + u'1');
+        DiscordIpc ipc(QStringLiteral("123"), prefix);
+        QSignalSpy connected(&ipc, &IPresence::connectedChanged);
+        ipc.setActivity(PresenceActivity{.kind = PresenceActivity::Kind::Watching, .details = QStringLiteral("A"),
+                                         .state = {}, .imageUrl = {}, .startMs = 1000, .endMs = 5000});
+        ipc.setEnabled(true);
+        QTRY_COMPARE(discord->received.size(), 1);
+        QCOMPARE(discord->received.at(0).first, 0u);
+        QCOMPARE(discord->received.at(0).second.value(u"client_id").toString(), QStringLiteral("123"));
+        QVERIFY(!ipc.isConnected());
+
+        discord->send(1, {{QStringLiteral("cmd"), QStringLiteral("DISPATCH")}, {QStringLiteral("evt"), QStringLiteral("READY")}});
+        QTRY_VERIFY(ipc.isConnected());
+        QTRY_COMPARE(discord->received.size(), 2); // The activity it kept.
+        const QJsonObject activity = discord->received.at(1).second.value(u"args").toObject().value(u"activity").toObject();
+        QCOMPARE(activity.value(u"type").toInt(), 3);
+        QCOMPARE(activity.value(u"details").toString(), QStringLiteral("A ")); // At least two characters.
+        QCOMPARE(activity.value(u"timestamps").toObject().value(u"end").toInteger(), 5000);
+
+        discord->send(3, {{QStringLiteral("n"), 7}});
+        QTRY_COMPARE(discord->received.size(), 3);
+        QCOMPARE(discord->received.at(2).first, 4u);
+        QCOMPARE(discord->received.at(2).second.value(u"n").toInt(), 7);
+
+        ipc.setActivity(std::nullopt);
+        QTRY_COMPARE(discord->received.size(), 4);
+        QVERIFY(!discord->received.at(3).second.value(u"args").toObject().contains(u"activity"));
+
+        // Discord restarts.
+        discord.reset();
+        QTRY_VERIFY(!ipc.isConnected());
+        QCOMPARE(connected.count(), 2);
+        ipc.setEnabled(false);
+    }
+
+    void showsWhatPlays()
+    {
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        RecordedPresence presence;
+        qint64 now = 1'000'000;
+        bool connected = false;
+        PresenceController controller(player, presence, settings, [&](bool on) { connected = on; }, [&] { return now; });
+        QVERIFY(!connected); // Off until the user wants it.
+        const QUrl file = QUrl::fromLocalFile(QStringLiteral(TEMPEST_FIXTURES "/Music/sample.mp3"));
+        player.open(file);
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QVERIFY(!controller.activity());
+
+        controller.setEnabled(true);
+        QVERIFY(connected);
+        QVERIFY(settings.value(QStringLiteral("discord.enabled")).toBool());
+        QCOMPARE(presence.shown.size(), 1); // At once.
+        PresenceActivity shown = *presence.shown.constLast();
+        QCOMPARE(shown.kind, PresenceActivity::Kind::Listening);
+        QCOMPARE(shown.details, QStringLiteral("sample"));
+        QCOMPARE(shown.startMs, now);
+        QCOMPARE(shown.endMs, now + FakePlaybackEngine::kDurationMs);
+        QVERIFY(shown.imageUrl.isEmpty()); // Local covers stay here.
+
+        // Playing on changes nothing; a jump does, but not too often.
+        now += 1000;
+        engine.advance(1000);
+        QCOMPARE(presence.shown.size(), 1);
+        player.seek(8000);
+        QCOMPARE(presence.shown.size(), 1);
+        QTRY_COMPARE(presence.shown.size(), 2);
+        QCOMPARE(presence.shown.constLast()->startMs, now - 8000);
+
+        controller.setHideTitles(true);
+        QTRY_COMPARE(presence.shown.size(), 3);
+        QCOMPARE(presence.shown.constLast()->details, QStringLiteral("Listening to music"));
+        player.togglePlay();
+        QTRY_COMPARE(presence.shown.size(), 4);
+        QCOMPARE(presence.shown.constLast()->state, QStringLiteral("Paused"));
+        QCOMPARE(presence.shown.constLast()->startMs, 0);
+        controller.setHideTitles(false);
+
+        // A YouTube video shows its public thumbnail. The fake engine fails it,
+        // which clears the activity.
+        player.open(QUrl(QStringLiteral("https://youtu.be/aqz-KE-bpKQ")));
+        engine.setHasVideo(true);
+        const std::optional<PresenceActivity> video = controller.activity();
+        QVERIFY(video);
+        QCOMPARE(video->kind, PresenceActivity::Kind::Watching);
+        QCOMPARE(video->imageUrl, QStringLiteral("https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg"));
+        QTRY_VERIFY(!presence.shown.constLast().has_value());
+
+        controller.setEnabled(false);
+        QVERIFY(!connected);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestDiscord)
+#include "tst_discord.moc"

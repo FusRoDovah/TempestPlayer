@@ -9,6 +9,7 @@ Item {
     required property LibraryController library
     required property PlaybackController player
     required property AudioController audio
+    required property PresenceController presence
     signal addFolderRequested()
     signal shortcutsRequested()
 
@@ -221,6 +222,57 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: qsTr("Works for files that contain ReplayGain values. Per album, quiet tracks stay quieter than loud ones.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: discord.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: discord
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.sm
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Discord")
+                            font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                            color: Theme.text
+                        }
+                        Text {
+                            visible: root.presence.enabled
+                            text: root.presence.connected ? qsTr("Connected") : qsTr("Waiting for Discord...")
+                            font { family: Theme.mono; pixelSize: 11 }
+                            color: root.presence.connected ? Theme.success : Theme.textMuted
+                        }
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        text: qsTr("Show what I play on Discord")
+                        checked: root.presence.enabled
+                        onToggled: root.presence.enabled = checked
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        enabled: root.presence.enabled
+                        text: qsTr("Hide titles, only show \"Listening to music\" or \"Watching a video\"")
+                        checked: root.presence.hideTitles
+                        onToggled: root.presence.hideTitles = checked
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Uses the Discord app on this computer; no login needed. File names and folders are never shown, and covers only for YouTube videos.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

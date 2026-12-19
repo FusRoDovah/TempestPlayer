@@ -11,6 +11,8 @@ tempest_add_layer(tempest_application
     Controllers/PlaybackController.h
     Controllers/PlaylistController.cpp
     Controllers/PlaylistController.h
+    Controllers/PresenceController.cpp
+    Controllers/PresenceController.h
     Controllers/StreamController.cpp
     Controllers/StreamController.h
     Controllers/TrackController.cpp

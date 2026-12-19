@@ -5,6 +5,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
+#include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
@@ -46,6 +47,13 @@ struct ChapterControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::ChapterController)
     QML_NAMED_ELEMENT(ChapterController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct PresenceControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::PresenceController)
+    QML_NAMED_ELEMENT(PresenceController)
     QML_UNCREATABLE("Provided by the application")
 };
 

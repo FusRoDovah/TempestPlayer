@@ -3,10 +3,12 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
+#include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "DiscordIpc.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
 #include "MediaFiles.h"
@@ -114,6 +116,8 @@ int main(int argc, char *argv[])
     HistoryController history(stores);
     VideoController videos(stores);
     QueueKeeper queueKeeper(player, stores, settings);
+    DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
+    PresenceController presence(player, discord, settings, [&discord](bool enabled) { discord.setEnabled(enabled); });
     HistoryRecorder recorder(player, stores);
     const VideoProgressKeeper videoProgress(player, stores);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
@@ -145,6 +149,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+                                 {QStringLiteral("presence"), QVariant::fromValue(&presence)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())

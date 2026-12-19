@@ -14,6 +14,7 @@ Item {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property PresenceController presence
     /// Set while a player from this website covers the stage.
     property url website
     readonly property bool embedded: website.toString() !== ""
@@ -195,6 +196,7 @@ Item {
         library: root.library
         player: root.player
         audio: root.audio
+        presence: root.presence
         onAddFolderRequested: folderDialog.open()
         onShortcutsRequested: shortcutsDialog.open()
     }

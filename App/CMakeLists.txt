@@ -14,7 +14,12 @@ set_target_properties(tempest_player PROPERTIES
     WIN32_EXECUTABLE ON
 )
 
-target_compile_definitions(tempest_player PRIVATE TEMPEST_VERSION="${PROJECT_VERSION}")
+# Public; it only names the application to Discord.
+set(TEMPEST_DISCORD_APPLICATION_ID "1582917569340506174" CACHE STRING "Discord application for Rich Presence")
+target_compile_definitions(tempest_player PRIVATE
+    TEMPEST_VERSION="${PROJECT_VERSION}"
+    TEMPEST_DISCORD_APPLICATION_ID="${TEMPEST_DISCORD_APPLICATION_ID}"
+)
 target_link_libraries(tempest_player PRIVATE
     Qt6::Gui
     Qt6::Qml
@@ -32,5 +37,6 @@ target_link_libraries(tempest_player PRIVATE
     tempest_presentationplugin
     tempest_backend_mpv_quick
     tempest_backend_youtube
+    tempest_discord
 )
 tempest_deploy_mpv(tempest_player)

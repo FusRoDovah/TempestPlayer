@@ -59,6 +59,11 @@ tempest_add_test(tst_stream
 )
 tempest_deploy_mpv(tst_stream)
 target_compile_definitions(tst_stream PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
+tempest_add_test(tst_discord
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+    LIBRARIES tempest_application tempest_discord tempest_settings Qt6::Network
+)
+target_compile_definitions(tst_discord PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 tempest_add_test(tst_audiocontroller
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_settings
