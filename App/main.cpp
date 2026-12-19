@@ -154,6 +154,8 @@ int main(int argc, char *argv[])
     QObject::connect(&streams, &StreamController::openRequested, &videos,
                      [&videos](const QUrl &address) { videos.open(address); });
     QObject::connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
+    QObject::connect(&player, &PlaybackController::mediaChanged, &videos, [&] { videos.setCurrent(player.source()); });
+    QObject::connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
 #ifdef TEMPEST_WITH_SPOTIFY
     SpotifyController spotify(spotifyAuth, spotifyApi, spotifyEngine);

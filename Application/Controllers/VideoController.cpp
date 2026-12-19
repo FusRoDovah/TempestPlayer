@@ -81,6 +81,13 @@ QHash<int, QByteArray> VideoListModel::roleNames() const
 
 VideoController::VideoController(StoreRunner &runner, QObject *parent) : QObject(parent), m_runner(runner)
 {
+    m_tick.setInterval(1000);
+    connect(&m_tick, &QTimer::timeout, this, [this] {
+        if (--m_countdown > 0)
+            emit upNextChanged();
+        else
+            playNext();
+    });
     reload();
 }
 
@@ -160,6 +167,95 @@ void VideoController::open(const QUrl &file, const QString &title)
             if (progress.positionMs > 0)
                 emit resumed(progress.positionMs);
         });
+}
+
+void VideoController::setRepeat(Repeat repeat)
+{
+    if (repeat == m_repeat)
+        return;
+    m_repeat = repeat;
+    emit repeatChanged();
+    emit currentChanged();
+}
+
+void VideoController::setCurrent(const QUrl &source)
+{
+    const QString path = source.isLocalFile() ? source.toLocalFile() : QString();
+    const bool known = std::ranges::any_of(m_all, [&](const VideoItem &video) { return video.path == path; });
+    if (m_upNext)
+        setUpNext(std::nullopt); // Something else plays now.
+    if ((known ? path : QString()) == m_currentPath)
+        return;
+    m_currentPath = known ? path : QString();
+    emit currentChanged();
+}
+
+std::optional<VideoItem> VideoController::neighbour(int step) const
+{
+    const auto current = std::ranges::find(m_all, m_currentPath, &VideoItem::path);
+    if (m_currentPath.isEmpty() || current == m_all.cend())
+        return std::nullopt;
+    const QString folder = folderOf(*current);
+    QList<VideoItem> siblings;
+    qsizetype index = 0;
+    for (const VideoItem &video : m_all) {
+        if (folderOf(video) != folder)
+            continue;
+        if (video.path == m_currentPath)
+            index = siblings.size();
+        siblings.append(video);
+    }
+    qsizetype next = index + step;
+    if (next < 0 || next >= siblings.size()) {
+        if (m_repeat != RepeatFolder || siblings.size() < 2)
+            return std::nullopt;
+        next = (next + siblings.size()) % siblings.size();
+    }
+    return siblings.at(next);
+}
+
+void VideoController::finish()
+{
+    if (m_currentPath.isEmpty())
+        return;
+    const auto current = std::ranges::find(m_all, m_currentPath, &VideoItem::path);
+    if (m_repeat == RepeatOne && current != m_all.cend()) {
+        emit openRequested(QUrl::fromLocalFile(current->path), 0, current->title);
+        return;
+    }
+    // A short pause, to see the end and to change one's mind.
+    setUpNext(neighbour(+1));
+}
+
+void VideoController::setUpNext(std::optional<VideoItem> video)
+{
+    m_upNext = std::move(video);
+    m_countdown = m_upNext ? kCountdownSeconds : 0;
+    if (m_upNext)
+        m_tick.start();
+    else
+        m_tick.stop();
+    emit upNextChanged();
+}
+
+void VideoController::playNext()
+{
+    std::optional<VideoItem> next = m_upNext ? m_upNext : neighbour(+1);
+    setUpNext(std::nullopt);
+    if (next)
+        open(QUrl::fromLocalFile(next->path), next->title);
+}
+
+void VideoController::playPrevious()
+{
+    setUpNext(std::nullopt);
+    if (const std::optional<VideoItem> previous = neighbour(-1))
+        open(QUrl::fromLocalFile(previous->path), previous->title);
+}
+
+void VideoController::cancelUpNext()
+{
+    setUpNext(std::nullopt);
 }
 
 void VideoController::setWatched(const QString &videoId, bool watched)

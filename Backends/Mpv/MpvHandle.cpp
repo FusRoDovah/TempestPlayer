@@ -26,6 +26,9 @@ MpvHandle createMpv(MpvMode mode)
         {"ao", headless ? "null" : "wasapi"},
         {"audio-display", "no"}, // Cover art is shown by our own interface.
         {"hwdec", "d3d11va"},
+        // Frames are drawn when Qt draws, without waiting; mpv must not hand
+        // them out early then, or the picture stutters. See render.h.
+        {"video-timing-offset", "0"},
         {"idle", "yes"},
         {"prefetch-playlist", "yes"}, // Opens the next track early, for no gap.
         {"config", "no"},

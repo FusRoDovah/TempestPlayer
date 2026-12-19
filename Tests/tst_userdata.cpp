@@ -291,6 +291,44 @@ private slots:
         QTRY_COMPARE(videos.unfinished()->rowCount(), 0);
         videos.startOver(QUrl::fromLocalFile(pathOf(QStringLiteral("Show 1"))), QStringLiteral("Show 1"));
         QCOMPARE(player.position(), 0);
+
+        // The folder plays on, after a countdown.
+        connect(&player, &PlaybackController::mediaChanged, &videos, [&] { videos.setCurrent(player.source()); });
+        connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);
+        videos.setCurrent(player.source());
+        QVERIFY(videos.hasNext());
+        QVERIFY(!videos.hasPrevious());
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        engine.advance(100'000);
+        QCOMPARE(videos.upNext(), QStringLiteral("Show 2"));
+        QCOMPARE(videos.countdown(), VideoController::kCountdownSeconds);
+        QTRY_COMPARE_WITH_TIMEOUT(videos.countdown(), VideoController::kCountdownSeconds - 1, 2000);
+        videos.cancelUpNext();
+        QVERIFY(videos.upNext().isEmpty());
+        videos.playNext();
+        QTRY_COMPARE(player.source(), QUrl::fromLocalFile(pathOf(QStringLiteral("Show 2"))));
+        QVERIFY(videos.upNext().isEmpty()); // Not counted down twice.
+
+        // The last of the folder ends it, unless the folder loops.
+        videos.playNext();
+        QTRY_COMPARE(player.source(), QUrl::fromLocalFile(pathOf(QStringLiteral("Show 10"))));
+        QVERIFY(!videos.hasNext());
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        engine.advance(100'000);
+        QVERIFY(videos.upNext().isEmpty());
+        videos.setRepeat(VideoController::RepeatFolder);
+        QVERIFY(videos.hasNext());
+        videos.finish();
+        QCOMPARE(videos.upNext(), QStringLiteral("Show 1"));
+
+        // Looping one video starts it again at once.
+        videos.setRepeat(VideoController::RepeatOne);
+        videos.cancelUpNext();
+        player.stop();
+        videos.finish();
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QCOMPARE(player.source(), QUrl::fromLocalFile(pathOf(QStringLiteral("Show 10"))));
+        QCOMPARE(player.position(), 0);
     }
 
     void restoresTheQueue()

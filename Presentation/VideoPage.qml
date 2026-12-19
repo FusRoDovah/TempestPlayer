@@ -9,6 +9,7 @@ Item {
     required property PlaybackController player
     required property TrackController tracks
     required property ChapterController chapters
+    required property VideoController videos
     property bool fullscreen: false
     /// Set if the picture is a player from this website. It has controls of its
     /// own, and nothing may cover it.
@@ -24,7 +25,7 @@ Item {
     readonly property bool controlsVisible: !fullscreen || embedded || !player.playing || awake.running || controlsHover.hovered
                                             || audioBox.popup.visible || subtitleBox.popup.visible
                                             || chapterBox.popup.visible
-    readonly property real contentWidth: Math.min(width - 2 * Theme.lg, 1152)
+    readonly property real contentWidth: width - 2 * Theme.lg
 
     function wake() { awake.restart(); }
     onFullscreenChanged: wake()
@@ -34,13 +35,56 @@ Item {
         id: stage
         readonly property real freeHeight: controls.y - header.height - Theme.lg - Theme.md
         readonly property real topSpace: root.embedded ? header.height : 0 // In fullscreen.
-        width: root.fullscreen ? root.width : Math.max(0, Math.min(root.contentWidth, freeHeight * 16 / 9))
-        height: root.fullscreen ? root.height - topSpace : width * 9 / 16
+        // All the room there is; mpv keeps the picture's shape inside it.
+        width: root.fullscreen ? root.width : Math.max(0, root.contentWidth)
+        height: root.fullscreen ? root.height - topSpace : Math.max(0, freeHeight)
         x: (root.width - width) / 2
-        y: root.fullscreen ? topSpace : header.height + Theme.lg + Math.max(0, (freeHeight - height) / 2)
+        y: root.fullscreen ? topSpace : header.height + Theme.lg
         color: "black"
         border.width: root.fullscreen ? 0 : 1
         border.color: Theme.outlineVariant
+    }
+
+    // After a video: the next of its folder, after a short countdown.
+    Rectangle {
+        z: 2
+        visible: root.videos.upNext !== ""
+        anchors { right: stage.right; bottom: stage.bottom; margins: Theme.lg }
+        width: Math.min(420, stage.width - 2 * Theme.lg)
+        height: upNext.height + 2 * Theme.md
+        radius: Theme.radiusLarge
+        color: "#E6192122"
+        border.color: Theme.accent
+        Column {
+            id: upNext
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.md }
+            spacing: Theme.sm
+            Text {
+                text: qsTr("UP NEXT IN %1").arg(root.videos.countdown)
+                font { family: Theme.mono; pixelSize: 11 }
+                color: Theme.accent
+            }
+            Text {
+                width: parent.width
+                text: root.videos.upNext
+                elide: Text.ElideRight
+                font { family: Theme.headline; pixelSize: 16; variableAxes: ({ "wght": 600 }) }
+                color: Theme.text
+            }
+            Row {
+                spacing: Theme.sm
+                ActionButton {
+                    primary: true
+                    text: qsTr("Play Now")
+                    icon.name: "skip_next"
+                    onClicked: root.videos.playNext()
+                }
+                ActionButton {
+                    text: qsTr("Cancel")
+                    onClicked: root.videos.cancelUpNext()
+                }
+            }
+        }
     }
 
     MouseArea {
@@ -155,13 +199,68 @@ Item {
                 width: parent.width
                 height: 36
                 Row {
-                    spacing: Theme.md
+                    spacing: Theme.sm
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        enabled: root.videos.hasPrevious
+                        label: qsTr("Previous video")
+                        icon.name: "skip_previous"
+                        iconSize: 22
+                        onClicked: root.videos.playPrevious()
+                    }
                     IconButton {
                         primary: true
                         label: root.player.playing ? qsTr("Pause") : qsTr("Play")
                         icon.name: root.player.playing ? "pause" : "play_arrow"
                         onClicked: root.player.togglePlay()
                     }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        enabled: root.videos.hasNext
+                        label: qsTr("Next video")
+                        icon.name: "skip_next"
+                        iconSize: 22
+                        onClicked: root.videos.playNext()
+                    }
+                    Item { width: Theme.sm; height: 1 }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.chapters.chapters.length > 0
+                        label: qsTr("Previous chapter")
+                        icon.name: "keyboard_double_arrow_left"
+                        iconSize: 22
+                        onClicked: root.chapters.previous()
+                    }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.chapters.chapters.length > 0
+                        label: qsTr("Next chapter")
+                        icon.name: "keyboard_double_arrow_right"
+                        iconSize: 22
+                        onClicked: root.chapters.next()
+                    }
+                    Item { width: Theme.sm; height: 1 }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        label: active ? qsTr("Looping the folder") : qsTr("Loop the folder")
+                        icon.name: "repeat"
+                        iconSize: 20
+                        active: root.videos.repeat === VideoController.RepeatFolder
+                        onClicked: root.videos.repeat = active ? VideoController.RepeatOff : VideoController.RepeatFolder
+                    }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        label: active ? qsTr("Looping this video") : qsTr("Loop this video")
+                        icon.name: "repeat_one"
+                        iconSize: 20
+                        active: root.videos.repeat === VideoController.RepeatOne
+                        onClicked: root.videos.repeat = active ? VideoController.RepeatOff : VideoController.RepeatOne
+                    }
+                    Item { width: Theme.sm; height: 1 }
                     SpeedBox { visible: !root.embedded; anchors.verticalCenter: parent.verticalCenter; player: root.player }
                 }
                 VolumeControl {

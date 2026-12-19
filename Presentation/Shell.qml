@@ -237,6 +237,7 @@ Item {
         player: root.player
         tracks: root.tracks
         chapters: root.chapters
+        videos: root.videos
         fullscreen: root.fullscreen
         website: root.website
         onSubtitlesRequested: subtitleDialog.open()
