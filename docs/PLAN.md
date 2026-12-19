@@ -397,7 +397,7 @@ Where the designs and the spec disagree:
 
 - **nepu.to scraper, and sending its streams to TempestDL.** Not part of this plan. The site offers films and series through unlicensed mirrors, so the screen, its plugin card and the bridge are excluded.
 - **"Add Repo URL" and "Install .tplug".** Included. The spec now calls for runtime plugins; see section 4.1.
-- **Lyrics (LRC).** In the designs but not in the spec. Agreed as a post-MVP addition: local `.lrc` files first, online lookup only after checking a provider's terms.
+- **Lyrics (LRC).** In the designs but not in the spec. Agreed as a post-MVP addition: local `.lrc` files first, online lookup only after checking a provider's terms. Japanese, Korean and Chinese lyrics must display with proper fonts, and a switch adds a reading in Latin letters under each line: Korean by the Revised Romanization rules (no dictionary needed), Japanese kana directly, and kanji through Windows' own Japanese input method (`IFELanguage`), which returns readings without a new dependency. To be checked with real songs.
 - **Name.** The designs say "TempestPlay v3.0". The app will use "TempestPlayer" and its real version.
 
 ## 7. MVP steps
