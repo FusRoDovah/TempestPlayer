@@ -1,4 +1,5 @@
 #include "Controllers/AudioController.h"
+#include "Controllers/ChapterController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -89,6 +90,7 @@ int main(int argc, char *argv[])
     AudioController audio(playback, settings);
     TrackController tracks(playback, player);
     StreamController streams(playback, player);
+    ChapterController chapters(playback, player);
     const DisplayKeeper displayKeeper(player, [](bool on) {
         SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS);
     });
@@ -142,6 +144,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
+                                 {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())

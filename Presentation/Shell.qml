@@ -13,6 +13,7 @@ Item {
     required property TrackController tracks
     required property VideoController videos
     required property StreamController streams
+    required property ChapterController chapters
     /// Set while a player from this website covers the stage.
     property url website
     readonly property bool embedded: website.toString() !== ""
@@ -61,6 +62,7 @@ Item {
         id: shortcuts
         player: root.player
         tracks: root.tracks
+        chapters: root.chapters
         onVideo: root.page === "video"
         onPageRequested: page => {
             root.fullscreenRequested(false);
@@ -200,6 +202,7 @@ Item {
         visible: root.page === "nowplaying"
         anchors.fill: pageArea
         player: root.player
+        chapters: root.chapters
         playlists: root.playlists
         artwork: miniPlayer.artwork
         onBackRequested: root.page = root.pageBeforeNowPlaying
@@ -222,6 +225,7 @@ Item {
         anchors.fill: parent
         player: root.player
         tracks: root.tracks
+        chapters: root.chapters
         fullscreen: root.fullscreen
         website: root.website
         onSubtitlesRequested: subtitleDialog.open()

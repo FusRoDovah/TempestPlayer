@@ -8,6 +8,7 @@ Item {
     id: root
 
     required property PlaybackController player
+    required property ChapterController chapters
     required property PlaylistController playlists
     required property url artwork
     readonly property bool isFavorite: playlists.favoritesRevision >= 0 && playlists.isFavorite(player.trackId)
@@ -116,12 +117,19 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                SeekBar { id: seekBar; Layout.fillWidth: true; thickness: 8; player: root.player }
+                SeekBar {
+                    id: seekBar
+                    Layout.fillWidth: true
+                    thickness: 8
+                    player: root.player
+                    chapters: root.chapters.chapters
+                }
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
                         Layout.fillWidth: true
-                        text: Theme.formatTime(seekBar.shownPosition)
+                        elide: Text.ElideRight
+                        text: Theme.formatTime(seekBar.shownPosition) + (seekBar.shownChapter !== "" ? "  ·  " + seekBar.shownChapter : "")
                         font { family: Theme.mono; pixelSize: 11 }
                         color: Theme.text
                     }

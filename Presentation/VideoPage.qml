@@ -8,6 +8,7 @@ Item {
 
     required property PlaybackController player
     required property TrackController tracks
+    required property ChapterController chapters
     property bool fullscreen: false
     /// Set if the picture is a player from this website. It has controls of its
     /// own, and nothing may cover it.
@@ -22,6 +23,7 @@ Item {
 
     readonly property bool controlsVisible: !fullscreen || embedded || !player.playing || awake.running || controlsHover.hovered
                                             || audioBox.popup.visible || subtitleBox.popup.visible
+                                            || chapterBox.popup.visible
     readonly property real contentWidth: Math.min(width - 2 * Theme.lg, 1152)
 
     function wake() { awake.restart(); }
@@ -127,10 +129,18 @@ Item {
             Item {
                 width: parent.width
                 height: 36
-                SeekBar { id: seekBar; width: parent.width; thickness: 8; player: root.player }
+                SeekBar {
+                    id: seekBar
+                    width: parent.width
+                    thickness: 8
+                    player: root.player
+                    chapters: root.chapters.chapters
+                }
                 Text {
                     anchors { left: parent.left; bottom: parent.bottom }
-                    text: Theme.formatTime(seekBar.shownPosition)
+                    width: parent.width / 2
+                    elide: Text.ElideRight
+                    text: Theme.formatTime(seekBar.shownPosition) + (seekBar.shownChapter !== "" ? "  ·  " + seekBar.shownChapter : "")
                     font { family: Theme.mono; pixelSize: 11 }
                     color: Theme.text
                 }
@@ -165,6 +175,16 @@ Item {
                 width: parent.width
                 height: 32
                 spacing: Theme.sm
+                OptionBox {
+                    id: chapterBox
+                    visible: root.chapters.chapters.length > 0
+                    Layout.fillWidth: true
+                    opensUpwards: true
+                    options: root.chapters.chapters
+                    current: root.chapters.current
+                    onSelected: value => root.chapters.play(value)
+                    Accessible.name: qsTr("Chapter")
+                }
                 OptionBox {
                     id: audioBox
                     Layout.fillWidth: true

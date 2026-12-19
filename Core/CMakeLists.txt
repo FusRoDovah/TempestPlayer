@@ -10,6 +10,8 @@ tempest_add_layer(tempest_core
     Models/EntityId.cpp
     Models/EntityId.h
     Playback/AudioTypes.h
+    Playback/Chapters.cpp
+    Playback/Chapters.h
     Playback/IMediaControls.h
     Playback/IPlaybackEngine.cpp
     Playback/IPlaybackEngine.h

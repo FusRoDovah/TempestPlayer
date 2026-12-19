@@ -45,6 +45,12 @@ public:
     QString audioDevice() const { return m_audioDevice; }
     qint64 delayMs(TrackKind kind) const { return m_delays[int(kind)]; }
     void setTracks(const QList<MediaTrack> &tracks);
+    QList<Chapter> chapters() const override { return m_chapters; }
+    void setChapters(const QList<Chapter> &chapters)
+    {
+        m_chapters = chapters;
+        emit chaptersChanged();
+    }
     /// Plugs outputs in or out.
     void setAudioDevices(const QList<AudioDevice> &devices)
     {
@@ -65,6 +71,7 @@ private:
     qint64 m_positionMs = 0;
     qint64 m_durationMs = -1;
     qint64 m_fileDurationMs = kDurationMs;
+    QList<Chapter> m_chapters;
     double m_volume = 1.0;
     double m_speed = 1.0;
     bool m_hasVideo = false;

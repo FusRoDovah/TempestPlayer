@@ -6,6 +6,7 @@ QtObject {
 
     required property PlaybackController player
     required property TrackController tracks
+    required property ChapterController chapters
     required property bool onVideo
     signal pageRequested(string page)
     signal searchRequested()
@@ -28,6 +29,11 @@ QtObject {
     function setSpeed(speed: real): void {
         player.speed = speed;
         noticeShown(qsTr("Speed: %1x").arg(speed));
+    }
+
+    function showChapter(title: string): void {
+        if (title !== "")
+            noticeShown(qsTr("Chapter: %1").arg(title));
     }
 
     function moveSubtitles(step: int): void {
@@ -54,7 +60,9 @@ QtObject {
                 { keys: "S", text: qsTr("Shuffle"), key: Qt.Key_S, run: () => player.shuffle = !player.shuffle },
                 { keys: "R", text: qsTr("Repeat"), key: Qt.Key_R, run: () => player.repeat = (player.repeat + 1) % 3 },
                 { keys: "L", text: qsTr("Add or remove favorite"), key: Qt.Key_L, run: () => favoriteRequested() },
-                { keys: qsTr("Home"), text: qsTr("Start over"), key: Qt.Key_Home, run: () => player.seek(0) }
+                { keys: qsTr("Home"), text: qsTr("Start over"), key: Qt.Key_Home, run: () => player.seek(0) },
+                { keys: qsTr("Page Up / Down"), text: qsTr("Previous or next chapter"), key: Qt.Key_PageUp, run: () => showChapter(chapters.previous()) },
+                { hidden: true, key: Qt.Key_PageDown, run: () => showChapter(chapters.next()) }
             ]
         },
         {

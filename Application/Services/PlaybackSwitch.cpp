@@ -24,6 +24,7 @@ void PlaybackSwitch::forward(IPlaybackEngine &engine)
     connectActive(&IPlaybackEngine::hasVideoChanged);
     connectActive(&IPlaybackEngine::titleChanged);
     connectActive(&IPlaybackEngine::tracksChanged);
+    connectActive(&IPlaybackEngine::chaptersChanged);
     connectActive(&IPlaybackEngine::subtitlesRejected);
     connectActive(&IPlaybackEngine::advanced);
     connectActive(&IPlaybackEngine::finished);

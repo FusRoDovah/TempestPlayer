@@ -1,4 +1,5 @@
 #include "Controllers/AudioController.h"
+#include "Controllers/ChapterController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
@@ -36,6 +37,7 @@ private slots:
         HistoryController history(services.runner);
         VideoController videos(services.runner);
         StreamController streams(engine, player);
+        ChapterController chapters(engine, player);
         connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
         connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
         connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
@@ -52,7 +54,8 @@ private slots:
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
-             {QStringLiteral("streams"), QVariant::fromValue(&streams)}}));
+             {QStringLiteral("streams"), QVariant::fromValue(&streams)},
+             {QStringLiteral("chapters"), QVariant::fromValue(&chapters)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);

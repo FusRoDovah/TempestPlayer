@@ -1,3 +1,4 @@
+#include "Controllers/ChapterController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/TrackController.h"
 #include "JsonSettingsStore.h"
@@ -5,6 +6,7 @@
 #include "Support/FakePlaybackEngine.h"
 
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace tempest;
@@ -67,6 +69,49 @@ private slots:
         player.open(m_file);
         QCOMPARE(engine.delayMs(TrackKind::Subtitle), 0);
         QCOMPARE(tracks.audioDelay(), 0);
+    }
+
+    void findsChapters()
+    {
+        QCOMPARE(chaptersFromDescription(QStringLiteral("0:00 Start\n1:05 - Middle\nLast part 1:02:03")),
+                 (QList<Chapter>{{QStringLiteral("Start"), 0}, {QStringLiteral("Middle"), 65'000},
+                                 {QStringLiteral("Last part"), 3'723'000}}));
+        QVERIFY(chaptersFromDescription(QStringLiteral("0:00 a\n1:00 b")).isEmpty()); // Too few.
+        QVERIFY(chaptersFromDescription(QStringLiteral("0:10 a\n1:00 b\n2:00 c")).isEmpty()); // Not from the start.
+        QVERIFY(chaptersFromDescription(QStringLiteral("0:00 a\n2:00 b\n1:00 c")).isEmpty()); // Out of order.
+
+        // yt-dlp's file next to a download, used when the video has none.
+        QTemporaryDir dir;
+        const QString video = dir.filePath(QStringLiteral("Talk [abc].mkv"));
+        QVERIFY(QFile(video).open(QIODevice::WriteOnly));
+        QFile info(dir.filePath(QStringLiteral("Talk [abc].info.json")));
+        QVERIFY(info.open(QIODevice::WriteOnly));
+        info.write(R"({"title":"Talk","chapters":[{"start_time":0.0,"title":"Hello"},{"start_time":4.5,"title":"Questions"}]})");
+        info.close();
+
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        ChapterController chapters(engine, player);
+        player.open(QUrl::fromLocalFile(video));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QCOMPARE(chapters.chapters().size(), 2);
+        QCOMPARE(chapters.currentTitle(), QStringLiteral("Hello"));
+        QCOMPARE(chapters.next(), QStringLiteral("Questions"));
+        QCOMPARE(player.position(), 4'500);
+        QCOMPARE(chapters.next(), QString()); // The last one.
+        for (int i = 0; i < 4; ++i)
+            engine.advance(1000);
+        QCOMPARE(chapters.previous(), QStringLiteral("Questions")); // Back to its start.
+        QCOMPARE(chapters.previous(), QStringLiteral("Hello"));
+
+        // The file's own chapters come first.
+        engine.setChapters({{QStringLiteral("One"), 0}, {QStringLiteral(""), 3000}});
+        QCOMPARE(chapters.chapterList().at(1).toMap().value(QStringLiteral("text")).toString(), QStringLiteral("Chapter 2"));
+        player.open(QUrl::fromLocalFile(dir.filePath(QStringLiteral("other.mkv"))));
+        engine.setChapters({});
+        QVERIFY(chapters.chapters().isEmpty());
+        QCOMPARE(chapters.current(), -1);
     }
 
     void keepsTheDisplayOnForPlayingVideosOnly()

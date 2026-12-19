@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Playback/AudioTypes.h"
+#include "Playback/Chapters.h"
 
 #include <QList>
 #include <QObject>
@@ -132,6 +133,8 @@ public:
     virtual double speed() const = 0;
     /// True while a video track is being shown. Cover art does not count.
     virtual bool hasVideo() const = 0;
+    /// Changes with chaptersChanged(). In order, the first starting at 0.
+    virtual QList<Chapter> chapters() const { return {}; }
     /// Changes all the time, so it has to be asked for.
     virtual StreamStats streamStats() const { return {}; }
 
@@ -144,6 +147,7 @@ signals:
     void titleChanged(const QString &title);
     void audioDevicesChanged();
     void tracksChanged();
+    void chaptersChanged();
     void subtitlesRejected();
     /// The item ended and the one from setNext() is playing now.
     void advanced();

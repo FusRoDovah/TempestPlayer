@@ -36,6 +36,7 @@ public:
     double speed() const override { return m_speed; }
     bool hasVideo() const override { return m_hasVideo; }
     StreamStats streamStats() const override;
+    QList<Chapter> chapters() const override { return m_chapters; }
 
 private:
     void processEvents();
@@ -54,6 +55,8 @@ private:
     void adjustEqualizer();
     void readAudioDevices(const mpv_node &list);
     void setTracks(const QList<MediaTrack> &tracks);
+    void readChapters(const mpv_node &list);
+    void setChapters(const QList<Chapter> &chapters);
 
     void command(const QList<QByteArray> &arguments, quint64 replyId = 0);
     void requestProperty(quint64 id, const char *name, mpv_format format);
@@ -74,6 +77,7 @@ private:
     bool m_hasVideo = false;
     QList<AudioDevice> m_audioDevices;
     QList<MediaTrack> m_tracks;
+    QList<Chapter> m_chapters;
 
     EqualizerGains m_equalizer{};
     bool m_hasEqualizer = false;    ///< mpv's filter exists, perhaps set to zero.

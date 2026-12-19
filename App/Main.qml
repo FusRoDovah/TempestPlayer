@@ -13,6 +13,7 @@ Window {
     required property TrackController tracks
     required property VideoController videos
     required property StreamController streams
+    required property ChapterController chapters
     required property YouTubeEngine youtube
 
     width: 1280
@@ -36,6 +37,7 @@ Window {
         tracks: window.tracks
         videos: window.videos
         streams: window.streams
+        chapters: window.chapters
         website: window.youtube.website
         fullscreen: window.visibility === Window.FullScreen
         onFullscreenRequested: fullscreen => {

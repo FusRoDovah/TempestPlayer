@@ -17,7 +17,7 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
 
-enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList, Title, RadioTitle };
+enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList, Title, RadioTitle, ChapterList };
 
 // Tells replies about the next item from those about the current one.
 constexpr quint64 kNextReply = quint64(1) << 63;
@@ -120,6 +120,7 @@ MpvPlaybackEngine::MpvPlaybackEngine(MpvHandle mpv, QObject *parent)
     mpv_observe_property(m_mpv.get(), VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
     mpv_observe_property(m_mpv.get(), AudioDevices, "audio-device-list", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv.get(), TrackList, "track-list", MPV_FORMAT_NODE);
+    mpv_observe_property(m_mpv.get(), ChapterList, "chapter-list", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv.get(), Title, "metadata/by-key/title", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv.get(), RadioTitle, "metadata/by-key/icy-title", MPV_FORMAT_STRING);
     mpv_request_log_messages(m_mpv.get(), "warn");
@@ -393,6 +394,7 @@ void MpvPlaybackEngine::handleFileLoaded()
     requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);
     requestProperty(VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
     requestProperty(TrackList, "track-list", MPV_FORMAT_NODE);
+    requestProperty(ChapterList, "chapter-list", MPV_FORMAT_NODE);
     if (!m_isLocal) {
         requestProperty(Title, "metadata/by-key/title", MPV_FORMAT_STRING);
         requestProperty(RadioTitle, "metadata/by-key/icy-title", MPV_FORMAT_STRING);
@@ -434,6 +436,10 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
     case RadioTitle:
         if (hasValue && !m_isLocal && m_startedEntry == m_expectedEntry)
             emit titleChanged(QString::fromUtf8(*static_cast<char **>(property.data)).trimmed());
+        break;
+    case ChapterList:
+        if (m_startedEntry == m_expectedEntry && m_loaded)
+            readChapters(hasValue ? *static_cast<mpv_node *>(property.data) : mpv_node{});
         break;
     case AudioDevices:
         if (hasValue)
@@ -500,6 +506,7 @@ void MpvPlaybackEngine::advance()
     m_seeking = false;
     setPosition(0);
     setDuration(-1);
+    setChapters({});
     emit advanced();
 }
 
@@ -524,6 +531,7 @@ void MpvPlaybackEngine::unload(PlaybackState state)
     setDuration(-1);
     setHasVideo(false);
     setTracks({});
+    setChapters({});
     setState(state);
 }
 
@@ -593,6 +601,37 @@ void MpvPlaybackEngine::setTracks(const QList<MediaTrack> &tracks)
         return;
     m_tracks = tracks;
     emit tracksChanged();
+}
+
+void MpvPlaybackEngine::readChapters(const mpv_node &list)
+{
+    QList<Chapter> chapters;
+    forEachMap(list, [&](const mpv_node &entry) {
+        const mpv_node *time = valueIn(entry, "time");
+        const qint64 startMs = time && time->format == MPV_FORMAT_DOUBLE ? qRound64(time->u.double_ * 1000) : 0;
+        chapters.append({textIn(entry, "title"), std::max<qint64>(0, startMs)});
+    });
+    if (!chapters.isEmpty()) {
+        chapters.first().startMs = 0; // Some files start the first a little late.
+    } else {
+        // Downloads often keep the description, which can list chapters.
+        for (const char *key : {"metadata/by-key/description", "metadata/by-key/synopsis", "metadata/by-key/comment"}) {
+            char *text = mpv_get_property_string(m_mpv.get(), key);
+            chapters = chaptersFromDescription(QString::fromUtf8(text));
+            mpv_free(text);
+            if (!chapters.isEmpty())
+                break;
+        }
+    }
+    setChapters(chapters);
+}
+
+void MpvPlaybackEngine::setChapters(const QList<Chapter> &chapters)
+{
+    if (chapters == m_chapters)
+        return;
+    m_chapters = chapters;
+    emit chaptersChanged();
 }
 
 void MpvPlaybackEngine::setHasVideo(bool hasVideo)

@@ -41,6 +41,7 @@ public:
     double speed() const override { return m_active->speed(); }
     bool hasVideo() const override { return m_active->hasVideo(); }
     StreamStats streamStats() const override { return m_active->streamStats(); }
+    QList<Chapter> chapters() const override { return m_active->chapters(); }
 
 private:
     void forward(IPlaybackEngine &engine);

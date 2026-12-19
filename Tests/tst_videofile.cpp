@@ -44,6 +44,21 @@ private slots:
         }
     }
 
+    void readsChapters()
+    {
+        MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
+        engine.load(fixture("chapters.mkv"));
+        QTRY_COMPARE(engine.chapters().size(), 3);
+        QCOMPARE(engine.chapters().at(1), (Chapter{QStringLiteral("The Battle"), 2000}));
+        engine.load(fixture("described.mkv")); // Only in the description.
+        QTRY_COMPARE(engine.chapters(), (QList<Chapter>{{QStringLiteral("Intro"), 0},
+                                                       {QStringLiteral("Part two"), 2000},
+                                                       {QStringLiteral("The end"), 4000}}));
+        engine.load(fixture("tracks.mkv"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QTRY_VERIFY(engine.chapters().isEmpty());
+    }
+
     void listsAndSwitchesTracks()
     {
         MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
