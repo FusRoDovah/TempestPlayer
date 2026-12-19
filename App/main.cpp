@@ -133,6 +133,7 @@ int main(int argc, char *argv[])
         .watcher = folderWatcher,
         .artworkUrl = [artwork](const QString &key) { return QUrl::fromLocalFile(artwork.pathFor(key)); },
         .videos = &videoProbe,
+        .settings = &settings,
     });
     PlaylistController playlists(stores);
     HistoryController history(stores);

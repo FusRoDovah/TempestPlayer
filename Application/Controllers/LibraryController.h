@@ -4,6 +4,7 @@
 #include "Library/ILibraryStore.h"
 #include "Library/IMediaFiles.h"
 #include "Library/IVideoFiles.h"
+#include "Settings/ISettingsStore.h"
 #include "Models/LibraryModels.h"
 
 #include <QTimer>
@@ -40,6 +41,8 @@ class LibraryController : public QObject {
     Q_PROPERTY(int scanTotal READ scanTotal NOTIFY scanChanged)
     Q_PROPERTY(int unreadableFiles READ unreadableFiles NOTIFY scanChanged)
     Q_PROPERTY(QString errorText READ errorText NOTIFY errorTextChanged)
+    /// How large the album, artist and genre cards are; 1 is the normal size.
+    Q_PROPERTY(double zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
 
 public:
     enum View { Artists, Albums, Genres, Tracks };
@@ -51,6 +54,7 @@ public:
         IFolderWatcher &watcher;
         std::function<QUrl(const QString &key)> artworkUrl;
         IVideoFiles *videos = nullptr; ///< Without it, videos are ignored.
+        ISettingsStore *settings = nullptr; ///< Keeps the card size.
     };
 
     /// The services must outlive the controller.
@@ -89,8 +93,13 @@ public:
     /// The ID of the listed track, or of all if the row is -1.
     Q_INVOKABLE QStringList trackIds(int row = -1) const;
     Q_INVOKABLE QUrl artworkUrl(const QString &key) const;
+    double zoom() const { return m_zoom; }
+    void setZoom(double zoom);
+    static constexpr double kSmallest = 0.5;
+    static constexpr double kLargest = 2.0;
 
 signals:
+    void zoomChanged();
     void viewChanged();
     void filterChanged();
     void formatsChanged();
@@ -115,6 +124,7 @@ private:
     std::optional<GroupKind> groupKind() const;
 
     Services m_services;
+    double m_zoom = 1.0;
     GroupListModel m_groups;
     TrackListModel m_tracks;
     View m_view = Albums;

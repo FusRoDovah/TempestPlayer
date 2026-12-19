@@ -18,6 +18,8 @@ LibraryController::LibraryController(Services services, QObject *parent)
     : QObject(parent), m_services(std::move(services))
 {
     connect(&m_services.runner, &StoreRunner::failed, this, &LibraryController::fail);
+    if (m_services.settings)
+        m_zoom = std::clamp(m_services.settings->value(QStringLiteral("library.zoom")).toDouble(1.0), kSmallest, kLargest);
 
     m_searchDelay.setSingleShot(true);
     m_searchDelay.setInterval(120ms);
@@ -166,6 +168,17 @@ QStringList LibraryController::trackIds(int row) const
             ids.append(m_tracks.items().at(i).id);
     }
     return ids;
+}
+
+void LibraryController::setZoom(double zoom)
+{
+    zoom = std::clamp(zoom, kSmallest, kLargest);
+    if (qFuzzyCompare(zoom, m_zoom))
+        return;
+    m_zoom = zoom;
+    if (m_services.settings)
+        m_services.settings->setValue(QStringLiteral("library.zoom"), zoom);
+    emit zoomChanged();
 }
 
 QUrl LibraryController::artworkUrl(const QString &key) const
