@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Library/StatsTypes.h"
 #include "Library/UserTypes.h"
 
 namespace tempest {
@@ -41,6 +42,8 @@ public:
     virtual void saveHistory(const HistoryItem &item) = 0;
     virtual void removeHistory(const QString &historyId) = 0;
     virtual void clearHistory() = 0;
+    /// What was played since then, with the given number of top items.
+    virtual ListeningStats listeningStats(qint64 sinceMs, int limit) = 0;
 
     /// Also works for videos outside the library, as long as the history
     /// remembers them.

@@ -34,6 +34,7 @@ public:
     void saveHistory(const HistoryItem &item) override;
     void removeHistory(const QString &historyId) override;
     void clearHistory() override;
+    ListeningStats listeningStats(qint64 sinceMs, int limit) override;
 
     VideoProgress videoProgress(const QString &path) override;
     void saveVideoPosition(const QString &path, qint64 positionMs, bool finished) override;

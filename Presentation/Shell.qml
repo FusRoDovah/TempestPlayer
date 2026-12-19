@@ -9,6 +9,7 @@ Item {
     required property LibraryController library
     required property PlaylistController playlists
     required property HistoryController history
+    required property StatsController stats
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
@@ -29,6 +30,7 @@ Item {
     /// Filled by the personal build with the Spotify page.
     property bool hasSpotify: false
     readonly property Item spotifyHost: spotifyArea
+    readonly property Item spotifyStatsHost: statsPage.spotifyHost
     readonly property Item videoHost: page === "video" ? videoPage.stage : hiddenHost
 
     signal fullscreenRequested(bool fullscreen)
@@ -163,6 +165,14 @@ Item {
         anchors.fill: pageArea
         history: root.history
         confirmDialog: confirmDialog
+    }
+    StatsPage {
+        id: statsPage
+        visible: root.page === "stats"
+        anchors.fill: pageArea
+        stats: root.stats
+        library: root.library
+        hasSpotify: root.hasSpotify
     }
     QueuePage {
         visible: root.page === "queue"

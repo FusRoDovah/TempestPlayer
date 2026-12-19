@@ -17,112 +17,127 @@ Rectangle {
         color: Theme.outlineVariant
     }
 
-    Column {
-        anchors { fill: parent; margins: Theme.md }
-        spacing: Theme.lg
+    // Scrolls if the window is too low for all entries.
+    Flickable {
+        anchors.fill: parent
+        contentHeight: entries.height + 2 * Theme.md
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-        Row {
-            x: Theme.xs
-            spacing: Theme.sm
+        Column {
+            id: entries
+            x: Theme.md; y: Theme.md
+            width: root.width - 2 * Theme.md
+            spacing: Theme.lg
 
-            Rectangle {
-                width: 36; height: 36
-                radius: Theme.radiusLarge
-                color: Theme.surfaceHigh
-                border.color: Theme.accent
-                Image {
-                    anchors.centerIn: parent
-                    width: 20; height: 20
-                    sourceSize: Qt.size(40, 40)
-                    source: "Images/logo.svg"
+            Row {
+                x: Theme.xs
+                spacing: Theme.sm
+
+                Rectangle {
+                    width: 36; height: 36
+                    radius: Theme.radiusLarge
+                    color: Theme.surfaceHigh
+                    border.color: Theme.accent
+                    Image {
+                        anchors.centerIn: parent
+                        width: 20; height: 20
+                        sourceSize: Qt.size(40, 40)
+                        source: "Images/logo.svg"
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        text: "TempestPlayer"
+                        font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Text {
+                        text: "WINDOWS v" + Qt.application.version
+                        font { family: Theme.mono; pixelSize: 11 }
+                        color: Theme.accent
+                    }
                 }
             }
+
             Column {
-                anchors.verticalCenter: parent.verticalCenter
-                Text {
-                    text: "TempestPlayer"
-                    font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
-                    color: Theme.text
+                width: parent.width
+                spacing: Theme.xs
+
+                NavItem {
+                    text: qsTr("Home"); icon.name: "home"
+                    current: root.page === "home"
+                    onClicked: root.pageRequested("home")
                 }
-                Text {
-                    text: "WINDOWS v" + Qt.application.version
-                    font { family: Theme.mono; pixelSize: 11 }
-                    color: Theme.accent
+                NavItem {
+                    text: qsTr("Music"); icon.name: "library_music"
+                    current: root.page === "music"
+                    onClicked: root.pageRequested("music")
+                }
+                NavItem {
+                    text: qsTr("Videos"); icon.name: "movie"
+                    current: root.page === "videos"
+                    onClicked: root.pageRequested("videos")
+                }
+                NavItem { text: qsTr("Anime"); icon.name: "auto_awesome"; enabled: false }
+                NavItem {
+                    text: qsTr("Playlists"); icon.name: "playlist_play"
+                    current: root.page === "playlists"
+                    onClicked: root.pageRequested("playlists")
+                }
+                NavItem {
+                    text: qsTr("History"); icon.name: "history"
+                    current: root.page === "history"
+                    onClicked: root.pageRequested("history")
+                }
+                NavItem {
+                    text: qsTr("Statistics"); icon.name: "bar_chart"
+                    current: root.page === "stats"
+                    onClicked: root.pageRequested("stats")
+                }
+                NavItem {
+                    visible: root.hasSpotify
+                    text: qsTr("Spotify"); icon.name: "graphic_eq"
+                    current: root.page === "spotify"
+                    onClicked: root.pageRequested("spotify")
+                }
+                NavItem {
+                    text: qsTr("Settings"); icon.name: "settings"
+                    current: root.page === "settings"
+                    onClicked: root.pageRequested("settings")
                 }
             }
-        }
 
-        Column {
-            width: parent.width
-            spacing: Theme.xs
+            Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
 
-            NavItem {
-                text: qsTr("Home"); icon.name: "home"
-                current: root.page === "home"
-                onClicked: root.pageRequested("home")
-            }
-            NavItem {
-                text: qsTr("Music"); icon.name: "library_music"
-                current: root.page === "music"
-                onClicked: root.pageRequested("music")
-            }
-            NavItem {
-                text: qsTr("Videos"); icon.name: "movie"
-                current: root.page === "videos"
-                onClicked: root.pageRequested("videos")
-            }
-            NavItem { text: qsTr("Anime"); icon.name: "auto_awesome"; enabled: false }
-            NavItem {
-                text: qsTr("Playlists"); icon.name: "playlist_play"
-                current: root.page === "playlists"
-                onClicked: root.pageRequested("playlists")
-            }
-            NavItem {
-                text: qsTr("History"); icon.name: "history"
-                current: root.page === "history"
-                onClicked: root.pageRequested("history")
-            }
-            NavItem {
-                visible: root.hasSpotify
-                text: qsTr("Spotify"); icon.name: "graphic_eq"
-                current: root.page === "spotify"
-                onClicked: root.pageRequested("spotify")
-            }
-            NavItem {
-                text: qsTr("Settings"); icon.name: "settings"
-                current: root.page === "settings"
-                onClicked: root.pageRequested("settings")
-            }
-        }
+            Column {
+                width: parent.width
+                spacing: Theme.xs
 
-        Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
-
-        Column {
-            width: parent.width
-            spacing: Theme.xs
-
-            Text {
-                x: Theme.md
-                text: qsTr("TOOLS & PLAYBACK")
-                font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.4 }
-                color: Theme.outline
-            }
-            NavItem {
-                compact: true; text: qsTr("Open URL"); icon.name: "link"
-                current: root.page === "url"
-                onClicked: root.pageRequested("url")
-            }
-            NavItem {
-                compact: true
-                text: qsTr("Play Queue"); icon.name: "queue_music"
-                current: root.page === "queue"
-                onClicked: root.pageRequested("queue")
-            }
-            NavItem {
-                compact: true
-                text: qsTr("Video Stage"); icon.name: "smart_display"
-                enabled: root.hasVideo
-                onClicked: root.pageRequested("video")
+                Text {
+                    x: Theme.md
+                    text: qsTr("TOOLS & PLAYBACK")
+                    font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.4 }
+                    color: Theme.outline
+                }
+                NavItem {
+                    compact: true; text: qsTr("Open URL"); icon.name: "link"
+                    current: root.page === "url"
+                    onClicked: root.pageRequested("url")
+                }
+                NavItem {
+                    compact: true
+                    text: qsTr("Play Queue"); icon.name: "queue_music"
+                    current: root.page === "queue"
+                    onClicked: root.pageRequested("queue")
+                }
+                NavItem {
+                    compact: true
+                    text: qsTr("Video Stage"); icon.name: "smart_display"
+                    enabled: root.hasVideo
+                    onClicked: root.pageRequested("video")
+                }
             }
         }
     }

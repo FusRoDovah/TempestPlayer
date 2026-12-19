@@ -9,6 +9,7 @@ Window {
     required property LibraryController library
     required property PlaylistController playlists
     required property HistoryController history
+    required property StatsController stats
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
@@ -36,6 +37,7 @@ Window {
         library: window.library
         playlists: window.playlists
         history: window.history
+        stats: window.stats
         audio: window.audio
         tracks: window.tracks
         videos: window.videos
@@ -82,6 +84,25 @@ Window {
             if (window.spotify !== null)
                 setSource(Qt.resolvedUrl("SpotifyPage.qml"), { spotify: window.spotify, player: window.player });
         }
+    }
+    Loader {
+        id: spotifyStats
+        parent: shell.spotifyStatsHost
+        anchors.fill: parent
+        Component.onCompleted: {
+            if (window.spotify !== null)
+                setSource(Qt.resolvedUrl("SpotifyStats.qml"), { spotify: window.spotify });
+        }
+    }
+    Connections {
+        target: spotifyStats.item
+        ignoreUnknownSignals: true
+        function onSignInRequested() { shell.page = "spotify"; }
+    }
+    Connections {
+        target: window.spotify
+        ignoreUnknownSignals: true
+        function onArtistOpened() { shell.page = "spotify"; }
     }
     VideoSurface {
         objectName: "videoSurface"

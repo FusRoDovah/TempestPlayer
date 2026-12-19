@@ -8,6 +8,9 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include <functional>
+#include <optional>
+
 namespace tempest {
 
 class SpotifyApi;
@@ -63,6 +66,9 @@ class SpotifyController : public QObject {
     Q_PROPERTY(Section section READ section WRITE setSection NOTIFY sectionChanged)
     Q_PROPERTY(Range range READ range WRITE setRange NOTIFY rangeChanged)
     Q_PROPERTY(SpotifyItemModel *items READ items CONSTANT)
+    /// Spotify's top lists for the range, whatever section is shown.
+    Q_PROPERTY(QVariantList topSongs READ topSongs NOTIFY topsChanged)
+    Q_PROPERTY(QVariantList topArtists READ topArtists NOTIFY topsChanged)
     Q_PROPERTY(QString heading READ heading NOTIFY viewChanged)
     Q_PROPERTY(QString headingLink READ headingLink NOTIFY viewChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
@@ -104,6 +110,12 @@ public:
     /// Plays a song, or opens an album, playlist or artist.
     Q_INVOKABLE void activate(int row);
     Q_INVOKABLE void back();
+    Q_INVOKABLE void loadTops();
+    Q_INVOKABLE void playTop(int row);
+    /// Opens the artist in the Top Artists section.
+    Q_INVOKABLE void openTopArtist(int row);
+    QVariantList topSongs() const { return listOf(TopTracks); }
+    QVariantList topArtists() const { return listOf(TopArtists); }
     Q_INVOKABLE void openInSpotify(int row);
     Q_INVOKABLE void openHeadingInSpotify();
     Q_INVOKABLE void refreshDevices();
@@ -121,6 +133,8 @@ signals:
     void rangeChanged();
     void viewChanged();
     void loadingChanged();
+    void topsChanged();
+    void artistOpened();
     void problemChanged();
     void devicesChanged();
     void playRequested(const QList<tempest::TrackItem> &tracks, int index);
@@ -134,13 +148,17 @@ private:
     };
 
     void loadSection();
+    /// Answers at once if the list is known already.
+    void load(Section section, std::function<void(const QList<SpotifyItem> &)> done);
+    void playItems(const QList<SpotifyItem> &items, int row);
+    QVariantList listOf(Section section) const;
     void loadUser();
     void openView(const QString &heading, const QString &link, const QString &path, const QString &listKey,
                   const QString &wrapper, const QString &artworkFallback, SpotifyItem::Kind kind = SpotifyItem::Track);
     void fetch(const QString &path, const QString &listKey, int limit, std::function<void(const QJsonArray &)> done);
     void show(const QList<SpotifyItem> &items);
     void setProblem(const QString &text);
-    QString sectionKey() const;
+    QString sectionKey(Section section) const;
 
     SpotifyAuth &m_auth;
     SpotifyApi &m_api;
@@ -155,6 +173,7 @@ private:
     QVariantList m_devices;
     QString m_deviceId;
     int m_loading = 0;
+    bool m_topsWanted = false;
     int m_generation = 0; ///< Answers for an older view are dropped.
 };
 

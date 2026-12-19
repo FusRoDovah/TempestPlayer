@@ -4,6 +4,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
@@ -36,6 +37,7 @@ private slots:
         LibraryController library(services.services());
         PlaylistController playlists(services.runner);
         HistoryController history(services.runner);
+        StatsController stats(services.runner);
         VideoController videos(services.runner);
         StreamController streams(engine, player);
         ChapterController chapters(engine, player);
@@ -58,6 +60,7 @@ private slots:
              {QStringLiteral("library"), QVariant::fromValue(&library)},
              {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
              {QStringLiteral("history"), QVariant::fromValue(&history)},
+             {QStringLiteral("stats"), QVariant::fromValue(&stats)},
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
@@ -74,9 +77,21 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         QCOMPARE(shell->property("page").toString(), QStringLiteral("home"));
 
+        // Something for the statistics to show.
+        services.runner.write([](IStore &store) {
+            for (const MediaKind kind : {MediaKind::Music, MediaKind::Video}) {
+                HistoryItem item;
+                item.id = QString::number(int(kind));
+                item.title = QStringLiteral("Played");
+                item.kind = kind;
+                item.startedAtMs = QDateTime::currentMSecsSinceEpoch();
+                item.playedMs = 90 * 60'000;
+                store.user().saveHistory(item);
+            }
+        });
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "playlists", "nowplaying", "videos", "url", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "url", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -88,6 +103,7 @@ private slots:
         };
         QTRY_VERIFY(library.isReady());
         visitAll();
+        QTRY_COMPARE(stats.musicMs(), 90.0 * 60'000);
         library.addFolder(QUrl::fromLocalFile(QStringLiteral(TEMPEST_FIXTURES "/Music")));
         QTRY_VERIFY(library.trackTotal() > 0);
         visitAll();

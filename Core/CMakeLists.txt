@@ -8,6 +8,7 @@ tempest_add_layer(tempest_core
     Library/IUserStore.h
     Library/IVideoFiles.h
     Library/LibraryTypes.h
+    Library/StatsTypes.h
     Library/UserTypes.h
     Models/EntityId.cpp
     Models/EntityId.h

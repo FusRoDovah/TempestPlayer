@@ -47,6 +47,15 @@ QtObject {
     readonly property FontLoader monoBoldFont: FontLoader { source: "Fonts/SpaceMono-Bold.ttf" }
     readonly property FontLoader iconFont: FontLoader { source: "Fonts/MaterialSymbolsOutlined.ttf" }
 
+    /// 11520000 becomes "3 h 12 min".
+    function formatDuration(milliseconds: real): string {
+        const minutes = Math.floor(milliseconds / 60000);
+        if (minutes < 1)
+            return milliseconds > 0 ? qsTr("under 1 min") : qsTr("0 min");
+        const hours = Math.floor(minutes / 60);
+        return hours === 0 ? qsTr("%1 min").arg(minutes) : qsTr("%1 h %2 min").arg(hours).arg(minutes % 60);
+    }
+
     /// 83000 becomes "01:23"; unknown durations become "--:--".
     function formatTime(milliseconds: real): string {
         if (milliseconds < 0)

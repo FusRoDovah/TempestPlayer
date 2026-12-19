@@ -170,8 +170,10 @@ void SpotifyController::setRange(Range range)
         return;
     m_range = range;
     emit rangeChanged();
-    if (m_section == TopTracks || m_section == TopArtists)
+    if ((m_section == TopTracks || m_section == TopArtists) && m_stack.isEmpty())
         loadSection();
+    if (m_topsWanted)
+        loadTops();
 }
 
 void SpotifyController::setDeviceId(const QString &deviceId)
@@ -231,29 +233,37 @@ void SpotifyController::refreshDevices()
     });
 }
 
-QString SpotifyController::sectionKey() const
+QString SpotifyController::sectionKey(Section section) const
 {
-    const bool ranked = m_section == TopTracks || m_section == TopArtists;
-    return QString::number(int(m_section)) + (ranked ? u'/' + QString::number(int(m_range)) : QString());
+    const bool ranked = section == TopTracks || section == TopArtists;
+    return QString::number(int(section)) + (ranked ? u'/' + QString::number(int(m_range)) : QString());
 }
 
 void SpotifyController::loadSection()
 {
     if (!signedIn())
         return;
-    const QString key = sectionKey();
-    if (const auto cached = m_cache.constFind(key); cached != m_cache.cend())
-        return show(*cached);
-    m_items.setItems({});
     const int generation = ++m_generation;
-    const auto keep = [this, key, generation](QList<SpotifyItem> items) {
-        m_cache.insert(key, items);
+    if (!m_cache.contains(sectionKey(m_section)))
+        m_items.setItems({});
+    load(m_section, [this, generation](const QList<SpotifyItem> &items) {
         if (generation == m_generation)
             show(items);
+    });
+}
+
+void SpotifyController::load(Section section, std::function<void(const QList<SpotifyItem> &)> done)
+{
+    const QString key = sectionKey(section);
+    if (m_cache.contains(key))
+        return done(m_cache.value(key));
+    const auto keep = [this, key, done = std::move(done)](const QList<SpotifyItem> &items) {
+        m_cache.insert(key, items);
+        done(items);
     };
     static const char *ranges[] = {"short_term", "medium_term", "long_term"};
     const QString range = QString::fromLatin1(ranges[int(m_range)]);
-    switch (m_section) {
+    switch (section) {
     case Liked:
         return fetch(QStringLiteral("me/tracks?limit=50"), {}, kMostSongs, [keep](const QJsonArray &rows) {
             QList<SpotifyItem> items;
@@ -342,26 +352,8 @@ void SpotifyController::activate(int row)
         return;
     const SpotifyItem item = m_items.items().at(row);
     switch (item.kind) {
-    case SpotifyItem::Track: {
-        QList<TrackItem> tracks;
-        int index = 0;
-        for (const SpotifyItem &each : m_items.items()) {
-            if (each.kind != SpotifyItem::Track)
-                continue;
-            if (&each == &m_items.items().at(row))
-                index = int(tracks.size());
-            tracks.append({.id = {},
-                           .title = each.title,
-                           .artist = each.artist,
-                           .album = each.album,
-                           .path = each.uri,
-                           .codec = QStringLiteral("Spotify"),
-                           .artworkKey = each.artworkUrl,
-                           .durationMs = each.durationMs});
-        }
-        emit playRequested(tracks, index);
-        return;
-    }
+    case SpotifyItem::Track:
+        return playItems(m_items.items(), row);
     case SpotifyItem::Album:
         return openView(item.title, item.link, QStringLiteral("albums/%1/tracks?limit=50").arg(item.id), {}, {},
                         item.artworkUrl);
@@ -375,6 +367,67 @@ void SpotifyController::activate(int row)
     }
 }
 
+void SpotifyController::playItems(const QList<SpotifyItem> &items, int row)
+{
+    QList<TrackItem> tracks;
+    int index = 0;
+    for (int i = 0; i < items.size(); ++i) {
+        const SpotifyItem &item = items.at(i);
+        if (item.kind != SpotifyItem::Track)
+            continue;
+        if (i == row)
+            index = int(tracks.size());
+        tracks.append({.id = {},
+                       .title = item.title,
+                       .artist = item.artist,
+                       .album = item.album,
+                       .path = item.uri,
+                       .codec = QStringLiteral("Spotify"),
+                       .artworkKey = item.artworkUrl,
+                       .durationMs = item.durationMs});
+    }
+    emit playRequested(tracks, index);
+}
+
+void SpotifyController::loadTops()
+{
+    m_topsWanted = true;
+    emit topsChanged();
+    if (!signedIn())
+        return;
+    for (const Section section : {TopTracks, TopArtists})
+        load(section, [this](const QList<SpotifyItem> &) { emit topsChanged(); });
+}
+
+QVariantList SpotifyController::listOf(Section section) const
+{
+    QVariantList list;
+    const QList<SpotifyItem> items = m_cache.value(sectionKey(section));
+    for (const SpotifyItem &item : items) {
+        list.append(QVariantMap{{QStringLiteral("title"), item.title},
+                                {QStringLiteral("subtitle"), item.kind == SpotifyItem::Track ? item.subtitle : QString()},
+                                {QStringLiteral("artwork"), QUrl(item.artworkUrl)},
+                                {QStringLiteral("value"), QString()}});
+    }
+    return list;
+}
+
+void SpotifyController::playTop(int row)
+{
+    const QList<SpotifyItem> songs = m_cache.value(sectionKey(TopTracks));
+    if (row >= 0 && row < songs.size())
+        playItems(songs, row);
+}
+
+void SpotifyController::openTopArtist(int row)
+{
+    if (!m_cache.contains(sectionKey(TopArtists)))
+        return;
+    setSection(TopArtists); // Known already, so it is shown at once.
+    activate(row);
+    emit artistOpened();
+}
+
 void SpotifyController::openView(const QString &heading, const QString &link, const QString &path,
                                  const QString &listKey, const QString &wrapper, const QString &artworkFallback,
                                  SpotifyItem::Kind kind)
@@ -382,7 +435,7 @@ void SpotifyController::openView(const QString &heading, const QString &link, co
     if (!m_stack.isEmpty())
         m_stack.last().items = m_items.items();
     else
-        m_cache.insert(sectionKey(), m_items.items());
+        m_cache.insert(sectionKey(m_section), m_items.items());
     m_stack.append({heading, link, {}});
     emit viewChanged();
     m_items.setItems({});

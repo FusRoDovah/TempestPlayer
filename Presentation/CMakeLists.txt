@@ -31,6 +31,7 @@ qt_add_qml_module(tempest_presentation
         PlaylistsPage.qml
         ProgressLine.qml
         QueuePage.qml
+        RankedList.qml
         RepeatButton.qml
         Scroller.qml
         SearchField.qml
@@ -44,6 +45,8 @@ qt_add_qml_module(tempest_presentation
         Sidebar.qml
         SpeedBox.qml
         SquareButton.qml
+        StatsChart.qml
+        StatsPage.qml
         TabStrip.qml
         Theme.qml
         Toast.qml

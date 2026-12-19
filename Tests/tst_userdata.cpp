@@ -1,6 +1,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/StatsController.h"
 #include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
 #include "Migrator.h"
@@ -216,6 +217,101 @@ private slots:
         history.setFilter(HistoryController::All);
         QTRY_COMPARE(history.items()->rowCount(), 0);
         QTRY_VERIFY(store.user().history({}, 10).isEmpty());
+    }
+
+    void countsWhatWasPlayed()
+    {
+        const QStringList ids = addTracks(QStringLiteral("ab"));
+        const QDateTime now = QDateTime::currentDateTime();
+        {
+            SqliteStore store(database());
+            TrackMetadata duet{.title = QStringLiteral("d"), .artists = {QStringLiteral("Rimuru"), QStringLiteral("Shion")}};
+            duet.codec = QStringLiteral("FLAC");
+            duet.durationMs = 10'000;
+            store.library().transaction([&] { store.library().saveTrack({filePath(u'd'), 1, 1}, "d", duet, {}, {}); });
+            QString duetId;
+            for (const TrackItem &track : store.library().tracks({})) {
+                if (track.title == u"d")
+                    duetId = track.id;
+            }
+            int next = 0;
+            const auto play = [&](const QString &trackId, const QString &path, MediaKind kind, int seconds, int daysAgo,
+                                  bool completed = false) {
+                HistoryItem item;
+                item.id = QString::number(++next);
+                item.trackId = trackId;
+                item.path = path;
+                item.title = path;
+                item.kind = kind;
+                item.startedAtMs = now.addDays(-daysAgo).toMSecsSinceEpoch();
+                item.playedMs = qint64(seconds) * 1000;
+                item.completed = completed;
+                store.user().saveHistory(item);
+            };
+            play(ids.at(0), {}, MediaKind::Music, 60, 0);
+            play(ids.at(1), {}, MediaKind::Music, 40, 0);
+            play(ids.at(1), {}, MediaKind::Music, 10, 1, true); // Short, but to its end.
+            play(ids.at(0), {}, MediaKind::Music, 10, 1); // Skipped: time, but no play.
+            play(duetId, {}, MediaKind::Music, 30, 2);
+            play(ids.at(0), {}, MediaKind::Music, 100, 10);
+            play({}, QStringLiteral("C:/a.mkv"), MediaKind::Video, 500, 3);
+            play({}, QStringLiteral("https://www.youtube.com/watch?v=x"), MediaKind::Video, 70, 3);
+        }
+        StoreRunner runner(opener());
+        StatsController stats(runner);
+        QSignalSpy changed(&stats, &StatsController::changed);
+        stats.setRange(StatsController::Week);
+        QTest::qWait(50);
+        QCOMPARE(changed.count(), 0); // Not while nobody looks.
+        stats.setActive(true);
+        QTRY_COMPARE(changed.count(), 1);
+        QCOMPARE(stats.musicMs(), 150'000.0);
+        QCOMPARE(stats.videoMs(), 500'000.0);
+        QCOMPARE(stats.youTubeMs(), 70'000.0);
+        const auto list = [](const QVariantList &items) {
+            QStringList texts;
+            for (const QVariant &item : items) {
+                const QVariantMap map = item.toMap();
+                texts.append(map.value(QStringLiteral("title")).toString() + u' ' + map.value(QStringLiteral("plays")).toString());
+            }
+            return texts.join(u'|');
+        };
+        QCOMPARE(list(stats.tracks()), QStringLiteral("b 2|a 1|d 1"));
+        QCOMPARE(list(stats.artists()), QStringLiteral("Rimuru 4|Shion 1"));
+        QCOMPARE(list(stats.albums()), QStringLiteral("Album b 2|Album a 1"));
+        QCOMPARE(list(stats.videos()), QStringLiteral("C:/a.mkv 1|https://www.youtube.com/watch?v=x 1"));
+        QCOMPARE(stats.bars().size(), 7);
+        QCOMPARE(stats.bars().at(6).toMap().value(QStringLiteral("music")).toDouble(), 100'000.0);
+        QCOMPARE(stats.bars().at(3).toMap().value(QStringLiteral("youTube")).toDouble(), 70'000.0);
+
+        stats.setRange(StatsController::AllTime);
+        QTRY_COMPARE(stats.musicMs(), 250'000.0);
+        QCOMPARE(stats.bars().size(), 12);
+
+        QSignalSpy play(&stats, &StatsController::playRequested);
+        const QString second = stats.tracks().at(1).toMap().value(QStringLiteral("title")).toString();
+        stats.playTrack(1);
+        QTRY_COMPARE(play.count(), 1);
+        const auto queue = play.constFirst().at(0).value<QList<TrackItem>>();
+        QCOMPARE(queue.size(), 3);
+        QCOMPARE(queue.at(play.constFirst().at(1).toInt()).title, second);
+    }
+
+    void dividesTimeIntoBars()
+    {
+        const QDate today(2026, 3, 15);
+        QCOMPARE(StatsController::barsFor(StatsController::Month, today).size(), 30);
+        QCOMPARE(StatsController::barsFor(StatsController::Year, today).constFirst().start, QDate(2025, 4, 1));
+        QCOMPARE(StatsController::barsFor(StatsController::AllTime, today).size(), 12);
+        QCOMPARE(StatsController::barsFor(StatsController::AllTime, today, QDate(2024, 12, 31)).size(), 16);
+        QList<StatsController::Bar> years = StatsController::barsFor(StatsController::AllTime, today, QDate(2023, 6, 1));
+        QCOMPARE(years.size(), 4);
+        const auto at = [](QDate day, QTime time) { return QDateTime(day, time).toMSecsSinceEpoch(); };
+        StatsController::fill(years, {{at(QDate(2023, 12, 31), QTime(23, 59)), 5, PlaySource::Music},
+                                      {at(QDate(2024, 1, 1), QTime(0, 0)), 7, PlaySource::Video},
+                                      {at(QDate(2020, 1, 1), QTime(0, 0)), 9, PlaySource::Music}}); // Too old.
+        QCOMPARE(years.at(0).ms[0], qint64(5));
+        QCOMPARE(years.at(1).ms[1], qint64(7));
     }
 
     void continuesVideos()

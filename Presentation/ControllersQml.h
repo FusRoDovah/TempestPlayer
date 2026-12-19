@@ -7,6 +7,7 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
@@ -33,6 +34,13 @@ struct VideoControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::VideoController)
     QML_NAMED_ELEMENT(VideoController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct StatsControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::StatsController)
+    QML_NAMED_ELEMENT(StatsController)
     QML_UNCREATABLE("Provided by the application")
 };
 

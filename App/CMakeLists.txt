@@ -6,7 +6,7 @@ endif()
 
 set(TEMPEST_APP_QML Main.qml YouTubeView.qml)
 if(TEMPEST_WITH_SPOTIFY)
-    list(APPEND TEMPEST_APP_QML SpotifyPage.qml)
+    list(APPEND TEMPEST_APP_QML SpotifyPage.qml SpotifyStats.qml)
 endif()
 qt_add_qml_module(tempest_player
     URI Tempest.App

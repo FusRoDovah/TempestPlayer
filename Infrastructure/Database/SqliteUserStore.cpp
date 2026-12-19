@@ -390,6 +390,62 @@ void SqliteUserStore::clearHistory()
     transaction.commit();
 }
 
+ListeningStats SqliteUserStore::listeningStats(qint64 sinceMs, int limit)
+{
+    ListeningStats stats;
+    Statement plays = m_db.prepare(QStringLiteral(
+        "SELECT started_at, played_ms, media_kind, ifnull(path, '') LIKE 'https://%' FROM playback_history "
+        "WHERE deleted_at IS NULL AND started_at >= ? ORDER BY started_at"));
+    plays.bind(1, sinceMs);
+    while (plays.step()) {
+        stats.plays.append({.startedAtMs = plays.integer(0), .playedMs = plays.integer(1),
+                            .source = plays.integer(3)            ? PlaySource::YouTube
+                                      : plays.text(2) == u"video" ? PlaySource::Video
+                                                                  : PlaySource::Music});
+    }
+
+    // Skipping through songs does not make them favorites.
+    const QString counted = QStringLiteral("sum(h.completed OR h.played_ms >= 30000)");
+    const QString time = QStringLiteral("sum(h.played_ms)");
+    const QString period = QStringLiteral("h.deleted_at IS NULL AND h.started_at >= ?1 ");
+    const QString cover = QStringLiteral(
+        "LEFT JOIN entity_artwork ea ON ea.entity_id = h.entity_id AND ea.role = 'cover' "
+        "LEFT JOIN artwork a ON a.id = ea.artwork_id ");
+    const auto read = [&](const QString &sql) {
+        QList<RankedItem> items;
+        Statement rows = m_db.prepare(sql + QStringLiteral(" LIMIT ?2"));
+        rows.bind(1, sinceMs).bind(2, qint64(limit));
+        while (rows.step()) {
+            items.append({.trackId = rows.text(0), .title = rows.text(1), .subtitle = rows.text(2),
+                          .artworkKey = rows.text(3), .plays = int(rows.integer(4)), .playedMs = rows.integer(5)});
+        }
+        return items;
+    };
+    stats.tracks = read(QStringLiteral(
+        "SELECT t.id, coalesce(t.title, h.title_snapshot), coalesce(t.artist_text, h.subtitle_snapshot), min(a.cache_key), "
+        "  %1 AS plays, %2 AS time FROM playback_history h LEFT JOIN tracks t ON t.id = h.entity_id %3"
+        "WHERE %4 AND h.media_kind = 'music' "
+        "GROUP BY coalesce(h.entity_id, h.path, h.title_snapshot || char(10) || ifnull(h.subtitle_snapshot, '')) "
+        "HAVING plays > 0 ORDER BY plays DESC, time DESC, 2").arg(counted, time, cover, period));
+    stats.artists = read(QStringLiteral(
+        "SELECT NULL, ar.name, NULL, NULL, %1 AS plays, %2 AS time FROM playback_history h "
+        "JOIN track_artists x ON x.track_id = h.entity_id JOIN artists ar ON ar.id = x.artist_id "
+        "WHERE %3 AND h.media_kind = 'music' GROUP BY ar.id HAVING plays > 0 ORDER BY plays DESC, time DESC, 2")
+        .arg(counted, time, period));
+    stats.albums = read(QStringLiteral(
+        "SELECT NULL, al.title, ar.name, min(a.cache_key), %1 AS plays, %2 AS time FROM playback_history h "
+        "JOIN tracks t ON t.id = h.entity_id JOIN albums al ON al.id = t.album_id "
+        "LEFT JOIN artists ar ON ar.id = al.album_artist_id %3"
+        "WHERE %4 AND h.media_kind = 'music' GROUP BY al.id HAVING plays > 0 ORDER BY plays DESC, time DESC, 2")
+        .arg(counted, time, cover, period));
+    stats.videos = read(QStringLiteral(
+        "SELECT NULL, h.title_snapshot, iif(h.path LIKE 'https://%', 'YouTube', NULL), min(a.cache_key), "
+        "  %1 AS plays, %2 AS time FROM playback_history h %3"
+        "WHERE %4 AND h.media_kind = 'video' GROUP BY coalesce(h.entity_id, h.path, h.title_snapshot) "
+        "HAVING plays > 0 ORDER BY time DESC, plays DESC, 2").arg(counted, time, cover, period));
+    return stats;
+}
+
 QString SqliteUserStore::videoId(const QString &path)
 {
     Statement row = m_db.prepare(QStringLiteral(

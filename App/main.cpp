@@ -5,6 +5,7 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
@@ -138,6 +139,7 @@ int main(int argc, char *argv[])
     });
     PlaylistController playlists(stores);
     HistoryController history(stores);
+    StatsController stats(stores);
     VideoController videos(stores);
     QueueKeeper queueKeeper(player, stores, settings);
     DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
@@ -160,6 +162,8 @@ int main(int argc, char *argv[])
     QObject::connect(&player, &PlaybackController::mediaChanged, &videos, [&] { videos.setCurrent(player.source()); });
     QObject::connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
+    QObject::connect(&recorder, &HistoryRecorder::recorded, &stats, &StatsController::reload);
+    QObject::connect(&stats, &StatsController::playRequested, &player, &PlaybackController::playTracks);
 #ifdef TEMPEST_WITH_SPOTIFY
     SpotifyController spotify(spotifyAuth, spotifyApi, spotifyEngine);
     QObject::connect(&spotify, &SpotifyController::playRequested, &player, &PlaybackController::playTracks);
@@ -179,6 +183,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("library"), QVariant::fromValue(&library)},
                                  {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
                                  {QStringLiteral("history"), QVariant::fromValue(&history)},
+                                 {QStringLiteral("stats"), QVariant::fromValue(&stats)},
                                  {QStringLiteral("audio"), QVariant::fromValue(&audio)},
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
