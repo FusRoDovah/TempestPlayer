@@ -168,6 +168,13 @@ Item {
                         color: Theme.textMuted
                     }
                 }
+                ActionButton {
+                    // Some owners allow their videos only on YouTube's website.
+                    visible: /^https:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//.test(root.streams.failedAddress)
+                    text: qsTr("Open on YouTube")
+                    icon.name: "open_in_new"
+                    onClicked: Qt.openUrlExternally(root.streams.failedAddress)
+                }
                 ActionButton { text: qsTr("Retry"); icon.name: "refresh"; onClicked: root.streams.retry() }
             }
         }

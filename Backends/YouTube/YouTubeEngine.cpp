@@ -198,6 +198,7 @@ void YouTubeEngine::follow(const QJsonObject &report)
             return;
     }
     if (const QJsonValue error = report[u"error"]; !error.isUndefined()) {
+        qWarning("YouTube refused to play: error %d", error.toInt());
         switch (error.toInt()) {
         case 2:
         case 100:

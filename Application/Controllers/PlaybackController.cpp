@@ -345,7 +345,7 @@ QString PlaybackController::describe(const PlaybackError &error) const
         return isFile ? tr("This file no longer exists.") : tr("There is nothing at this address.");
     case PlaybackErrorKind::AccessDenied:
         return isFile      ? tr("TempestPlayer is not allowed to open this file.")
-               : isYouTube ? tr("This video does not exist or may only be watched on YouTube itself.")
+               : isYouTube ? tr("The owner allows this video only on YouTube itself.")
                            : tr("The server refuses access to this address.");
     case PlaybackErrorKind::UnsupportedFormat:
         return isFile ? tr("This file is damaged or not a supported format.")
