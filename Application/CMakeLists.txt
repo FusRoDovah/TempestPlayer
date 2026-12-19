@@ -9,6 +9,8 @@ tempest_add_layer(tempest_application
     Controllers/PlaybackController.h
     Controllers/PlaylistController.cpp
     Controllers/PlaylistController.h
+    Controllers/StreamController.cpp
+    Controllers/StreamController.h
     Controllers/TrackController.cpp
     Controllers/TrackController.h
     Controllers/VideoController.cpp
@@ -27,6 +29,8 @@ tempest_add_layer(tempest_application
     Services/MediaControlsLink.cpp
     Services/MediaControlsLink.h
     Services/M3uFile.h
+    Services/PlaybackSwitch.cpp
+    Services/PlaybackSwitch.h
     Services/QueueKeeper.cpp
     Services/QueueKeeper.h
     Services/StoreRunner.cpp

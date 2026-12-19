@@ -3,6 +3,7 @@
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "FileLogger.h"
@@ -13,6 +14,7 @@
 #include "Services/DisplayKeeper.h"
 #include "Services/HistoryRecorder.h"
 #include "Services/MediaControlsLink.h"
+#include "Services/PlaybackSwitch.h"
 #include "Services/QueueKeeper.h"
 #include "Services/StoreRunner.h"
 #include "Services/VideoProgressKeeper.h"
@@ -20,6 +22,7 @@
 #include "VideoProbe.h"
 #include "WindowsFolderWatcher.h"
 #include "WindowsMediaControls.h"
+#include "YouTubeEngine.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -27,6 +30,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QtWebView>
 
 #include <windows.h>
 #include <shobjidl_core.h>
@@ -41,6 +45,7 @@ int main(int argc, char *argv[])
     // Identifies the application in the taskbar and the media controls.
     SetCurrentProcessExplicitAppUserModelID(L"TempestPlayer.TempestPlayer");
 
+    QtWebView::initialize();
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("TempestPlayer"));
     QCoreApplication::setApplicationVersion(QStringLiteral(TEMPEST_VERSION));
@@ -72,10 +77,18 @@ int main(int argc, char *argv[])
     const MpvHandle mpv = createMpv();
     if (!mpv)
         return 1;
-    MpvPlaybackEngine playback(mpv);
+    // For YouTube's player. The view would otherwise keep its data next to the
+    // program, wait for a click before playing, and handle media keys as well.
+    qputenv("WEBVIEW2_USER_DATA_FOLDER", QDir::toNativeSeparators(localData.filePath(QStringLiteral("webview"))).toUtf8());
+    qputenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,MediaSessionService");
+    MpvPlaybackEngine mpvEngine(mpv);
+    YouTubeEngine youtube;
+    PlaybackSwitch playback(mpvEngine, youtube, &StreamController::isYouTube);
     PlaybackController player(playback, settings);
     AudioController audio(playback, settings);
     TrackController tracks(playback, player);
+    StreamController streams(playback, player);
     const DisplayKeeper displayKeeper(player, [](bool on) {
         SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS);
     });
@@ -110,10 +123,13 @@ int main(int argc, char *argv[])
     QObject::connect(&history, &HistoryController::openRequested, &videos, [&videos](const QUrl &file) { videos.open(file); });
     QObject::connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
     QObject::connect(&videoProgress, &VideoProgressKeeper::settled, &videos, &VideoController::reload);
+    QObject::connect(&streams, &StreamController::openRequested, &videos,
+                     [&videos](const QUrl &address) { videos.open(address); });
     QObject::connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);
 
     qmlRegisterType<MpvVideoItem>("Tempest.Video", 1, 0, "VideoSurface");
+    qmlRegisterUncreatableType<YouTubeEngine>("Tempest.Video", 1, 0, "YouTubeEngine", QStringLiteral("Provided by the application"));
     QQmlApplicationEngine engine;
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
@@ -124,7 +140,9 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("history"), QVariant::fromValue(&history)},
                                  {QStringLiteral("audio"), QVariant::fromValue(&audio)},
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
-                                 {QStringLiteral("videos"), QVariant::fromValue(&videos)}});
+                                 {QStringLiteral("videos"), QVariant::fromValue(&videos)},
+                                 {QStringLiteral("streams"), QVariant::fromValue(&streams)},
+                                 {QStringLiteral("youtube"), QVariant::fromValue(&youtube)}});
     engine.loadFromModule("Tempest.App", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;

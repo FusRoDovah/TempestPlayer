@@ -54,6 +54,20 @@ enum class LoudnessMode {
     Album, ///< Keeps quiet tracks quiet within their album.
 };
 
+/// What is known about a stream right now. Zero and empty mean unknown.
+struct StreamStats {
+    QString videoCodec; ///< FFmpeg's name, such as "hevc".
+    int width = 0;
+    int height = 0;
+    double framesPerSecond = 0;
+    QString audioCodec;
+    double videoBitsPerSecond = 0;
+    double audioBitsPerSecond = 0;
+    qint64 downloadBytesPerSecond = 0;
+    int bufferPercent = 0; ///< Progress until playback goes on, while buffering.
+    qint64 bufferedMs = 0; ///< Loaded ahead of the current position.
+};
+
 struct LoadOptions {
     qint64 startMs = 0;
     bool startPaused = false;
@@ -118,12 +132,16 @@ public:
     virtual double speed() const = 0;
     /// True while a video track is being shown. Cover art does not count.
     virtual bool hasVideo() const = 0;
+    /// Changes all the time, so it has to be asked for.
+    virtual StreamStats streamStats() const { return {}; }
 
 signals:
     void stateChanged(tempest::PlaybackState state);
     void positionChanged(qint64 positionMs);
     void durationChanged(qint64 durationMs);
     void hasVideoChanged(bool hasVideo);
+    /// An item from the network said its name. Radio does so for every song.
+    void titleChanged(const QString &title);
     void audioDevicesChanged();
     void tracksChanged();
     void subtitlesRejected();

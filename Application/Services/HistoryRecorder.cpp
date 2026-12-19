@@ -2,6 +2,7 @@
 
 #include "Controllers/PlaybackController.h"
 #include "Models/EntityId.h"
+#include "Playback/YouTubeLink.h"
 #include "Services/StoreRunner.h"
 
 #include <QDateTime>
@@ -23,6 +24,11 @@ HistoryRecorder::HistoryRecorder(PlaybackController &player, StoreRunner &runner
     connect(&player, &PlaybackController::mediaChanged, this, &HistoryRecorder::begin);
     connect(&player, &PlaybackController::positionChanged, this, [this] { follow(m_player.position()); });
     connect(&player, &PlaybackController::finished, this, &HistoryRecorder::save);
+    connect(&player, &PlaybackController::titleChanged, this, [this] {
+        // Late news about the same item. Radio also announces every new song.
+        if (m_item.playedMs > 0 && m_item.playedMs < kShortestPlayMs)
+            m_item.title = m_player.title();
+    });
 }
 
 HistoryRecorder::~HistoryRecorder()
@@ -53,7 +59,9 @@ void HistoryRecorder::follow(qint64 positionMs)
         m_item.title = m_player.title();
         m_item.subtitle = m_player.artist();
         // Network addresses can contain access tokens, so they are not kept.
-        m_item.path = m_player.source().isLocalFile() ? m_player.source().toLocalFile() : QString();
+        // YouTube's plain ones are harmless.
+        const std::optional<YouTubeLink> youTube = YouTubeLink::parse(m_player.source());
+        m_item.path = youTube ? youTube->address().toString() : m_player.source().toLocalFile();
     }
     m_item.playedMs += step;
     m_item.durationMs = std::max<qint64>(m_player.duration(), m_item.durationMs);

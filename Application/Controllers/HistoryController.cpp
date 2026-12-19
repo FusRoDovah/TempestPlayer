@@ -111,7 +111,7 @@ void HistoryController::play(int row)
             if (!tracks.isEmpty())
                 emit playRequested(tracks, 0);
             else if (!item.path.isEmpty())
-                emit openRequested(QUrl::fromLocalFile(item.path));
+                emit openRequested(item.path.startsWith(u"https://") ? QUrl(item.path) : QUrl::fromLocalFile(item.path));
         });
 }
 

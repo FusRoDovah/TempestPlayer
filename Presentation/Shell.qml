@@ -12,6 +12,12 @@ Item {
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
+    required property StreamController streams
+    /// Set while a player from this website covers the stage.
+    property url website
+    readonly property bool embedded: website.toString() !== ""
+    /// Something lies over the stage, which an embedded player would hide.
+    readonly property bool stageCovered: shortcutsDialog.visible || dropArea.containsDrag
     property string pageBeforeVideo: "home"
     property bool fullscreen: false
     property string page: "home"
@@ -45,6 +51,8 @@ Item {
     // Otherwise a search field of the last page would keep the keyboard.
     onPageChanged: {
         forceActiveFocus();
+        if (page === "url")
+            urlPage.focusAddress();
         if (page === "videos" || page === "home")
             videos.reload(); // A video may still be playing.
     }
@@ -172,6 +180,13 @@ Item {
         library: root.library
         onAddFolderRequested: folderDialog.open()
     }
+    UrlPage {
+        id: urlPage
+        visible: root.page === "url"
+        anchors.fill: pageArea
+        streams: root.streams
+    }
+    Binding { target: root.streams; property: "watching"; value: root.page === "url" }
     SettingsPage {
         visible: root.page === "settings"
         anchors.fill: pageArea
@@ -208,6 +223,7 @@ Item {
         player: root.player
         tracks: root.tracks
         fullscreen: root.fullscreen
+        website: root.website
         onSubtitlesRequested: subtitleDialog.open()
         onBackRequested: root.page = root.pageBeforeVideo
         onFullscreenRequested: fullscreen => root.fullscreenRequested(fullscreen)
@@ -225,7 +241,8 @@ Item {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, root.width - 2 * Theme.lg - 2 * Theme.md)
             wrapMode: Text.Wrap
-            text: root.player.errorText || root.library.errorText
+            // That page has its own place for it.
+            text: (root.page === "url" ? "" : root.player.errorText) || root.library.errorText
             font { family: Theme.body; pixelSize: 14 }
             color: Theme.textOnError
             Accessible.role: Accessible.AlertMessage
@@ -245,7 +262,7 @@ Item {
         id: toast
         anchors.horizontalCenter: root.page === "video" ? root.horizontalCenter : pageArea.horizontalCenter
         // Above the video's controls.
-        y: root.page === "video" ? 72 : pageArea.y + pageArea.height - height - Theme.md
+        y: root.page === "video" ? (root.embedded ? 12 : 72) : pageArea.y + pageArea.height - height - Theme.md
     }
     Connections {
         target: root.videos

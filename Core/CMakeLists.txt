@@ -13,6 +13,8 @@ tempest_add_layer(tempest_core
     Playback/IMediaControls.h
     Playback/IPlaybackEngine.cpp
     Playback/IPlaybackEngine.h
+    Playback/YouTubeLink.cpp
+    Playback/YouTubeLink.h
     Secrets/ISecretStore.h
     Settings/ISettingsStore.h
 )

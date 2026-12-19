@@ -9,6 +9,7 @@ MediaControlsLink::MediaControlsLink(PlaybackController &player, IMediaControls 
     : QObject(parent), m_player(player), m_controls(controls), m_artworkPath(std::move(artworkPath))
 {
     connect(&player, &PlaybackController::mediaChanged, this, &MediaControlsLink::showItem);
+    connect(&player, &PlaybackController::titleChanged, this, &MediaControlsLink::showItem);
     connect(&player, &PlaybackController::hasVideoChanged, this, &MediaControlsLink::showItem);
     connect(&player, &PlaybackController::stateChanged, this, [this] {
         m_controls.setState(m_player.state());

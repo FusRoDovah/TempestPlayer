@@ -9,6 +9,10 @@ Item {
     required property PlaybackController player
     required property TrackController tracks
     property bool fullscreen: false
+    /// Set if the picture is a player from this website. It has controls of its
+    /// own, and nothing may cover it.
+    property url website
+    readonly property bool embedded: website.toString() !== ""
     /// The video picture is placed inside this item.
     readonly property alias stage: stage
 
@@ -16,7 +20,7 @@ Item {
     signal fullscreenRequested(bool fullscreen)
     signal subtitlesRequested()
 
-    readonly property bool controlsVisible: !fullscreen || !player.playing || awake.running || controlsHover.hovered
+    readonly property bool controlsVisible: !fullscreen || embedded || !player.playing || awake.running || controlsHover.hovered
                                             || audioBox.popup.visible || subtitleBox.popup.visible
     readonly property real contentWidth: Math.min(width - 2 * Theme.lg, 1152)
 
@@ -27,10 +31,11 @@ Item {
     Rectangle {
         id: stage
         readonly property real freeHeight: controls.y - header.height - Theme.lg - Theme.md
+        readonly property real topSpace: root.embedded ? header.height : 0 // In fullscreen.
         width: root.fullscreen ? root.width : Math.max(0, Math.min(root.contentWidth, freeHeight * 16 / 9))
-        height: root.fullscreen ? root.height : width * 9 / 16
+        height: root.fullscreen ? root.height - topSpace : width * 9 / 16
         x: (root.width - width) / 2
-        y: root.fullscreen ? 0 : header.height + Theme.lg + Math.max(0, (freeHeight - height) / 2)
+        y: root.fullscreen ? topSpace : header.height + Theme.lg + Math.max(0, (freeHeight - height) / 2)
         color: "black"
         border.width: root.fullscreen ? 0 : 1
         border.color: Theme.outlineVariant
@@ -70,7 +75,7 @@ Item {
         Text {
             anchors {
                 left: root.fullscreen ? parent.left : back.right
-                right: fullscreenButton.left
+                right: websiteButton.visible ? websiteButton.left : fullscreenButton.left
                 margins: Theme.md
                 verticalCenter: parent.verticalCenter
             }
@@ -78,6 +83,18 @@ Item {
             elide: Text.ElideRight
             font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
             color: Theme.text
+        }
+        ActionButton {
+            id: websiteButton
+            anchors { right: fullscreenButton.left; rightMargin: Theme.sm; verticalCenter: parent.verticalCenter }
+            visible: root.embedded
+            text: qsTr("Open in Browser")
+            icon.name: "open_in_new"
+            onClicked: {
+                if (root.player.playing)
+                    root.player.togglePlay();
+                Qt.openUrlExternally(root.website);
+            }
         }
         ActionButton {
             id: fullscreenButton
@@ -92,13 +109,13 @@ Item {
     Rectangle {
         id: controls
         width: root.contentWidth
-        height: 148
+        height: root.embedded ? 104 : 148
         x: (root.width - width) / 2
         y: root.height - height - Theme.lg
         radius: Theme.radiusLarge
         color: root.fullscreen ? "#CC192122" : Theme.surface
         border.color: Theme.outlineVariant
-        opacity: root.controlsVisible ? 1 : 0
+        opacity: root.controlsVisible && !(root.embedded && root.fullscreen) ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.surfaceEnter } }
         HoverHandler { id: controlsHover }
@@ -135,7 +152,7 @@ Item {
                         icon.name: root.player.playing ? "pause" : "play_arrow"
                         onClicked: root.player.togglePlay()
                     }
-                    SpeedBox { anchors.verticalCenter: parent.verticalCenter; player: root.player }
+                    SpeedBox { visible: !root.embedded; anchors.verticalCenter: parent.verticalCenter; player: root.player }
                 }
                 VolumeControl {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -144,6 +161,7 @@ Item {
                 }
             }
             RowLayout {
+                visible: !root.embedded
                 width: parent.width
                 height: 32
                 spacing: Theme.sm

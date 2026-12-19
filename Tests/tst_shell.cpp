@@ -2,6 +2,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
+#include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
@@ -34,6 +35,7 @@ private slots:
         PlaylistController playlists(services.runner);
         HistoryController history(services.runner);
         VideoController videos(services.runner);
+        StreamController streams(engine, player);
         connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
         connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
         connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
@@ -49,7 +51,8 @@ private slots:
              {QStringLiteral("history"), QVariant::fromValue(&history)},
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
-             {QStringLiteral("videos"), QVariant::fromValue(&videos)}}));
+             {QStringLiteral("videos"), QVariant::fromValue(&videos)},
+             {QStringLiteral("streams"), QVariant::fromValue(&streams)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);
@@ -62,7 +65,7 @@ private slots:
 
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "playlists", "nowplaying", "videos", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "playlists", "nowplaying", "videos", "url", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }

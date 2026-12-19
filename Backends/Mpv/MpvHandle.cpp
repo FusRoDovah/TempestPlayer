@@ -31,6 +31,8 @@ MpvHandle createMpv(MpvMode mode)
         {"config", "no"},
         {"load-scripts", "no"},
         {"ytdl", "no"},
+        {"network-timeout", "20"},
+        {"stream-lavf-o", "reconnect_streamed=1"}, // Radio goes on after a short failure.
         {"osc", "no"},
         {"media-controls", "no"}, // Our own cover the whole application.
         {"osd-level", "0"},

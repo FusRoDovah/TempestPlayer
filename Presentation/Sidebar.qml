@@ -100,7 +100,11 @@ Rectangle {
                 font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.4 }
                 color: Theme.outline
             }
-            NavItem { compact: true; text: qsTr("Open URL"); icon.name: "link"; enabled: false }
+            NavItem {
+                compact: true; text: qsTr("Open URL"); icon.name: "link"
+                current: root.page === "url"
+                onClicked: root.pageRequested("url")
+            }
             NavItem {
                 compact: true
                 text: qsTr("Play Queue"); icon.name: "queue_music"

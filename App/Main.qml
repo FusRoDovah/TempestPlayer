@@ -12,6 +12,8 @@ Window {
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
+    required property StreamController streams
+    required property YouTubeEngine youtube
 
     width: 1280
     height: 800
@@ -33,6 +35,8 @@ Window {
         audio: window.audio
         tracks: window.tracks
         videos: window.videos
+        streams: window.streams
+        website: window.youtube.website
         fullscreen: window.visibility === Window.FullScreen
         onFullscreenRequested: fullscreen => {
             if (fullscreen === shell.fullscreen)
@@ -41,6 +45,27 @@ Window {
                 window.visibilityBeforeFullscreen = window.visibility;
             window.visibility = fullscreen ? Window.FullScreen : window.visibilityBeforeFullscreen;
         }
+    }
+    // The web view is a small browser, so it only exists while it is needed.
+    Loader {
+        id: youtubeLoader
+        // Inside the view, "window" means the view's own window.
+        readonly property YouTubeEngine engine: window.youtube
+        parent: shell.videoHost
+        anchors { fill: parent; margins: window.visibility === Window.FullScreen ? 0 : 1 }
+        active: window.youtube.page.toString() !== ""
+        visible: window.youtube.shown && window.player.errorText === ""
+        sourceComponent: YouTubeView { youtube: youtubeLoader.engine }
+    }
+    // YouTube's rules do not allow playing out of sight.
+    Binding {
+        target: window.youtube
+        property: "shown"
+        value: shell.page === "video" && !shell.stageCovered && window.visibility !== Window.Minimized
+    }
+    Connections {
+        target: window.youtube
+        function onShowRequested() { shell.showVideo(); }
     }
     VideoSurface {
         objectName: "videoSurface"

@@ -1,5 +1,7 @@
 #include "LibraryModels.h"
 
+#include <algorithm>
+
 namespace tempest {
 namespace {
 
@@ -90,6 +92,25 @@ QString qualityText(const TrackItem &track)
     if (track.sampleRate > 0)
         text += QStringLiteral(" · %1 kHz").arg(track.sampleRate / 1000.0);
     return text;
+}
+
+QString videoQualityText(int width, int height, const QString &codec)
+{
+    static const QHash<QString, QString> codecs{
+        {QStringLiteral("h264"), QStringLiteral("H.264")},
+        {QStringLiteral("mpeg4"), QStringLiteral("MPEG-4")},
+        {QStringLiteral("mpeg2video"), QStringLiteral("MPEG-2")},
+    };
+    QStringList details;
+    if (height > 0) {
+        // Films are often cropped, so the width says more than the height.
+        const int lines = width >= 3800 ? 2160 : width >= 2500 ? 1440 : width >= 1900 ? 1080
+                        : width >= 1260 ? 720 : height;
+        details << QStringLiteral("%1p").arg(std::max(lines, std::min(height, 2160)));
+    }
+    if (!codec.isEmpty())
+        details << codecs.value(codec, codec.toUpper());
+    return details.join(u' ');
 }
 
 } // namespace tempest

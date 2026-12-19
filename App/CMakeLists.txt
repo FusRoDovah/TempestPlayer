@@ -6,7 +6,7 @@ endif()
 
 qt_add_qml_module(tempest_player
     URI Tempest.App
-    QML_FILES Main.qml
+    QML_FILES Main.qml YouTubeView.qml
 )
 
 set_target_properties(tempest_player PROPERTIES
@@ -19,6 +19,7 @@ target_link_libraries(tempest_player PRIVATE
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    Qt6::WebView
     tempest_logging
     tempest_settings
     tempest_database
@@ -30,5 +31,6 @@ target_link_libraries(tempest_player PRIVATE
     tempest_presentation
     tempest_presentationplugin
     tempest_backend_mpv_quick
+    tempest_backend_youtube
 )
 tempest_deploy_mpv(tempest_player)

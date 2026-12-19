@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QRegularExpression>
 #include <QVarLengthArray>
 
 #include <algorithm>
@@ -16,7 +17,7 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
 
-enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList };
+enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList, Title, RadioTitle };
 
 // Tells replies about the next item from those about the current one.
 constexpr quint64 kNextReply = quint64(1) << 63;
@@ -29,7 +30,9 @@ QByteArray mpvTarget(const QUrl &source)
 
 bool isWebAddress(const QUrl &source)
 {
-    return source.scheme() == u"https" || source.scheme() == u"http";
+    static const QStringList schemes{QStringLiteral("https"), QStringLiteral("http"), QStringLiteral("rtsps"),
+                                     QStringLiteral("rtsp")};
+    return schemes.contains(source.scheme());
 }
 
 /// The value of a key in mpv's data, or null.
@@ -117,6 +120,8 @@ MpvPlaybackEngine::MpvPlaybackEngine(MpvHandle mpv, QObject *parent)
     mpv_observe_property(m_mpv.get(), VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
     mpv_observe_property(m_mpv.get(), AudioDevices, "audio-device-list", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv.get(), TrackList, "track-list", MPV_FORMAT_NODE);
+    mpv_observe_property(m_mpv.get(), Title, "metadata/by-key/title", MPV_FORMAT_STRING);
+    mpv_observe_property(m_mpv.get(), RadioTitle, "metadata/by-key/icy-title", MPV_FORMAT_STRING);
     mpv_request_log_messages(m_mpv.get(), "warn");
     mpv_set_wakeup_callback(
         m_mpv.get(),
@@ -160,6 +165,7 @@ void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
     }
 
     m_isLocal = source.isLocalFile();
+    m_httpError.clear();
     m_paused = options.startPaused;
     setFlag("pause", m_paused);
     const QByteArray start = "start=" + QByteArray::number(std::max<qint64>(0, options.startMs) / 1000.0, 'f', 3);
@@ -324,15 +330,55 @@ void MpvPlaybackEngine::processEvents()
         case MPV_EVENT_END_FILE:
             handleEndOfFile(*static_cast<mpv_event_end_file *>(event->data));
             break;
-        case MPV_EVENT_LOG_MESSAGE: {
-            const auto *message = static_cast<mpv_event_log_message *>(event->data);
-            qCWarning(lcEngine).noquote() << message->prefix << QString::fromUtf8(message->text).trimmed();
+        case MPV_EVENT_LOG_MESSAGE:
+            handleLogMessage(*static_cast<mpv_event_log_message *>(event->data));
             break;
-        }
         default:
             break;
         }
     }
+}
+
+void MpvPlaybackEngine::handleLogMessage(const mpv_event_log_message &message)
+{
+    QString text = QString::fromUtf8(message.text).trimmed();
+    static const QRegularExpression httpError(QStringLiteral("HTTP error \\d{3}[\\w -]*"));
+    if (const QRegularExpressionMatch match = httpError.match(text); match.hasMatch())
+        m_httpError = match.captured().trimmed();
+    // Addresses can contain passwords and access tokens.
+    static const QRegularExpression secrets(QStringLiteral("(?<=://)[^/\\s@]+@|(?<=\\w)[?#][^\\s'\"]+"));
+    if (text.contains(u"://"))
+        text.replace(secrets, QStringLiteral("..."));
+    qCWarning(lcEngine).noquote() << message.prefix << text;
+}
+
+StreamStats MpvPlaybackEngine::streamStats() const
+{
+    if (!m_loaded && m_state != PlaybackState::Loading)
+        return {};
+    const auto number = [this](const char *name) {
+        double value = 0;
+        mpv_get_property(m_mpv.get(), name, MPV_FORMAT_DOUBLE, &value);
+        return value;
+    };
+    const auto text = [this](const char *name) {
+        char *value = mpv_get_property_string(m_mpv.get(), name);
+        const QString result = QString::fromUtf8(value);
+        mpv_free(value);
+        return result;
+    };
+    return {
+        .videoCodec = text("current-tracks/video/codec"),
+        .width = static_cast<int>(number("video-params/dw")),
+        .height = static_cast<int>(number("video-params/dh")),
+        .framesPerSecond = number("container-fps"),
+        .audioCodec = text("current-tracks/audio/codec"),
+        .videoBitsPerSecond = number("video-bitrate"),
+        .audioBitsPerSecond = number("audio-bitrate"),
+        .downloadBytesPerSecond = qRound64(number("cache-speed")),
+        .bufferPercent = static_cast<int>(number("cache-buffering-state")),
+        .bufferedMs = qRound64(number("demuxer-cache-duration") * 1000),
+    };
 }
 
 void MpvPlaybackEngine::handleFileLoaded()
@@ -347,6 +393,10 @@ void MpvPlaybackEngine::handleFileLoaded()
     requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);
     requestProperty(VideoTrack, "current-tracks/video/id", MPV_FORMAT_INT64);
     requestProperty(TrackList, "track-list", MPV_FORMAT_NODE);
+    if (!m_isLocal) {
+        requestProperty(Title, "metadata/by-key/title", MPV_FORMAT_STRING);
+        requestProperty(RadioTitle, "metadata/by-key/icy-title", MPV_FORMAT_STRING);
+    }
 }
 
 void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
@@ -379,6 +429,11 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
     case TrackList:
         if (hasValue && m_startedEntry == m_expectedEntry)
             setTracks(readTracks(*static_cast<mpv_node *>(property.data)));
+        break;
+    case Title:
+    case RadioTitle:
+        if (hasValue && !m_isLocal && m_startedEntry == m_expectedEntry)
+            emit titleChanged(QString::fromUtf8(*static_cast<char **>(property.data)).trimmed());
         break;
     case AudioDevices:
         if (hasValue)
@@ -429,7 +484,10 @@ void MpvPlaybackEngine::handleEndOfFile(const mpv_event_end_file &end)
         emit finished();
     } else if (end.reason == MPV_END_FILE_REASON_ERROR) {
         command({"stop"}); // Otherwise mpv goes on with the next item.
-        fail(errorKind(end.error, m_isLocal), QString::fromUtf8(mpv_error_string(end.error)));
+        if (m_httpError.isEmpty())
+            fail(errorKind(end.error, m_isLocal), QString::fromUtf8(mpv_error_string(end.error)));
+        else
+            fail(PlaybackErrorKind::Network, m_httpError);
     }
 }
 

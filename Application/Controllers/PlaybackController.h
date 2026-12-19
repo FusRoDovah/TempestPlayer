@@ -17,7 +17,7 @@ namespace tempest {
 /// and a remembered volume.
 class PlaybackController : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString title READ title NOTIFY mediaChanged)
+    Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY mediaChanged)
     Q_PROPERTY(QString album READ album NOTIFY mediaChanged)
     /// For example "FLAC 24-bit · 96 kHz".
@@ -116,6 +116,8 @@ public:
 
 signals:
     void mediaChanged();
+    /// The same item got another title.
+    void titleChanged();
     void hasNextChanged();
     void shuffleChanged();
     void repeatChanged();
@@ -144,6 +146,7 @@ private:
     void applyLoudness();
     void applyVolume();
     void setErrorText(const QString &text);
+    QString describe(const PlaybackError &error) const;
 
     IPlaybackEngine &m_engine;
     ISettingsStore &m_settings;

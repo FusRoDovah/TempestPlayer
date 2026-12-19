@@ -1,5 +1,7 @@
 #include "Controllers/PlaybackController.h"
 
+#include "Playback/YouTubeLink.h"
+
 #include <QFileInfo>
 #include <QRandomGenerator>
 
@@ -46,20 +48,14 @@ PlaybackController::PlaybackController(IPlaybackEngine &engine, ISettingsStore &
         m_queue.setCurrentIndex(row);
         prepareNext();
     });
-    connect(&engine, &IPlaybackEngine::errorOccurred, this, [this](const PlaybackError &error) {
-        switch (error.kind) {
-        case PlaybackErrorKind::NotFound:
-            return setErrorText(tr("This file no longer exists."));
-        case PlaybackErrorKind::AccessDenied:
-            return setErrorText(tr("TempestPlayer is not allowed to open this file."));
-        case PlaybackErrorKind::UnsupportedFormat:
-            return setErrorText(tr("This file is damaged or not a supported format."));
-        case PlaybackErrorKind::Network:
-            return setErrorText(tr("The address could not be reached."));
-        case PlaybackErrorKind::Internal:
-            return setErrorText(tr("Playback failed: %1").arg(error.message));
-        }
+    connect(&engine, &IPlaybackEngine::titleChanged, this, [this](const QString &title) {
+        if (title.isEmpty() || title == m_title)
+            return;
+        m_title = title;
+        emit titleChanged();
     });
+    connect(&engine, &IPlaybackEngine::errorOccurred, this,
+            [this](const PlaybackError &error) { setErrorText(describe(error)); });
     connect(&m_queue, &PlayQueue::currentIndexChanged, this, &PlaybackController::hasNextChanged);
     connect(&m_queue, &PlayQueue::contentChanged, this, &PlaybackController::hasNextChanged);
     connect(this, &PlaybackController::repeatChanged, this, &PlaybackController::hasNextChanged);
@@ -277,6 +273,7 @@ void PlaybackController::setMedia(const QUrl &source, const QString &title, cons
     m_current = track;
     setErrorText({});
     emit mediaChanged();
+    emit titleChanged();
 }
 
 void PlaybackController::togglePlay()
@@ -328,6 +325,29 @@ void PlaybackController::applyLoudness()
     m_engine.setLoudnessMode(m_loudness == LoudnessTrack   ? LoudnessMode::Track
                              : m_loudness == LoudnessAlbum ? LoudnessMode::Album
                                                            : LoudnessMode::Off);
+}
+
+QString PlaybackController::describe(const PlaybackError &error) const
+{
+    const bool isFile = m_source.isLocalFile();
+    const bool isYouTube = YouTubeLink::parse(m_source).has_value();
+    switch (error.kind) {
+    case PlaybackErrorKind::NotFound:
+        return isFile ? tr("This file no longer exists.") : tr("There is nothing at this address.");
+    case PlaybackErrorKind::AccessDenied:
+        return isFile      ? tr("TempestPlayer is not allowed to open this file.")
+               : isYouTube ? tr("This video does not exist or may only be watched on YouTube itself.")
+                           : tr("The server refuses access to this address.");
+    case PlaybackErrorKind::UnsupportedFormat:
+        return isFile ? tr("This file is damaged or not a supported format.")
+                      : tr("This address leads to a web page or to an unsupported format.");
+    case PlaybackErrorKind::Network:
+        return error.message.startsWith(u"HTTP") ? tr("The server answered with an error: %1").arg(error.message)
+                                                 : tr("The address could not be reached.");
+    case PlaybackErrorKind::Internal:
+        break;
+    }
+    return tr("Playback failed: %1").arg(error.message);
 }
 
 void PlaybackController::setErrorText(const QString &text)

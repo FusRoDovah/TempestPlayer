@@ -35,10 +35,12 @@ public:
     double volume() const override { return m_volume; }
     double speed() const override { return m_speed; }
     bool hasVideo() const override { return m_hasVideo; }
+    StreamStats streamStats() const override;
 
 private:
     void processEvents();
     void handleFileLoaded();
+    void handleLogMessage(const mpv_event_log_message &message);
     void handlePropertyChange(const mpv_event &event);
     void handleLoadReply(const mpv_event &event);
     void advance();
@@ -86,6 +88,7 @@ private:
     qint64 m_nextEntry = -1; ///< Waiting in mpv's playlist, or -1.
     bool m_loaded = false;
     bool m_isLocal = true;
+    QString m_httpError; ///< For example "HTTP error 403 Forbidden".
 
     bool m_paused = false;
     bool m_buffering = false;

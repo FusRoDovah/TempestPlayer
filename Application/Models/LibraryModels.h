@@ -55,5 +55,7 @@ public:
 
 /// For example "FLAC 24-bit · 96 kHz".
 QString qualityText(const TrackItem &track);
+/// For example "1080p HEVC".
+QString videoQualityText(int width, int height, const QString &codec);
 
 } // namespace tempest

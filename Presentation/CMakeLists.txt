@@ -49,6 +49,7 @@ qt_add_qml_module(tempest_presentation
         Toast.qml
         TrackMenu.qml
         TrackRow.qml
+        UrlPage.qml
         ValueSlider.qml
         VideoCard.qml
         VideoMenu.qml

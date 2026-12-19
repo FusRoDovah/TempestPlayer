@@ -61,6 +61,7 @@ QtObject {
             title: qsTr("Window"),
             shortcuts: [
                 { keys: qsTr("Ctrl+O"), text: qsTr("Open a file"), key: Qt.Key_O, ctrl: true, run: () => openRequested() },
+                { keys: qsTr("Ctrl+U"), text: qsTr("Open a URL"), key: Qt.Key_U, ctrl: true, run: () => pageRequested("url") },
                 { keys: qsTr("Ctrl+F"), text: qsTr("Search your music"), key: Qt.Key_F, ctrl: true, run: () => searchRequested() },
                 { keys: qsTr("Ctrl+1"), text: qsTr("Home"), key: Qt.Key_1, ctrl: true, run: () => pageRequested("home") },
                 { keys: qsTr("Ctrl+2"), text: qsTr("Music"), key: Qt.Key_2, ctrl: true, run: () => pageRequested("music") },
