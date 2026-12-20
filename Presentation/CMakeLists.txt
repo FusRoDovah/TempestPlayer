@@ -55,6 +55,7 @@ qt_add_qml_module(tempest_presentation
         StatsChart.qml
         StatsPage.qml
         TabStrip.qml
+        TagEditor.qml
         Theme.qml
         Toast.qml
         Toggle.qml

@@ -46,6 +46,13 @@ QueueKeeper::~QueueKeeper()
         save();
 }
 
+void QueueKeeper::refresh()
+{
+    m_runner.query(
+        this, [ids = m_player.queue()->trackIds()](IStore &store) { return store.user().tracksById(ids); },
+        [this](const QList<TrackItem> &tracks) { m_player.updateDetails(tracks); });
+}
+
 void QueueKeeper::save()
 {
     // Only library tracks have an ID; Spotify's are not kept.

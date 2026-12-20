@@ -10,13 +10,16 @@
 #include "Controllers/ArtistController.h"
 #include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
+#include "Controllers/TagController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
 #include "Support/FakeExtensionHost.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
+#include "TagWriter.h"
 
+#include <QDir>
 #include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -42,6 +45,9 @@ private slots:
         TrackController tracks(engine, player);
         TestLibraryServices services;
         LibraryController library(services.services());
+        TagWriter tagWriter;
+        TagController tags({.runner = services.runner, .files = services.files, .writer = tagWriter, .artworkUrl = services.services().artworkUrl});
+        connect(&tags, &TagController::finished, &library, &LibraryController::rescan);
         PlaylistController playlists(services.runner);
         HistoryController history(services.runner);
         StatsController stats(services.runner);
@@ -103,7 +109,8 @@ private slots:
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
              {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
              {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
-             {QStringLiteral("presence"), QVariant::fromValue(&presence)}}));
+             {QStringLiteral("presence"), QVariant::fromValue(&presence)},
+             {QStringLiteral("tags"), QVariant::fromValue(&tags)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
         auto *shell = qobject_cast<QQuickItem *>(object.get());
         QVERIFY(shell);
@@ -146,7 +153,13 @@ private slots:
         QTRY_VERIFY(library.isReady());
         visitAll();
         QTRY_COMPARE(stats.musicMs(), 90.0 * 60'000);
-        library.addFolder(QUrl::fromLocalFile(QStringLiteral(TEMPEST_FIXTURES "/Music")));
+        // Copies, because this test also edits tags.
+        const QDir samples(QStringLiteral(TEMPEST_FIXTURES "/Music"));
+        const QDir music(services.dir.filePath(QStringLiteral("Music")));
+        QVERIFY(music.mkpath(QStringLiteral(".")));
+        for (const QString &name : samples.entryList(QDir::Files))
+            QVERIFY(QFile::copy(samples.filePath(name), music.filePath(name)));
+        library.addFolder(QUrl::fromLocalFile(music.path()));
         QTRY_VERIFY(library.trackTotal() > 0);
         visitAll();
         QTRY_VERIFY(!library.selection().isEmpty());
@@ -302,6 +315,25 @@ private slots:
         QVERIFY(menu->property("visible").toBool());
         QTest::keyClick(&window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // The editor opens for one track and for several.
+        auto *editor = shell->findChild<QObject *>(QStringLiteral("tagEditor"));
+        QVERIFY(editor);
+        library.setView(LibraryController::Tracks);
+        QTRY_VERIFY(library.trackIds().size() > 1);
+        for (const int row : {0, -1}) {
+            tags.edit(library.trackIds(row));
+            QTRY_VERIFY(editor->property("opened").toBool());
+            QTest::qWait(100);
+            if (row == 0)
+                QTest::keyClick(&window, Qt::Key_End);
+            QTest::keyClick(&window, Qt::Key_Z);
+            QTest::keyClick(&window, Qt::Key_Return);
+            QTRY_VERIFY(!editor->property("visible").toBool());
+            QTRY_VERIFY(!tags.isSaving());
+            QTRY_VERIFY(!library.isScanning());
+        }
+        QTRY_COMPARE(library.tracks()->index(0, 0).data(library.tracks()->roleNames().key("artist")).toString(), QStringLiteral("z"));
     }
 };
 

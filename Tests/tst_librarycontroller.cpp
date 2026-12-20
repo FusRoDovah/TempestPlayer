@@ -1,4 +1,6 @@
+#include "Controllers/TagController.h"
 #include "Support/TestLibraryServices.h"
+#include "TagWriter.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
@@ -74,6 +76,67 @@ private slots:
         QVERIFY(QFile::copy(fixture(QStringLiteral("sample.mp3")), music + QStringLiteral("/new.mp3")));
         emit services.watcher.changed();
         QTRY_COMPARE_WITH_TIMEOUT(library.trackTotal(), 1, 10'000);
+    }
+
+    void editsTags()
+    {
+        TestLibraryServices services;
+        LibraryController library(services.services());
+        TagWriter writer;
+        TagController tags({.runner = services.runner, .files = services.files, .writer = writer, .artworkUrl = services.services().artworkUrl});
+        connect(&tags, &TagController::finished, &library, &LibraryController::rescan);
+        QSignalSpy loaded(&tags, &TagController::loaded);
+        QSignalSpy finished(&tags, &TagController::finished);
+        QSignalSpy notice(&tags, &TagController::notice);
+
+        const QString music = services.dir.filePath(QStringLiteral("Music"));
+        QVERIFY(QDir().mkpath(music));
+        QVERIFY(QFile::copy(fixture(QStringLiteral("sample.flac")), music + QStringLiteral("/1.flac")));
+        QVERIFY(QFile::copy(fixture(QStringLiteral("sample.aac")), music + QStringLiteral("/untagged.aac")));
+        library.setView(LibraryController::Tracks);
+        library.addFolder(QUrl::fromLocalFile(music));
+        QTRY_COMPARE(library.tracks()->rowCount(), 2);
+        QTRY_VERIFY(!library.isScanning());
+        QStringList ids = library.trackIds();
+        ids.sort();
+
+        tags.edit(ids);
+        QTRY_COMPARE(loaded.size(), 1);
+        QCOMPARE(tags.count(), 2);
+        QVERIFY(tags.mixed().contains(QStringLiteral("album")));
+        QVERIFY(tags.values().value(QStringLiteral("album")).toString().isEmpty());
+        QVERIFY(tags.isCoverMixed());
+
+        // Untouched fields stay different; an empty one was not touched.
+        tags.save({{QStringLiteral("album"), QString()}, {QStringLiteral("artists"), QStringLiteral(" A;B ; a")}});
+        QVERIFY(tags.isSaving());
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(tags.savedCount(), 2);
+        QCOMPARE(services.files.readMetadata(music + QStringLiteral("/1.flac"))->album, QStringLiteral("Tempest Resonance"));
+        QCOMPARE(services.files.readMetadata(music + QStringLiteral("/untagged.aac"))->artists, (QStringList{QStringLiteral("A"), QStringLiteral("B")}));
+        const int artist = library.tracks()->roleNames().key("artist");
+        QTRY_COMPARE(library.tracks()->index(0, 0).data(artist).toString(), QStringLiteral("A, B"));
+        QTRY_VERIFY(!library.isScanning());
+        QStringList after = library.trackIds();
+        after.sort();
+        QCOMPARE(after, ids); // The same tracks as before.
+
+        // Nothing changed, nothing written.
+        tags.edit(ids);
+        QTRY_COMPARE(loaded.size(), 2);
+        QCOMPARE(tags.values().value(QStringLiteral("artists")).toString(), QStringLiteral("A; B"));
+        tags.save(tags.values());
+        QCOMPARE(finished.size(), 2);
+        QVERIFY(!tags.isSaving());
+
+        tags.chooseCover(QUrl::fromLocalFile(music + QStringLiteral("/1.flac")));
+        QVERIFY(!tags.isCoverEdited());
+        tags.chooseCover(QUrl::fromLocalFile(QStringLiteral(TEMPEST_FIXTURES "/cover.png")));
+        QVERIFY(tags.isCoverEdited());
+        tags.save({});
+        QTRY_COMPARE(finished.size(), 3);
+        QVERIFY(!services.files.readMetadata(music + QStringLiteral("/untagged.aac"))->artwork.isEmpty());
+        QCOMPARE(notice.size(), 3);
     }
 
     void reportsDatabaseErrors()

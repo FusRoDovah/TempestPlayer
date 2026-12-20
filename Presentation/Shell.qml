@@ -20,6 +20,7 @@ Item {
     required property LyricsController lyrics
     required property ExtensionController extensions
     required property PresenceController presence
+    required property TagController tags
     /// Set while a player from this website covers the stage.
     property url website
     readonly property bool embedded: website.toString() !== ""
@@ -347,7 +348,9 @@ Item {
         id: trackMenu
         playlists: root.playlists
         onNewPlaylistRequested: trackIds => root.askForPlaylist(trackIds)
+        onEditRequested: trackIds => root.tags.edit(trackIds)
     }
+    TagEditor { tags: root.tags }
     Toast {
         id: toast
         anchors.horizontalCenter: root.page === "video" ? root.horizontalCenter : pageArea.horizontalCenter
@@ -367,6 +370,10 @@ Item {
     Connections {
         target: root.picture
         function onScreenshotTaken(name) { toast.show(name !== "" ? qsTr("Saved as %1").arg(name) : qsTr("The picture could not be saved.")); }
+    }
+    Connections {
+        target: root.tags
+        function onNotice(text) { toast.show(text); }
     }
     Connections {
         target: root.extensions

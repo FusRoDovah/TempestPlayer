@@ -16,6 +16,9 @@ public:
     QueueKeeper(PlaybackController &player, StoreRunner &runner, ISettingsStore &settings, QObject *parent = nullptr);
     ~QueueKeeper() override;
 
+    /// Shows new details of the tracks, such as edited tags.
+    void refresh();
+
 private:
     void save();
 

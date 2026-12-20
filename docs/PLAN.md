@@ -436,7 +436,10 @@ Each step is one or a few commits. It is finished when it builds with MSVC and i
 **Prototype result (16 December 2026): passed, libmpv over Direct3D 11 is confirmed.** On an RTX 5060 Ti, 1080p and 4K 10-bit HEVC at 60 fps played with d3d11va. Styled ASS subtitles and QML overlays were correct, and 50 resizes plus 50 fullscreen switches caused no crash. A 30-minute 4K run dropped no frames and memory stayed level. **Not done:** the D3D11 debug-layer check, because Windows' Graphics Tools could not be installed. Run it before a public release. Other graphics cards are untested.
 
 ### Phase 3: Music library
-Status: steps 1 to 7 are done; step 8 is open.
+Status: done.
+
+- Tags are edited in a hidden copy next to the file, which is read back before it takes the file's place. This also works while the player has the file open. Only fields the user changed are written.
+- Several artists are written like beets and TempestDL do it: all names in `ARTIST`, and the list in `ARTISTS`. MP3 files get ID3v2.4 tags.
 
 1. Background scanner with cancel and progress. *Check: Unicode and long paths, locked files, unplugged drives.*
 2. TagLib reader for every format in the spec. *Check: small generated fixtures per format, plus corrupt ones.*

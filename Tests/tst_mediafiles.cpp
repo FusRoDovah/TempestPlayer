@@ -1,4 +1,6 @@
 #include "MediaFiles.h"
+#include "TagReader.h"
+#include "TagWriter.h"
 
 #include <QBuffer>
 #include <QDir>
@@ -6,6 +8,8 @@
 #include <QImage>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <windows.h>
 
 using namespace tempest;
 
@@ -68,6 +72,109 @@ private slots:
         QCOMPARE(track->discNumber, 1);
         if (file != u"sample.m4a") // FFmpeg drops ReplayGain here.
             QCOMPARE(track->trackGain, std::optional(-2.4));
+    }
+
+    void writesEveryFormat_data()
+    {
+        QTest::addColumn<QString>("file");
+        for (const char *name : {"flac", "mp3", "m4a", "opus", "ogg", "wav", "aac"})
+            QTest::newRow(name) << QStringLiteral("sample.") + QLatin1String(name);
+    }
+
+    void writesEveryFormat()
+    {
+        QFETCH(QString, file);
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("転生 ") + file);
+        QVERIFY(QFile::copy(fixture(file), path));
+        TagWriter writer;
+        const QByteArray cover = writer.prepareCover(QStringLiteral(TEMPEST_FIXTURES "/cover.png"));
+        QVERIFY(!cover.isEmpty());
+        const TagChanges all{
+            .title = QStringLiteral("新しい Title"),
+            .artists = QStringList{QStringLiteral("Earth, Wind & Fire"), QStringLiteral("Måneskin")},
+            .albumArtist = QStringLiteral("Someone"),
+            .album = QStringLiteral("Other; Album / One"),
+            .genres = QStringList{QStringLiteral("Rock"), QStringLiteral("Soul")},
+            .year = 1999,
+            .trackNumber = 7,
+            .discNumber = 2,
+            .cover = cover,
+        };
+        QCOMPARE(writer.writeTags(path, all), TagWriteResult::Saved);
+        auto track = m_files.readMetadata(path);
+        QVERIFY(track);
+        QCOMPARE(track->title, *all.title);
+        QCOMPARE(track->artists, *all.artists);
+        QCOMPARE(track->albumArtist, *all.albumArtist);
+        QCOMPARE(track->album, *all.album);
+        QCOMPARE(track->genres, *all.genres);
+        QCOMPARE(track->year, 1999);
+        QCOMPARE(track->trackNumber, 7);
+        QCOMPARE(track->discNumber, 2);
+        QCOMPARE(track->artwork, cover);
+
+        // One field, and nothing else.
+        QCOMPARE(writer.writeTags(path, {.album = QString(), .cover = QByteArray()}), TagWriteResult::Saved);
+        track = m_files.readMetadata(path);
+        QVERIFY(track);
+        QVERIFY(track->album.isEmpty());
+        QVERIFY(track->artwork.isEmpty());
+        QCOMPARE(track->title, *all.title);
+        QCOMPARE(track->artists, *all.artists);
+        // No copy is left behind.
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden).size(), 1);
+        QVERIFY(!QFileInfo(path).isHidden());
+    }
+
+    void leavesFilesAloneOnFailure()
+    {
+        QTemporaryDir dir;
+        TagWriter writer;
+        const QString path = dir.filePath(QStringLiteral("a.flac"));
+        QVERIFY(QFile::copy(fixture(QStringLiteral("sample.flac")), path));
+        const auto content = [&] {
+            QFile file(path);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const QByteArray before = content();
+        const TagChanges change{.title = QStringLiteral("New")};
+
+        QVERIFY(SetFileAttributesW(path.toStdWString().c_str(), FILE_ATTRIBUTE_READONLY));
+        QCOMPARE(writer.writeTags(path, change), TagWriteResult::Blocked);
+        QVERIFY(SetFileAttributesW(path.toStdWString().c_str(), FILE_ATTRIBUTE_NORMAL));
+
+        // Another program reads it and allows no replacement.
+        HANDLE open = CreateFileW(path.toStdWString().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(open != INVALID_HANDLE_VALUE);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("Could not replace")));
+        QCOMPARE(writer.writeTags(path, change), TagWriteResult::Blocked);
+        CloseHandle(open);
+        QCOMPARE(content(), before);
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden).size(), 1);
+
+        // mpv does allow it, and goes on with the old content.
+        open = CreateFileW(path.toStdWString().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(open != INVALID_HANDLE_VALUE);
+        QCOMPARE(writer.writeTags(path, change), TagWriteResult::Saved);
+        CloseHandle(open);
+        QCOMPARE(m_files.readMetadata(path)->title, QStringLiteral("New"));
+
+        QCOMPARE(writer.writeTags(dir.filePath(QStringLiteral("absent.mp3")), change), TagWriteResult::Unreadable);
+        QVERIFY(writer.prepareCover(path).isEmpty());
+    }
+
+    void writesLongPaths()
+    {
+        QTemporaryDir dir;
+        QString folder = dir.path();
+        for (int i = 0; i < 6; ++i)
+            folder += u'/' + QString(50, u'x');
+        QVERIFY(QDir().mkpath(folder));
+        const QString path = folder + u'/' + QString(200, u'y') + QStringLiteral(".mp3");
+        QVERIFY(QFile::copy(fixture(QStringLiteral("sample.mp3")), path));
+        QCOMPARE(TagWriter().writeTags(path, {.trackNumber = 12}), TagWriteResult::Saved);
+        QCOMPARE(m_files.readMetadata(path)->trackNumber, 12);
     }
 
     void rejectsUnusableFiles()

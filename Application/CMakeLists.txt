@@ -21,6 +21,8 @@ tempest_add_layer(tempest_application
     Controllers/PresenceController.h
     Controllers/StreamController.cpp
     Controllers/StreamController.h
+    Controllers/TagController.cpp
+    Controllers/TagController.h
     Controllers/TrackController.cpp
     Controllers/TrackController.h
     Controllers/VideoController.cpp

@@ -18,17 +18,17 @@ namespace tempest {
 class PlaybackController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
-    Q_PROPERTY(QString artist READ artist NOTIFY mediaChanged)
+    Q_PROPERTY(QString artist READ artist NOTIFY detailsChanged)
     /// The artist's names one by one; empty if it was opened as a file.
-    Q_PROPERTY(QStringList artists READ artists NOTIFY mediaChanged)
-    Q_PROPERTY(QString album READ album NOTIFY mediaChanged)
+    Q_PROPERTY(QStringList artists READ artists NOTIFY detailsChanged)
+    Q_PROPERTY(QString album READ album NOTIFY detailsChanged)
     /// For example "FLAC 24-bit · 96 kHz".
-    Q_PROPERTY(QString quality READ quality NOTIFY mediaChanged)
+    Q_PROPERTY(QString quality READ quality NOTIFY detailsChanged)
     /// The volume change in dB that evens out this track; undefined if none.
     Q_PROPERTY(QVariant gain READ gain NOTIFY gainChanged)
     /// Library details of the current item; empty if it was opened as a file.
     Q_PROPERTY(QString trackId READ trackId NOTIFY mediaChanged)
-    Q_PROPERTY(QString artworkKey READ artworkKey NOTIFY mediaChanged)
+    Q_PROPERTY(QString artworkKey READ artworkKey NOTIFY detailsChanged)
     Q_PROPERTY(QUrl source READ source NOTIFY mediaChanged)
     Q_PROPERTY(bool hasMedia READ hasMedia NOTIFY mediaChanged)
     Q_PROPERTY(tempest::PlayQueue *queue READ queue CONSTANT)
@@ -103,6 +103,8 @@ public:
     void enqueue(const QList<TrackItem> &tracks, bool next);
     /// Shows the queue from last time without playing it.
     void restoreQueue(const QList<TrackItem> &tracks, int index);
+    /// Takes over new tags of tracks in the queue, without touching playback.
+    void updateDetails(const QList<TrackItem> &tracks);
     Q_INVOKABLE void playQueueRow(int row);
     Q_INVOKABLE void moveInQueue(int from, int to);
     /// Continues with the next track if this one was playing.
@@ -120,6 +122,8 @@ public:
 
 signals:
     void mediaChanged();
+    /// Also when the same track got new tags.
+    void detailsChanged();
     /// The same item got another title.
     void titleChanged();
     void hasNextChanged();

@@ -3,6 +3,7 @@
 #include "Playback/YouTubeLink.h"
 
 #include <QFileInfo>
+#include <QHash>
 #include <QRandomGenerator>
 
 #include <algorithm>
@@ -67,6 +68,7 @@ PlaybackController::PlaybackController(IPlaybackEngine &engine, ISettingsStore &
     connect(this, &PlaybackController::repeatChanged, this, &PlaybackController::hasNextChanged);
     connect(this, &PlaybackController::hasNextChanged, this, &PlaybackController::prepareNext);
     connect(this, &PlaybackController::mediaChanged, this, &PlaybackController::gainChanged);
+    connect(this, &PlaybackController::mediaChanged, this, &PlaybackController::detailsChanged);
     connect(this, &PlaybackController::loudnessChanged, this, &PlaybackController::gainChanged);
     m_queue.setShuffled(settings.value(kShuffleKey, false).toBool());
     m_repeat = static_cast<Repeat>(std::clamp(settings.value(kRepeatKey, RepeatOff).toInt(), 0, int(RepeatOne)));
@@ -187,6 +189,35 @@ void PlaybackController::restoreQueue(const QList<TrackItem> &tracks, int index)
     m_queue.replace(tracks, std::max(index, 0));
     m_queue.markShuffled(shuffled);
     setMediaFromQueue(m_queue.currentIndex());
+}
+
+void PlaybackController::updateDetails(const QList<TrackItem> &tracks)
+{
+    QHash<QString, TrackItem> byId;
+    for (const TrackItem &track : tracks)
+        byId.insert(track.id, track);
+    byId.remove(QString());
+    QList<TrackItem> items = m_queue.items();
+    for (TrackItem &item : items) {
+        if (const auto found = byId.constFind(item.id); found != byId.cend())
+            item = *found;
+    }
+    m_queue.setItems(items);
+
+    const auto current = byId.constFind(m_current.id);
+    // A file that moved plays on; its new place counts the next time.
+    if (current == byId.cend())
+        return;
+    const bool changed = current->title != m_title || current->artists != m_current.artists
+        || current->artist != m_current.artist || current->album != m_current.album
+        || current->artworkKey != m_current.artworkKey;
+    m_current = *current;
+    if (!changed)
+        return;
+    m_title = m_current.title;
+    emit detailsChanged();
+    emit gainChanged();
+    emit titleChanged();
 }
 
 void PlaybackController::playQueueRow(int row)

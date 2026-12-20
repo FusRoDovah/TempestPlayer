@@ -12,6 +12,7 @@ T.Popup {
     readonly property bool isFavorite: playlists.favoritesRevision >= 0 && trackIds.length === 1
                                        && playlists.isFavorite(trackIds[0])
     signal newPlaylistRequested(var trackIds)
+    signal editRequested(var trackIds)
 
     /// Opens at a position in the window.
     function openFor(trackIds: var, position: point): void {
@@ -50,6 +51,11 @@ T.Popup {
             text: root.isFavorite ? qsTr("Remove from Favorites") : qsTr("Add to Favorites")
             icon.name: root.isFavorite ? "heart_minus" : "favorite"
             onClicked: { root.playlists.setFavorite(root.trackIds[0], !root.isFavorite); root.close(); }
+        }
+        MenuEntry {
+            visible: !root.choosingPlaylist
+            text: qsTr("Edit Tags..."); icon.name: "edit"
+            onClicked: { root.close(); root.editRequested(root.trackIds); }
         }
         MenuEntry {
             visible: root.choosingPlaylist

@@ -1,8 +1,8 @@
 #include "TagReader.h"
 
 #include "Library/ArtistNames.h"
+#include "NativePath.h"
 
-#include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
 
@@ -17,18 +17,6 @@
 
 namespace tempest {
 namespace {
-
-/// TagLib passes the path straight to Windows, which needs a prefix for long ones.
-std::wstring nativePath(const QString &path)
-{
-    QString native = QDir::toNativeSeparators(path);
-    if (native.size() >= 248 && !native.startsWith(QLatin1String("\\\\?\\"))) {
-        native = native.startsWith(QLatin1String("\\\\"))
-            ? QStringLiteral("\\\\?\\UNC\\") + native.sliced(2)
-            : QStringLiteral("\\\\?\\") + native;
-    }
-    return native.toStdWString();
-}
 
 QString toQt(const TagLib::String &text)
 {

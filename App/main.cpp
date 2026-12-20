@@ -3,6 +3,7 @@
 #include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
+#include "Controllers/TagController.h"
 #include "Controllers/LyricsController.h"
 #include "Controllers/PictureController.h"
 #include "Controllers/PlaybackController.h"
@@ -21,6 +22,7 @@
 #include "LrclibLyrics.h"
 #include "MangayomiExtensions.h"
 #include "MediaFiles.h"
+#include "TagWriter.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoItem.h"
 #include "Services/DisplayKeeper.h"
@@ -149,12 +151,21 @@ int main(int argc, char *argv[])
         .videos = &videoProbe,
         .settings = &settings,
     });
+    TagWriter tagWriter;
+    TagController tags({
+        .runner = stores,
+        .files = mediaFiles,
+        .writer = tagWriter,
+        .artworkUrl = [artwork](const QString &key) { return QUrl::fromLocalFile(artwork.pathFor(key)); },
+    });
+    QObject::connect(&tags, &TagController::finished, &library, &LibraryController::rescan);
     PlaylistController playlists(stores);
     HistoryController history(stores);
     StatsController stats(stores);
     ArtistController artist(stores);
     VideoController videos(stores);
     QueueKeeper queueKeeper(player, stores, settings);
+    QObject::connect(&library, &LibraryController::libraryChanged, &queueKeeper, &QueueKeeper::refresh);
     DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
     CoverArtArchive coverArchive;
     DeezerCovers covers(coverArchive);
@@ -218,6 +229,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
                                  {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
+                                 {QStringLiteral("tags"), QVariant::fromValue(&tags)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)},
 #ifdef TEMPEST_WITH_SPOTIFY
                                  {QStringLiteral("spotify"), QVariant::fromValue(&spotify)},

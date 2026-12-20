@@ -20,6 +20,7 @@ Window {
     required property LyricsController lyrics
     required property ExtensionController extensions
     required property PresenceController presence
+    required property TagController tags
     required property YouTubeEngine youtube
     /// Only in the personal build.
     property QtObject spotify: null
@@ -52,6 +53,7 @@ Window {
         lyrics: window.lyrics
         extensions: window.extensions
         presence: window.presence
+        tags: window.tags
         website: window.youtube.website
         hasSpotify: window.spotify !== null
         fullscreen: window.visibility === Window.FullScreen

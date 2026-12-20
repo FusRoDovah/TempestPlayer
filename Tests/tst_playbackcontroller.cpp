@@ -32,6 +32,32 @@ QUrl existingFile()
 class TestPlaybackController : public QObject {
     Q_OBJECT
 private slots:
+    void takesOverNewTags()
+    {
+        FakePlaybackEngine engine;
+        MemorySettings settings;
+        PlaybackController controller(engine, settings);
+        TrackItem one{.id = QStringLiteral("1"), .title = QStringLiteral("Old"), .path = existingFile().toLocalFile()};
+        TrackItem two = one;
+        two.id = QStringLiteral("2");
+        controller.playTracks({one, two}, 0);
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        int media = 0;
+        int details = 0;
+        connect(&controller, &PlaybackController::mediaChanged, this, [&] { ++media; });
+        connect(&controller, &PlaybackController::detailsChanged, this, [&] { ++details; });
+        controller.updateDetails({one});
+        QCOMPARE(details, 0);
+        one.title = QStringLiteral("New");
+        controller.updateDetails({one});
+        QCOMPARE(controller.title(), QStringLiteral("New"));
+        QCOMPARE(controller.queue()->items().at(0).title, QStringLiteral("New"));
+        QCOMPARE(controller.queue()->items().at(1).title, QStringLiteral("Old"));
+        QCOMPARE(details, 1);
+        QCOMPARE(media, 0); // It is not another item.
+        QCOMPARE(engine.state(), PlaybackState::Playing);
+    }
+
     void opensTogglesAndReplays()
     {
         FakePlaybackEngine engine;
