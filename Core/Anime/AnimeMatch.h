@@ -15,6 +15,9 @@ struct AnimeEntry {
 
     int id = 0;
     QString title;        ///< To show.
+    QString english;      ///< These three can be empty.
+    QString romaji;       ///< Japanese in Latin letters.
+    QString native;
     QStringList names;    ///< The official titles in several languages.
     QStringList synonyms; ///< Less reliable; different anime can share one.
     QString description;  ///< Plain text.
@@ -30,6 +33,9 @@ struct AnimeEntry {
 struct AnimeMatch {
     AnimeEntry entry;
     int episodes = 0;     ///< Of the season with all its parts; 0 if not known.
+    /// The entry and, if the season was split, its later parts. Empty if the
+    /// entry is of another season.
+    QList<AnimeEntry> parts = {};
     bool ofSeason = true; ///< Otherwise the entry is of another season.
 };
 
@@ -37,5 +43,8 @@ struct AnimeMatch {
 /// titles that are the same count, because a wrong match is worse than none.
 /// The last episode tells remakes apart.
 std::optional<AnimeMatch> matchAnime(const QString &title, int season, int lastEpisode, const QList<AnimeEntry> &entries);
+
+/// "Name" for "Name Season 2" and "Name 2nd Season Part 2".
+QString withoutSeason(const QString &title);
 
 } // namespace tempest

@@ -7,7 +7,10 @@ Item {
 
     required property VideoController videos
     required property AnimeController anime
+    required property AnimeSyncController animeSync
     required property LibraryController library
+
+    signal accountRequested()
 
     SeriesPage {
         anchors.fill: parent
@@ -16,6 +19,7 @@ Item {
         series: root.videos.opened
         videos: root.videos
         anime: root.anime
+        animeSync: root.animeSync
         library: root.library
     }
     Item {
@@ -39,6 +43,15 @@ Item {
                 text: qsTr("AniList could not be reached. Try Again")
                 icon.name: "refresh"
                 onClicked: root.anime.retry()
+            }
+            ActionButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.anime.online
+                text: !root.animeSync.signedIn ? qsTr("Connect AniList") : root.animeSync.problem !== "" ? qsTr("AniList: Problem")
+                    : root.animeSync.busy ? qsTr("Syncing...") : root.animeSync.userName !== "" ? root.animeSync.userName : qsTr("AniList")
+                icon.name: root.animeSync.signedIn ? "sync" : "login"
+                danger: root.animeSync.signedIn && root.animeSync.problem !== ""
+                onClicked: root.accountRequested()
             }
         }
         VideoGrid {
@@ -75,7 +88,7 @@ Item {
                  : root.videos.seriesTotal === 0 ? qsTr("No series yet")
                  : root.anime.failed ? qsTr("AniList could not be reached")
                  : root.anime.waiting > 0 ? qsTr("Looking up your series...") : qsTr("No anime recognized")
-            text: !root.anime.online ? qsTr("To find out which of your series are anime, TempestPlayer sends the title of every series in your video library to anilist.co. File names, folders and what you watch are never sent. No account is needed.")
+            text: !root.anime.online ? qsTr("To find out which of your series are anime, TempestPlayer sends the title of every series in your video library to anilist.co. File names and folders are never sent. No account is needed.")
                 : root.videos.seriesTotal === 0 ? qsTr("Series come from your video library. Episodes are recognized by names such as \"Show S01E02.mkv\" or \"[Group] Show - 02.mkv\".")
                 : root.anime.failed ? qsTr("Your videos work as always. Check the internet connection, or try again later.")
                 : root.anime.waiting > 0 ? (root.anime.waiting === 1 ? qsTr("1 is left.") : qsTr("%1 are left. AniList allows one every two seconds.").arg(root.anime.waiting))

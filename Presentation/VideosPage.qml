@@ -8,6 +8,7 @@ Item {
 
     required property VideoController videos
     required property AnimeController anime
+    required property AnimeSyncController animeSync
     required property LibraryController library
     readonly property bool showsGrid: videos.view === VideoController.Series || videos.view === VideoController.Films
     signal addFolderRequested()
@@ -18,6 +19,7 @@ Item {
         series: root.videos.opened
         videos: root.videos
         anime: root.anime
+        animeSync: root.animeSync
         library: root.library
     }
 

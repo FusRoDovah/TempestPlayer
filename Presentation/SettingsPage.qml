@@ -12,10 +12,17 @@ Item {
     required property PresenceController presence
     required property LyricsController lyrics
     required property AnimeController anime
+    required property AnimeSyncController animeSync
     signal addFolderRequested()
     signal shortcutsRequested()
 
+    /// Scrolls to the part about anime.
+    function showAnime(): void {
+        view.contentY = Math.min(animeBox.y + column.y - Theme.lg, view.contentHeight - view.height);
+    }
+
     Flickable {
+        id: view
         anchors.fill: parent
         contentHeight: column.height + 2 * Theme.lg
         boundsBehavior: Flickable.StopAtBounds
@@ -329,6 +336,7 @@ Item {
             }
 
             Rectangle {
+                id: animeBox
                 width: parent.width
                 height: animeCard.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
@@ -355,9 +363,114 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: qsTr("Finds covers and descriptions. The title of every series in your video library is sent to anilist.co, also of those that are no anime, because only the answer tells. File names, folders and what you watch are never sent. No account is needed.")
+                        text: qsTr("Finds covers and descriptions. The title of every series in your video library is sent to anilist.co, also of those that are no anime, because only the answer tells. File names and folders are never sent. No account is needed for this.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: root.anime.online
+                        opacity: enabled ? 1 : 0.4
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Titles of anime")
+                            font { family: Theme.body; pixelSize: 14 }
+                            color: Theme.text
+                        }
+                        SelectBox {
+                            Accessible.name: qsTr("Titles of anime")
+                            implicitWidth: 220
+                            textRole: "text"
+                            // In the order of AnimeController.Titles.
+                            model: [qsTr("As the files are named"), qsTr("English"), qsTr("Japanese in Latin letters"), qsTr("Japanese")].map(text => ({ text }))
+                            currentIndex: root.anime.titles
+                            onActivated: index => root.anime.titles = index
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.outlineVariant }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.animeSync.signedIn ? (root.animeSync.userName !== "" ? qsTr("Connected to AniList as %1").arg(root.animeSync.userName)
+                                                                                        : qsTr("Connected to AniList"))
+                                                      : qsTr("Sync with your AniList account")
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font { family: Theme.body; pixelSize: 14; weight: Font.Medium }
+                        color: Theme.text
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Episodes you finish here are added to your AniList, and episodes your list counts as watched are marked here. The first time, this includes everything you have already watched. Progress is never taken back on either side.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.animeSync.needsClientId && !root.animeSync.signedIn
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: qsTr("1. Create an app at anilist.co/settings/developer; any name but \"AniList\" will do.\n"
+                                   + "2. As its Redirect URL, enter: http://127.0.0.1:43822/callback\n"
+                                   + "3. Enter the app's ID below. Never enter the secret.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        lineHeight: 1.3
+                        color: Theme.textMuted
+                    }
+                    SearchField {
+                        id: aniListId
+                        Layout.fillWidth: true
+                        visible: root.animeSync.needsClientId && !root.animeSync.signedIn
+                        iconName: "key"
+                        placeholderText: qsTr("ID of your AniList app")
+                        text: root.animeSync.clientId
+                        validator: RegularExpressionValidator { regularExpression: /\d{0,12}/ }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: root.animeSync.problem
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.danger
+                    }
+                    Row {
+                        spacing: Theme.sm
+                        ActionButton {
+                            visible: !root.animeSync.signedIn
+                            large: true
+                            highlighted: true
+                            enabled: !root.animeSync.signingIn && (!aniListId.visible || aniListId.text !== "")
+                            text: root.animeSync.signingIn ? qsTr("Waiting for the browser...") : qsTr("Log in with AniList")
+                            icon.name: "login"
+                            onClicked: {
+                                if (aniListId.visible)
+                                    root.animeSync.clientId = aniListId.text;
+                                root.animeSync.signIn();
+                            }
+                        }
+                        ActionButton {
+                            visible: root.animeSync.signingIn
+                            large: true
+                            text: qsTr("Cancel")
+                            onClicked: root.animeSync.cancelSignIn()
+                        }
+                        ActionButton {
+                            visible: root.animeSync.signedIn
+                            large: true
+                            enabled: !root.animeSync.busy && root.anime.online
+                            text: root.animeSync.busy ? qsTr("Syncing...") : qsTr("Sync Now")
+                            icon.name: "sync"
+                            onClicked: root.animeSync.syncNow()
+                        }
+                        ActionButton {
+                            visible: root.animeSync.signedIn
+                            large: true
+                            text: qsTr("Disconnect")
+                            icon.name: "logout"
+                            onClicked: root.animeSync.signOut()
+                        }
                     }
                 }
             }

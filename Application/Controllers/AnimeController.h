@@ -36,12 +36,17 @@ class AnimeController : public QObject {
     /// "format", "year" and "episodes".
     Q_PROPERTY(QVariantList results READ results NOTIFY resultsChanged)
     Q_PROPERTY(SearchState searchState READ searchState NOTIFY resultsChanged)
+    /// The language of the series' titles.
+    Q_PROPERTY(Titles titles READ titles WRITE setTitles NOTIFY titlesChanged)
     /// The user decided what the open series is.
     Q_PROPERTY(bool isChosen READ isChosen NOTIFY detailsChanged)
 
 public:
     enum SearchState { NotSearched, Searching, Searched, SearchFailed };
     Q_ENUM(SearchState)
+    /// Where a title does not exist, the next best is used.
+    enum Titles { FileTitles, EnglishTitles, RomajiTitles, JapaneseTitles };
+    Q_ENUM(Titles)
 
     /// All must outlive the controller.
     AnimeController(VideoController &videos, ISettingsStore &settings, IAnimeFinder &finder, QObject *parent = nullptr);
@@ -55,6 +60,11 @@ public:
     QVariantList results() const { return m_results; }
     SearchState searchState() const { return m_searchState; }
     bool isChosen() const;
+    Titles titles() const { return m_titles; }
+    void setTitles(Titles titles);
+
+    /// What a season of a series in the library is.
+    std::optional<AnimeMatch> match(const SeriesItem &series, int season);
 
     Q_INVOKABLE void retry();
     /// Looks for what the open season could be.
@@ -72,6 +82,7 @@ signals:
     void stateChanged();
     void detailsChanged();
     void resultsChanged();
+    void titlesChanged();
 
 private:
     struct Job {
@@ -88,7 +99,7 @@ private:
     void store();
     QJsonObject choiceFor(const QString &seriesId) const;
     const std::optional<AnimeMatch> &foundFor(const SeriesItem &series, int season);
-    std::optional<AnimeMatch> matchFor(const SeriesItem &series, int season);
+    QString titleFor(const SeriesItem &series);
     QUrl coverOf(const AnimeEntry &entry);
     void setResults(const QVariantList &results, SearchState state);
 
@@ -96,6 +107,7 @@ private:
     ISettingsStore &m_settings;
     IAnimeFinder &m_finder;
     bool m_online;
+    Titles m_titles;
     /// By series: {"none": true}, or the number of an entry for each season.
     QJsonObject m_choices;
     QHash<QString, QList<AnimeEntry>> m_found; ///< By series.

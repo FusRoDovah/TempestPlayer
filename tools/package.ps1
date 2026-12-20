@@ -1,8 +1,7 @@
 # Puts a built TempestPlayer together with everything it needs into one folder,
 # and optionally into a ZIP file for a release.
 #
-#   tools\package.ps1                         public build, into dist\TempestPlayer
-#   tools\package.ps1 -Build build-personal -Out dist\TempestPlayer-Personal
+#   tools\package.ps1                         into dist\TempestPlayer
 #   tools\package.ps1 -Zip                    also writes dist\TempestPlayer-<version>-windows-x64.zip
 #
 # Needs a RelWithDebInfo build (cmake --build --preset local-release) and the

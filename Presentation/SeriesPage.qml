@@ -10,6 +10,7 @@ Item {
     required property SeriesController series
     required property VideoController videos
     required property AnimeController anime
+    required property AnimeSyncController animeSync
     readonly property var about: anime.details
     readonly property bool isAnime: about.id !== undefined
     property alias pageTitle: header.title
@@ -159,6 +160,37 @@ Item {
                             onClicked: animeDialog.ask()
                         }
                     }
+                }
+            }
+            Row {
+                visible: root.animeSync.canTrack
+                spacing: Theme.md
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("On your AniList:")
+                    font { family: Theme.body; pixelSize: 13 }
+                    color: Theme.textMuted
+                }
+                SelectBox {
+                    id: status
+                    readonly property int wanted: root.animeSync.status
+                    Accessible.name: qsTr("Status on AniList")
+                    textRole: "text"
+                    // In the order of AnimeSyncController.Status.
+                    model: [qsTr("Not on the list"), qsTr("Watching"), qsTr("Planned"), qsTr("Paused"), qsTr("Dropped"), qsTr("Completed"),
+                            qsTr("Rewatching")].map(text => ({ text }))
+                    currentIndex: wanted
+                    onActivated: index => {
+                        root.animeSync.status = index;
+                        currentIndex = Qt.binding(() => wanted); // Shows what the service has.
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.animeSync.episodes > 0 ? qsTr("%1 / %2 episodes").arg(root.animeSync.progress).arg(root.animeSync.episodes)
+                                                      : qsTr("%1 episodes").arg(root.animeSync.progress)
+                    font { family: Theme.mono; pixelSize: 12 }
+                    color: Theme.accent
                 }
             }
             TabStrip {

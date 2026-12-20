@@ -3,8 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
-// What was played on this computer. The personal build adds a second view
-// with Spotify's own lists; the two are never added up.
+// What was played on this computer. Spotify adds a second view
+// with its own lists; the two are never added up.
 Item {
     id: root
 

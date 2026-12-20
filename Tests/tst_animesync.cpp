@@ -1,0 +1,308 @@
+#include "AniListAccount.h"
+#include "AniListClient.h"
+#include "Controllers/AnimeController.h"
+#include "Controllers/AnimeSyncController.h"
+#include "Controllers/VideoController.h"
+#include "JsonSettingsStore.h"
+#include "Services/StoreRunner.h"
+#include "SqliteStore.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrlQuery>
+
+using namespace tempest;
+using Remote = IAnimeAccount::Status;
+
+namespace {
+
+AnimeEntry entry(int id, const QString &name, int episodes)
+{
+    AnimeEntry result;
+    result.id = id;
+    result.title = name;
+    result.names = {name};
+    result.episodes = episodes;
+    result.format = AnimeEntry::Format::Series;
+    return result;
+}
+
+class FakeFinder final : public IAnimeFinder {
+public:
+    void find(const Query &query, Done done) override
+    {
+        done(query.title == u"Show" ? QList{entry(1, QStringLiteral("Show"), 3), entry(2, QStringLiteral("Show Season 2"), 2),
+                                            entry(3, QStringLiteral("Show Season 2 Part 2"), 2)}
+                                    : QList<AnimeEntry>());
+    }
+    void cancel() override {}
+    void loadCover(const AnimeEntry &, CoverDone done) override { done({}); }
+};
+
+class FakeAccount final : public IAnimeAccount {
+public:
+    QString clientId() const override { return QStringLiteral("1"); }
+    void setClientId(const QString &) override {}
+    bool isSignedIn() const override { return signedIn; }
+    bool isSigningIn() const override { return false; }
+    void signIn() override
+    {
+        signedIn = true;
+        emit sessionChanged();
+    }
+    void cancelSignIn() override {}
+    void signOut() override
+    {
+        signedIn = false;
+        emit sessionChanged();
+    }
+    void loadList(ListDone done) override
+    {
+        ++loads;
+        done(broken ? std::nullopt : std::optional(list));
+    }
+    void save(int id, const Change &change, SaveDone done) override
+    {
+        if (broken)
+            return done(std::nullopt);
+        Entry &entry = list.entries[id];
+        entry.status = change.status.value_or(entry.status);
+        entry.progress = change.progress.value_or(entry.progress);
+        saved.append(QStringLiteral("%1:%2:%3").arg(id).arg(int(entry.status)).arg(entry.progress));
+        done(entry);
+    }
+
+    bool signedIn = false;
+    bool broken = false;
+    int loads = 0;
+    List list{QStringLiteral("Rimuru"), {}};
+    QStringList saved;
+};
+
+class MemorySecrets final : public ISecretStore {
+public:
+    SecretReadResult read(const QString &key) const override
+    {
+        return {values.contains(key) ? SecretStatus::Ok : SecretStatus::NotFound, values.value(key)};
+    }
+    SecretStatus write(const QString &key, const QString &value) override
+    {
+        values.insert(key, value);
+        return SecretStatus::Ok;
+    }
+    SecretStatus remove(const QString &key) override { return values.remove(key) ? SecretStatus::Ok : SecretStatus::NotFound; }
+
+    QHash<QString, QString> values;
+};
+
+} // namespace
+
+class TestAnimeSync : public QObject {
+    Q_OBJECT
+private slots:
+    void syncsBothWays()
+    {
+        QTemporaryDir dir;
+        StoreRunner runner([path = dir.filePath(QStringLiteral("library.db"))] { return std::make_unique<SqliteStore>(path); });
+        runner.write([](IStore &store) {
+            for (const auto *name : {"Show S01E01", "Show S01E02", "Show S01E03", "Show S02E01", "Show S02E02", "Show S02E03", "Show S02E04", "Other S01E01"}) {
+                const QString path = QStringLiteral("C:/v/%1.mkv").arg(QLatin1String(name));
+                store.library().saveVideo({path, 1, 1}, name, QLatin1String(name), {.durationMs = 1000, .width = 0, .height = 0, .codec = {}, .picture = {}}, {}, {});
+            }
+            store.user().saveVideoPosition(QStringLiteral("C:/v/Other S01E01.mkv"), 0, true);
+        });
+        JsonSettingsStore settings{QString()};
+        VideoController videos(runner);
+        FakeFinder finder;
+        AnimeController anime(videos, settings, finder);
+        FakeAccount account;
+        std::optional<AnimeSyncController> sync(std::in_place, anime, videos, settings, account);
+        const auto id = [&](const QString &title) {
+            for (const SeriesItem &series : videos.allSeries()) {
+                for (const VideoItem &video : series.episodes) {
+                    if (video.title == title)
+                        return video.id;
+                }
+            }
+            return QString();
+        };
+        const auto watched = [&] {
+            QStringList result;
+            for (const SeriesItem &series : videos.allSeries()) {
+                for (const VideoItem &video : series.episodes) {
+                    if (video.watched && video.name.title == u"Show")
+                        result.append(QStringLiteral("%1.%2").arg(video.name.season).arg(video.name.episode));
+                }
+            }
+            return result.join(u' ');
+        };
+        const auto settle = [] { QTest::qWait(700); };
+        QTRY_COMPARE(videos.seriesTotal(), 2);
+        videos.setWatched(id(QStringLiteral("Show S1 E1")), true);
+        settle();
+        QCOMPARE(account.loads, 0); // Not signed in.
+
+        // Connecting: what was watched here goes there, and the other way.
+        account.list.entries.insert(2, {Remote::Watching, 1});
+        sync->signIn();
+        QVERIFY(anime.isOnline());
+        QTRY_COMPARE(account.saved, QStringList{QStringLiteral("1:0:1")});
+        QTRY_COMPARE(watched(), QStringLiteral("1.1 2.1"));
+        settle();
+        QCOMPARE(account.saved.size(), 1);
+        QCOMPARE(account.loads, 1);
+        QCOMPARE(sync->userName(), QStringLiteral("Rimuru"));
+
+        // The last episode completes it; the second part starts at its own 1.
+        videos.setWatched(id(QStringLiteral("Show S1 E3")), true);
+        QTRY_COMPARE(account.saved.value(1), QStringLiteral("1:4:3"));
+        videos.setWatched(id(QStringLiteral("Show S2 E2")), true);
+        QTRY_COMPARE(account.saved.value(2), QStringLiteral("2:4:2"));
+        videos.setWatched(id(QStringLiteral("Show S2 E3")), true);
+        QTRY_COMPARE(account.saved.value(3), QStringLiteral("3:0:1"));
+        videos.openSeries(QStringLiteral("show"));
+        videos.opened()->setSeason(2);
+        QVERIFY(sync->canTrack());
+        QCOMPARE(sync->progress(), 3);
+        QCOMPARE(sync->episodes(), 4);
+        QCOMPARE(sync->status(), AnimeSyncController::Watching);
+
+        // Nothing is taken back, here or there.
+        videos.setWatched(id(QStringLiteral("Show S1 E3")), false);
+        settle();
+        QCOMPARE(account.saved.size(), 4);
+        QCOMPARE(watched(), QStringLiteral("1.1 2.1 2.2 2.3"));
+        account.list.entries[3].progress = 0;
+        sync->syncNow();
+        settle();
+        QCOMPARE(account.saved.size(), 4);
+        QCOMPARE(watched(), QStringLiteral("1.1 2.1 2.2 2.3"));
+
+        // The user's own choice. A finished season has every episode watched.
+        sync->setStatus(AnimeSyncController::Paused);
+        QCOMPARE(account.saved.constLast(), QStringLiteral("3:2:0"));
+        sync->setStatus(AnimeSyncController::Completed);
+        QCOMPARE(account.saved.constLast(), QStringLiteral("3:4:2"));
+        QTRY_COMPARE(watched(), QStringLiteral("1.1 2.1 2.2 2.3 2.4"));
+        settle();
+        QCOMPARE(account.saved.size(), 6);
+
+        // What was watched without a connection follows after it is back.
+        account.list.entries.remove(1);
+        account.broken = true;
+        sync->syncNow();
+        videos.setWatched(id(QStringLiteral("Show S1 E1")), false);
+        settle();
+        videos.setWatched(id(QStringLiteral("Show S1 E2")), true);
+        settle();
+        QCOMPARE(account.saved.size(), 6);
+        sync.reset();
+        account.broken = false;
+        sync.emplace(anime, videos, settings, account);
+        QTRY_COMPARE(account.saved.value(6), QStringLiteral("1:0:2"));
+
+        sync->signOut();
+        QVERIFY(!sync->canTrack());
+        videos.setWatched(id(QStringLiteral("Show S1 E3")), true);
+        settle();
+        QCOMPARE(account.saved.size(), 7);
+    }
+
+    void signsInAndUsesTheList()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QList<QByteArray> asked;
+        bool isExpired = false;
+        connect(&server, &QTcpServer::newConnection, this, [&] {
+            QTcpSocket *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket, request = QByteArray()]() mutable {
+                request += socket->readAll();
+                const qsizetype end = request.indexOf("\r\n\r\n");
+                const qsizetype length = request.toLower().indexOf("content-length: ");
+                if (end < 0 || request.size() < end + 4 + request.mid(length + 16).split('\r').constFirst().toInt())
+                    return;
+                asked.append(request);
+                QByteArray body = R"({"data":{"Viewer":{"id":7,"name":"Rimuru"}}})";
+                if (request.contains("MediaListCollection"))
+                    body = R"({"data":{"MediaListCollection":{"lists":[{"entries":[{"mediaId":5,"status":"PAUSED","progress":3}]},{"entries":[{"mediaId":6,"status":"REPEATING","progress":1}]}]}}})";
+                if (request.contains("SaveMediaListEntry"))
+                    body = R"({"data":{"SaveMediaListEntry":{"mediaId":5,"status":"CURRENT","progress":4}}})";
+                if (isExpired)
+                    body = R"({"data":null,"errors":[{"message":"Invalid token","status":400}]})";
+                socket->write("HTTP/1.1 " + QByteArray(isExpired ? "400 Bad Request" : "200 OK") + "\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+        AniListClient client({.address = QUrl(QStringLiteral("http:") + QStringLiteral("//127.0.0.1:%1/").arg(server.serverPort())), .gapMs = 0});
+        MemorySecrets secrets;
+        AniListAccount account(client, secrets, {});
+        QSignalSpy browser(&account, &IAnimeAccount::browserRequested);
+        QSignalSpy problems(&account, &IAnimeAccount::problem);
+        account.signIn();
+        QCOMPARE(problems.size(), 1); // No ID yet.
+        account.setClientId(QStringLiteral(" 42 "));
+        account.signIn();
+        QCOMPARE(browser.size(), 1);
+        QVERIFY(account.isSigningIn());
+        const QUrlQuery query(browser.at(0).at(0).toUrl());
+        QCOMPARE(query.queryItemValue(QStringLiteral("client_id")), QStringLiteral("42"));
+        QCOMPARE(query.queryItemValue(QStringLiteral("response_type")), QStringLiteral("token"));
+
+        const auto browse = [](const QByteArray &method, const QByteArray &path, const QByteArray &body) {
+            QTcpSocket socket;
+            socket.connectToHost(QHostAddress::LocalHost, AniListAccount::kPort);
+            socket.write(method + ' ' + path + " HTTP/1.1\r\nHost: x\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+            QByteArray answer;
+            QDeadlineTimer deadline(3000);
+            while (socket.state() != QAbstractSocket::UnconnectedState && !deadline.hasExpired()) {
+                QTest::qWait(5);
+                answer += socket.readAll();
+            }
+            return answer + socket.readAll();
+        };
+        const QByteArray page = browse("GET", "/callback", {});
+        const QByteArray proof = page.mid(page.indexOf("'page=") + 6, 32);
+        QCOMPARE(proof, query.queryItemValue(QStringLiteral("state")).toLatin1());
+        QVERIFY(browse("GET", "/other", {}).startsWith("HTTP/1.1 404"));
+        QVERIFY(browse("POST", "/finish", "page=guess&access_token=evil").startsWith("HTTP/1.1 403"));
+        QVERIFY(!account.isSignedIn());
+        QVERIFY(browse("POST", "/finish", "page=" + proof + "&access_token=a.b-c_d&token_type=Bearer&expires_in=1").startsWith("HTTP/1.1 200"));
+        QVERIFY(account.isSignedIn());
+        QVERIFY(!account.isSigningIn());
+        QCOMPARE(AniListAccount(client, secrets, {}).isSignedIn(), true); // Kept.
+
+        std::optional<IAnimeAccount::List> list;
+        account.loadList([&](const std::optional<IAnimeAccount::List> &answer) { list = answer; });
+        QTRY_VERIFY(list);
+        QCOMPARE(list->userName, QStringLiteral("Rimuru"));
+        QCOMPARE(list->entries.size(), 2);
+        QCOMPARE(list->entries.value(5).status, Remote::Paused);
+        QCOMPARE(list->entries.value(6).status, Remote::Rewatching);
+        QVERIFY(asked.constLast().contains("Bearer a.b-c_d"));
+        QVERIFY(asked.constLast().contains(R"("user":7)"));
+
+        std::optional<IAnimeAccount::Entry> saved;
+        account.save(5, {.status = Remote::Watching, .progress = 4}, [&](const std::optional<IAnimeAccount::Entry> &answer) { saved = answer; });
+        QTRY_VERIFY(saved);
+        QCOMPARE(saved->progress, 4);
+        QVERIFY(asked.constLast().contains(R"("variables":{"id":5,"progress":4,"status":"CURRENT"})"));
+        account.save(5, {.status = Remote::Paused, .progress = {}}, [](const auto &) {});
+        QTRY_VERIFY(asked.constLast().contains(R"("variables":{"id":5,"status":"PAUSED"})"));
+
+        isExpired = true;
+        bool hasFailed = false;
+        account.loadList([&](const std::optional<IAnimeAccount::List> &answer) { hasFailed = !answer; });
+        QTRY_VERIFY(hasFailed);
+        QVERIFY(!account.isSignedIn());
+        QVERIFY(!secrets.values.contains(QStringLiteral("anilist/accessToken")));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestAnimeSync)
+#include "tst_animesync.moc"

@@ -2,30 +2,22 @@
 
 #include "Anime/IAnimeFinder.h"
 
-#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QObject>
-#include <QTimer>
-
-class QNetworkAccessManager;
-class QNetworkReply;
 
 namespace tempest {
 
+class AniListClient;
+
 /// Looks anime up at anilist.co, without an account. Sends the title of a
-/// series, nothing else. Asks no more often than the service allows, and
-/// keeps answers and covers in a folder.
+/// series, nothing else. Keeps answers and covers in a folder.
 class AniList : public QObject, public IAnimeFinder {
     Q_OBJECT
 
 public:
-    struct Options {
-        QString folder; ///< Empty to keep nothing; then there are no covers.
-        QUrl address{QStringLiteral("https://graphql.anilist.co")};
-        int gapMs = 2100; ///< Between requests; 30 a minute are allowed.
-    };
-
-    explicit AniList(Options options, QObject *parent = nullptr);
+    /// Without a folder nothing is kept, and there are no covers. The client
+    /// must outlive the object.
+    AniList(AniListClient &client, QString folder, QObject *parent = nullptr);
 
     void find(const Query &query, Done done) override;
     void cancel() override;
@@ -43,18 +35,13 @@ private:
     QString fileFor(const Query &query) const;
     std::optional<Answer> kept(const Query &query) const;
     void keep(const QJsonArray &media) const;
-    void schedule(qint64 waitMs = 0);
-    void ask();
     void fail();
 
-    const Options m_options;
-    QNetworkAccessManager *m_network;
-    QNetworkReply *m_reply = nullptr;
-    QTimer m_delay;
-    QElapsedTimer m_lastAsked;
+    AniListClient &m_client;
+    const QString m_folder;
+    int m_question = 0; ///< That is running.
     Query m_query;
     Done m_done;
-    qint64 m_pausedUntilMs = 0; ///< The server asked to wait.
 };
 
 } // namespace tempest

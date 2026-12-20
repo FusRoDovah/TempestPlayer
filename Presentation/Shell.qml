@@ -15,6 +15,7 @@ Item {
     required property TrackController tracks
     required property VideoController videos
     required property AnimeController anime
+    required property AnimeSyncController animeSync
     required property StreamController streams
     required property ChapterController chapters
     required property PictureController picture
@@ -35,7 +36,7 @@ Item {
     property string pageBeforeArtist: "music"
     /// Where the video picture belongs right now. It stays loaded, hidden
     /// behind the page, while another page is open.
-    /// Filled by the personal build with the Spotify page.
+    /// Filled with the Spotify page, unless the build has none.
     property bool hasSpotify: false
     readonly property Item spotifyHost: spotifyArea
     readonly property Item spotifyStatsHost: statsPage.spotifyHost
@@ -250,6 +251,7 @@ Item {
         anchors.fill: pageArea
         videos: root.videos
         anime: root.anime
+        animeSync: root.animeSync
         library: root.library
         onAddFolderRequested: folderDialog.open()
     }
@@ -258,7 +260,12 @@ Item {
         anchors.fill: pageArea
         videos: root.videos
         anime: root.anime
+        animeSync: root.animeSync
         library: root.library
+        onAccountRequested: {
+            root.page = "settings";
+            settingsPage.showAnime();
+        }
     }
     Item {
         id: spotifyArea
@@ -289,6 +296,7 @@ Item {
     }
     Binding { target: root.streams; property: "watching"; value: root.page === "url" }
     SettingsPage {
+        id: settingsPage
         visible: root.page === "settings"
         anchors.fill: pageArea
         library: root.library
@@ -297,6 +305,7 @@ Item {
         presence: root.presence
         lyrics: root.lyrics
         anime: root.anime
+        animeSync: root.animeSync
         onAddFolderRequested: folderDialog.open()
         onShortcutsRequested: shortcutsDialog.open()
     }

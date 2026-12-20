@@ -1,5 +1,7 @@
 #include "AniList.h"
 
+#include "AniListClient.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -15,7 +17,7 @@
 namespace tempest {
 namespace {
 
-constexpr qint64 kLargestAnswer = 8 * 1024 * 1024;
+constexpr qint64 kLargestCover = 8 * 1024 * 1024;
 constexpr qint64 kDayMs = 24LL * 60 * 60 * 1000;
 
 QString question()
@@ -55,21 +57,6 @@ bool write(const QString &path, const QByteArray &content)
     return file.open(QIODevice::WriteOnly) && file.write(content) == content.size() && file.commit();
 }
 
-void limitSize(QNetworkReply *reply)
-{
-    QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received) {
-        if (received > kLargestAnswer)
-            reply->abort();
-    });
-}
-
-void describe(QNetworkRequest &request)
-{
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("TempestPlayer/%1").arg(QCoreApplication::applicationVersion()));
-    request.setTransferTimeout(20'000);
-}
-
 /// Days until an answer is asked for again.
 int lifetimeOf(const QJsonArray &media)
 {
@@ -84,19 +71,17 @@ int lifetimeOf(const QJsonArray &media)
 
 } // namespace
 
-AniList::AniList(Options options, QObject *parent)
-    : QObject(parent), m_options(std::move(options)), m_network(new QNetworkAccessManager(this))
+AniList::AniList(AniListClient &client, QString folder, QObject *parent)
+    : QObject(parent), m_client(client), m_folder(std::move(folder))
 {
-    m_delay.setSingleShot(true);
-    connect(&m_delay, &QTimer::timeout, this, &AniList::ask);
 }
 
 QString AniList::fileFor(const Query &query) const
 {
-    if (m_options.folder.isEmpty())
+    if (m_folder.isEmpty())
         return {};
     const QString key = query.id > 0 ? QString::number(query.id) : QStringLiteral("title\n") + query.title.toCaseFolded();
-    return QDir(m_options.folder).filePath(hashOf(key) + QStringLiteral(".json"));
+    return QDir(m_folder).filePath(hashOf(key) + QStringLiteral(".json"));
 }
 
 std::optional<AniList::Answer> AniList::kept(const Query &query) const
@@ -115,7 +100,7 @@ std::optional<AniList::Answer> AniList::kept(const Query &query) const
 void AniList::keep(const QJsonArray &media) const
 {
     const QString path = fileFor(m_query);
-    if (path.isEmpty() || !QDir().mkpath(m_options.folder))
+    if (path.isEmpty() || !QDir().mkpath(m_folder))
         return;
     const QJsonObject record{{QStringLiteral("asked"), QDateTime::currentMSecsSinceEpoch()}, {QStringLiteral("media"), media}};
     write(path, QJsonDocument(record).toJson(QJsonDocument::Compact));
@@ -128,53 +113,24 @@ void AniList::find(const Query &query, Done done)
         return done(entriesOf(answer->media));
     m_query = query;
     m_done = std::move(done);
-    schedule();
-}
-
-void AniList::cancel()
-{
-    m_delay.stop();
-    m_done = {};
-    if (QNetworkReply *reply = std::exchange(m_reply, nullptr)) {
-        reply->disconnect(this);
-        reply->abort();
-        reply->deleteLater();
-    }
-}
-
-void AniList::schedule(qint64 waitMs)
-{
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (waitMs > 0)
-        m_pausedUntilMs = now + waitMs;
-    const qint64 gap = m_lastAsked.isValid() ? m_options.gapMs - m_lastAsked.elapsed() : 0;
-    m_delay.start(std::chrono::milliseconds(std::max({qint64(0), gap, m_pausedUntilMs - now})));
-}
-
-void AniList::ask()
-{
-    m_lastAsked.start();
-    QNetworkRequest request(m_options.address);
-    describe(request);
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
-    request.setRawHeader("Accept", "application/json");
-    const QJsonObject wanted = m_query.id > 0 ? QJsonObject{{QStringLiteral("id"), m_query.id}}
-                                              : QJsonObject{{QStringLiteral("search"), m_query.title}};
-    const QJsonObject body{{QStringLiteral("query"), question()}, {QStringLiteral("variables"), wanted}};
-    m_reply = m_network->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    limitSize(m_reply);
-    connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply] {
-        m_reply = nullptr;
-        reply->deleteLater();
-        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 429)
-            return schedule(qBound(5, reply->hasRawHeader("Retry-After") ? reply->rawHeader("Retry-After").toInt() : 60, 3600) * 1000LL);
-        const QJsonValue media = QJsonDocument::fromJson(reply->readAll())[u"data"][u"Page"][u"media"];
-        if (reply->error() != QNetworkReply::NoError || !media.isArray())
+    const QJsonObject wanted = query.id > 0 ? QJsonObject{{QStringLiteral("id"), query.id}}
+                                            : QJsonObject{{QStringLiteral("search"), query.title}};
+    m_question = m_client.ask(question(), wanted, [this](const AniListClient::Answer &answer) {
+        m_question = 0;
+        const QJsonValue media = answer.data[u"Page"][u"media"];
+        if (!media.isArray())
             return fail();
         keep(media.toArray());
         if (const Done done = std::exchange(m_done, {}))
             done(entriesOf(media.toArray()));
     });
+}
+
+void AniList::cancel()
+{
+    m_done = {};
+    if (m_question > 0)
+        m_client.cancel(std::exchange(m_question, 0));
 }
 
 void AniList::fail()
@@ -190,22 +146,27 @@ void AniList::fail()
 void AniList::loadCover(const AnimeEntry &entry, CoverDone done)
 {
     const QUrl address(entry.coverAddress);
-    if (m_options.folder.isEmpty() || address.isEmpty()
-        || (address.scheme() != u"https" && address.host() != m_options.address.host()))
+    if (m_folder.isEmpty() || address.isEmpty()
+        || (address.scheme() != u"https" && address.host() != m_client.address().host()))
         return done({});
-    const QString path = QDir(m_options.folder).filePath(hashOf(entry.coverAddress) + QStringLiteral(".cover"));
+    const QString path = QDir(m_folder).filePath(hashOf(entry.coverAddress) + QStringLiteral(".cover"));
     if (QFile::exists(path))
         return done(QUrl::fromLocalFile(path));
     QNetworkRequest request(address);
-    describe(request);
-    QNetworkReply *reply = m_network->get(request);
-    limitSize(reply);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("TempestPlayer/%1").arg(QCoreApplication::applicationVersion()));
+    request.setTransferTimeout(20'000);
+    QNetworkReply *reply = m_client.network().get(request);
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received) {
+        if (received > kLargestCover)
+            reply->abort();
+    });
     connect(reply, &QNetworkReply::finished, this, [this, reply, path, done = std::move(done)] {
         reply->deleteLater();
         const bool isPicture = reply->error() == QNetworkReply::NoError
             && reply->header(QNetworkRequest::ContentTypeHeader).toString().startsWith(u"image/");
         const QByteArray content = reply->readAll();
-        const bool isKept = isPicture && !content.isEmpty() && QDir().mkpath(m_options.folder) && write(path, content);
+        const bool isKept = isPicture && !content.isEmpty() && QDir().mkpath(m_folder) && write(path, content);
         done(isKept ? QUrl::fromLocalFile(path) : QUrl());
     });
 }
@@ -224,6 +185,9 @@ QList<AnimeEntry> AniList::entriesOf(const QJsonArray &media)
         if (entry.id <= 0 || entry.names.isEmpty())
             continue;
         entry.title = entry.names.constFirst();
+        entry.english = title[u"english"].toString();
+        entry.romaji = title[u"romaji"].toString();
+        entry.native = title[u"native"].toString();
         entry.synonyms = textsOf(item[u"synonyms"].toArray());
         entry.description = plainText(item[u"description"].toString());
         const QString large = item[u"coverImage"][u"extraLarge"].toString();

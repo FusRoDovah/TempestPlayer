@@ -15,6 +15,7 @@ Window {
     required property TrackController tracks
     required property VideoController videos
     required property AnimeController anime
+    required property AnimeSyncController animeSync
     required property StreamController streams
     required property ChapterController chapters
     required property PictureController picture
@@ -23,7 +24,7 @@ Window {
     required property PresenceController presence
     required property TagController tags
     required property YouTubeEngine youtube
-    /// Only in the personal build.
+    /// Null in a build without Spotify.
     property QtObject spotify: null
 
     width: 1280
@@ -49,6 +50,7 @@ Window {
         tracks: window.tracks
         videos: window.videos
         anime: window.anime
+        animeSync: window.animeSync
         streams: window.streams
         chapters: window.chapters
         picture: window.picture
@@ -88,7 +90,7 @@ Window {
         target: window.youtube
         function onShowRequested() { shell.showVideo(); }
     }
-    // The page is only part of the personal build, so it is found by name.
+    // The page is missing in a build without Spotify, so it is found by name.
     Loader {
         parent: shell.spotifyHost
         anchors.fill: parent

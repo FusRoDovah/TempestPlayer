@@ -2,6 +2,8 @@
 
 #include "Models/LibraryModels.h"
 
+#include <QHash>
+
 namespace tempest {
 
 class VideoListModel final : public LibraryListModel<VideoItem> {
@@ -14,7 +16,8 @@ public:
 /// A series, made of the episodes in the library.
 struct SeriesItem {
     QString id; ///< The same as long as the title is.
-    QString title;
+    QString title;     ///< To show.
+    QString fileTitle; ///< As the files call it.
     QList<VideoItem> episodes; ///< In the order to watch them. Never empty.
 
     int seasonCount() const;
@@ -26,8 +29,8 @@ struct SeriesItem {
     const VideoItem &nextEpisode() const;
 };
 
-/// Sorted by title. Files of the same episode stay next to each other.
-QList<SeriesItem> seriesOf(const QList<VideoItem> &videos);
+/// Sorted by title. Some get another title to show, by their ID. Files of the same episode stay next to each other.
+QList<SeriesItem> seriesOf(const QList<VideoItem> &videos, const QHash<QString, QString> &titles = {});
 
 /// The folder a video lies in.
 QString folderOf(const VideoItem &video);

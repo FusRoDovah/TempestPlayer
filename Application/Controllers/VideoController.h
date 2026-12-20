@@ -63,6 +63,9 @@ public:
     QAbstractItemModel *unfinished() { return &m_unfinished; }
     int total() const { return static_cast<int>(m_all.size()); }
 
+    /// Other titles for series, by their ID; the files keep their names.
+    void setTitles(const QHash<QString, QString> &titles);
+    void setAllWatched(const QStringList &videoIds) { markWatched(videoIds, true); }
     const QList<SeriesItem> &allSeries() const { return m_series; }
     int seriesTotal() const { return static_cast<int>(m_series.size()); }
     int filmTotal() const { return m_filmTotal; }
@@ -108,6 +111,7 @@ signals:
     void currentChanged();
 
 private:
+    void show();
     void applyFilter();
     bool matches(const VideoItem &video, const QStringList &words) const;
     void markWatched(const QStringList &videoIds, bool watched);
@@ -122,6 +126,7 @@ private:
     QString m_searchText;
     QList<VideoItem> m_all;
     QList<SeriesItem> m_series;
+    QHash<QString, QString> m_titles;
     int m_filmTotal = 0;
     SeriesListModel m_seriesModel;
     SeriesController m_opened;

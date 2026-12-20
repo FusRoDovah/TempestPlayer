@@ -7,6 +7,7 @@ namespace {
 
 const QString kOnlineKey = QStringLiteral("anime.online");
 const QString kChoicesKey = QStringLiteral("anime.choices");
+const QString kTitlesKey = QStringLiteral("anime.titles");
 const QString kNone = QStringLiteral("none");
 constexpr int kSecondsUntilRetry = 60;
 
@@ -38,6 +39,7 @@ int lastEpisode(const SeriesItem &series, int season)
 
 AnimeController::AnimeController(VideoController &videos, ISettingsStore &settings, IAnimeFinder &finder, QObject *parent)
     : QObject(parent), m_videos(videos), m_settings(settings), m_finder(finder), m_online(settings.value(kOnlineKey, false).toBool()),
+      m_titles(Titles(std::clamp(settings.value(kTitlesKey).toInt(), int(FileTitles), int(JapaneseTitles)))),
       m_choices(settings.value(kChoicesKey).toObject())
 {
     // Several things often change at once.
@@ -58,6 +60,33 @@ void AnimeController::setOnline(bool online)
         forget();
     emit onlineChanged();
     refresh();
+}
+
+void AnimeController::setTitles(Titles titles)
+{
+    if (titles == m_titles)
+        return;
+    m_titles = titles;
+    m_settings.setValue(kTitlesKey, int(titles));
+    emit titlesChanged();
+    update();
+}
+
+QString AnimeController::titleFor(const SeriesItem &series)
+{
+    // The first season has the name of the whole series.
+    std::optional<AnimeMatch> anime = match(series, 1);
+    const bool isFirst = anime && anime->ofSeason;
+    if (!isFirst)
+        anime = match(series, series.episodes.constFirst().name.season);
+    if (!anime)
+        return {};
+    const AnimeEntry &entry = anime->entry;
+    const QStringList best = m_titles == EnglishTitles ? QStringList{entry.english, entry.romaji}
+                           : m_titles == RomajiTitles  ? QStringList{entry.romaji, entry.english}
+                                                       : QStringList{entry.native, entry.romaji};
+    const QString title = best.constFirst().isEmpty() ? best.constLast() : best.constFirst();
+    return isFirst ? title : withoutSeason(title);
 }
 
 int AnimeController::waiting() const
@@ -100,7 +129,7 @@ void AnimeController::refresh()
                     add({.kind = Job::Entry, .query = {.title = {}, .id = id.toInt()}});
             }
             if (!m_found.contains(series.id))
-                add({.kind = Job::Series, .query = {.title = series.title}, .seriesId = series.id});
+                add({.kind = Job::Series, .query = {.title = series.fileTitle}, .seriesId = series.id});
         }
         if (m_failed && m_retryFrom.hasExpired())
             m_failed = false;
@@ -170,25 +199,25 @@ const std::optional<AnimeMatch> &AnimeController::foundFor(const SeriesItem &ser
     auto &known = m_matches[series.id];
     const std::pair key(season, lastEpisode(series, season));
     const auto at = known.constFind(key);
-    return at != known.cend() ? *at : *known.insert(key, matchAnime(series.title, season, key.second, m_found.value(series.id)));
+    return at != known.cend() ? *at : *known.insert(key, matchAnime(series.fileTitle, season, key.second, m_found.value(series.id)));
 }
 
-std::optional<AnimeMatch> AnimeController::matchFor(const SeriesItem &series, int season)
+std::optional<AnimeMatch> AnimeController::match(const SeriesItem &series, int season)
 {
     const QJsonObject choice = choiceFor(series.id);
     if (!m_online || choice.contains(kNone))
         return std::nullopt;
     const auto chosen = [&](const QJsonValue &id) { return m_entries.value(id.toInt()); };
     if (const AnimeEntry entry = chosen(choice.value(QString::number(season))); entry.id > 0)
-        return AnimeMatch{.entry = entry, .episodes = entry.episodes};
-    std::optional<AnimeMatch> match = foundFor(series, season);
-    if (!match || !match->ofSeason) {
+        return AnimeMatch{.entry = entry, .episodes = entry.episodes, .parts = {entry}};
+    std::optional<AnimeMatch> found = foundFor(series, season);
+    if (!found || !found->ofSeason) {
         for (const QJsonValue &id : choice) {
             if (const AnimeEntry entry = chosen(id); entry.id > 0)
                 return AnimeMatch{.entry = entry, .episodes = 0, .ofSeason = false};
         }
     }
-    return match;
+    return found;
 }
 
 QUrl AnimeController::coverOf(const AnimeEntry &entry)
@@ -207,15 +236,24 @@ QUrl AnimeController::coverOf(const AnimeEntry &entry)
 
 void AnimeController::update()
 {
+    QHash<QString, QString> titles;
+    if (m_titles != FileTitles) {
+        for (const SeriesItem &series : m_videos.allSeries()) {
+            if (const QString title = titleFor(series); !title.isEmpty())
+                titles.insert(series.id, title);
+        }
+    }
+    m_videos.setTitles(titles);
+
     QList<AnimeItem> items;
     for (const SeriesItem &series : m_videos.allSeries()) {
         // Specials are the last episodes.
-        const std::optional<AnimeMatch> match = matchFor(series, series.episodes.constFirst().name.season);
-        if (!match)
+        const std::optional<AnimeMatch> anime = match(series, series.episodes.constFirst().name.season);
+        if (!anime)
             continue;
         items.append({.id = series.id,
                       .title = series.title,
-                      .cover = coverOf(match->entry),
+                      .cover = coverOf(anime->entry),
                       .seasonCount = series.seasonCount(),
                       .episodeCount = int(series.episodes.size()),
                       .watchedCount = series.watchedCount()});
@@ -224,8 +262,8 @@ void AnimeController::update()
 
     QVariantMap details;
     const std::optional<SeriesItem> &opened = m_videos.opened()->current();
-    if (const auto match = opened ? matchFor(*opened, m_videos.opened()->season()) : std::nullopt) {
-        const AnimeEntry &entry = match->entry;
+    if (const auto anime = opened ? match(*opened, m_videos.opened()->season()) : std::nullopt) {
+        const AnimeEntry &entry = anime->entry;
         details = {
             {QStringLiteral("id"), entry.id},
             {QStringLiteral("title"), entry.title},
@@ -236,8 +274,8 @@ void AnimeController::update()
             {QStringLiteral("studio"), entry.studio},
             {QStringLiteral("score"), entry.score},
             {QStringLiteral("genres"), entry.genres},
-            {QStringLiteral("episodes"), match->episodes},
-            {QStringLiteral("ofSeason"), match->ofSeason},
+            {QStringLiteral("episodes"), anime->episodes},
+            {QStringLiteral("ofSeason"), anime->ofSeason},
             {QStringLiteral("address"), QUrl(QStringLiteral("https://anilist.co/anime/%1").arg(entry.id))},
         };
     }

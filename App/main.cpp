@@ -1,5 +1,8 @@
 #include "AniList.h"
+#include "AniListAccount.h"
+#include "AniListClient.h"
 #include "Controllers/AnimeController.h"
+#include "Controllers/AnimeSyncController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/ExtensionController.h"
@@ -17,6 +20,7 @@
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "CoverArtArchive.h"
+#include "CredentialManagerStore.h"
 #include "DeezerCovers.h"
 #include "DiscordIpc.h"
 #include "FileLogger.h"
@@ -41,17 +45,16 @@
 #include "WindowsMediaControls.h"
 #include "YouTubeEngine.h"
 #ifdef TEMPEST_WITH_SPOTIFY
-#include "CredentialManagerStore.h"
 #include "SpotifyApi.h"
 #include "SpotifyAuth.h"
 #include "SpotifyController.h"
 #include "SpotifyEngine.h"
 
-#include <QDesktopServices>
 #include <QNetworkAccessManager>
 #endif
 
 #include <QCommandLineParser>
+#include <QDesktopServices>
 #include <QDir>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -112,10 +115,9 @@ int main(int argc, char *argv[])
     MpvPlaybackEngine mpvEngine(mpv);
     YouTubeEngine youtube;
     PlaybackSwitch web(mpvEngine, youtube, &StreamController::isYouTube);
-#ifdef TEMPEST_WITH_SPOTIFY
-    // Only in the personal build. The Client ID and the sign-in stay in
-    // Windows Credential Manager.
+    // Sign-ins stay in Windows Credential Manager.
     CredentialManagerStore secrets;
+#ifdef TEMPEST_WITH_SPOTIFY
     QNetworkAccessManager network;
     SpotifyAuth spotifyAuth(secrets, network);
     SpotifyApi spotifyApi(spotifyAuth, network);
@@ -166,8 +168,12 @@ int main(int argc, char *argv[])
     StatsController stats(stores);
     ArtistController artist(stores);
     VideoController videos(stores);
-    AniList aniList({.folder = localData.filePath(QStringLiteral("anime"))});
+    AniListClient aniListClient;
+    AniList aniList(aniListClient, localData.filePath(QStringLiteral("anime")));
+    AniListAccount aniListAccount(aniListClient, secrets, QStringLiteral(TEMPEST_ANILIST_CLIENT_ID));
     AnimeController anime(videos, settings, aniList);
+    AnimeSyncController animeSync(anime, videos, settings, aniListAccount);
+    QObject::connect(&aniListAccount, &AniListAccount::browserRequested, &app, [](const QUrl &url) { QDesktopServices::openUrl(url); });
     QueueKeeper queueKeeper(player, stores, settings);
     QObject::connect(&library, &LibraryController::libraryChanged, &queueKeeper, &QueueKeeper::refresh);
     DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
@@ -228,6 +234,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("anime"), QVariant::fromValue(&anime)},
+                                 {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
                                  {QStringLiteral("picture"), QVariant::fromValue(&picture)},

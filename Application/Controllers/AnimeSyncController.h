@@ -1,0 +1,114 @@
+#pragma once
+
+#include "Anime/AnimeMatch.h"
+#include "Anime/IAnimeAccount.h"
+#include "Settings/ISettingsStore.h"
+
+#include <QElapsedTimer>
+#include <QJsonObject>
+#include <QObject>
+#include <QSet>
+#include <QTimer>
+
+namespace tempest {
+
+class AnimeController;
+class VideoController;
+
+/// Keeps the episodes watched here and the user's list at AniList together.
+/// Both only ever grow by themselves: progress is never taken back on either
+/// side, because that could be a mistake. Changes made while offline follow
+/// later, because only the difference counts.
+class AnimeSyncController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool signedIn READ isSignedIn NOTIFY changed)
+    Q_PROPERTY(bool signingIn READ isSigningIn NOTIFY changed)
+    Q_PROPERTY(bool busy READ isBusy NOTIFY changed)
+    Q_PROPERTY(QString userName READ userName NOTIFY changed)
+    /// Set while something does not work.
+    Q_PROPERTY(QString problem READ problem NOTIFY changed)
+    /// Whether the user has to enter the ID of an application.
+    Q_PROPERTY(bool needsClientId READ needsClientId CONSTANT)
+    Q_PROPERTY(QString clientId READ clientId WRITE setClientId NOTIFY changed)
+    /// Whether the open season can be on the list.
+    Q_PROPERTY(bool canTrack READ canTrack NOTIFY seasonChanged)
+    /// Of the open season.
+    Q_PROPERTY(Status status READ status WRITE setStatus NOTIFY seasonChanged)
+    Q_PROPERTY(int progress READ progress NOTIFY seasonChanged)
+    Q_PROPERTY(int episodes READ episodes NOTIFY seasonChanged)
+
+public:
+    enum Status { NotListed, Watching, Planned, Paused, Dropped, Completed, Rewatching };
+    Q_ENUM(Status)
+
+    /// All must outlive the controller.
+    AnimeSyncController(AnimeController &anime, VideoController &videos, ISettingsStore &settings, IAnimeAccount &account,
+                        QObject *parent = nullptr);
+
+    bool isSignedIn() const { return m_account.isSignedIn(); }
+    bool isSigningIn() const { return m_account.isSigningIn(); }
+    bool isBusy() const { return m_isLoading || m_saving > 0; }
+    QString userName() const { return m_list ? m_list->userName : QString(); }
+    QString problem() const { return m_problem; }
+    bool needsClientId() const { return m_needsClientId; }
+    QString clientId() const { return m_account.clientId(); }
+    void setClientId(const QString &clientId);
+    bool canTrack() const { return m_list && !m_parts.isEmpty(); }
+    Status status() const;
+    void setStatus(Status status);
+    int progress() const;
+    int episodes() const { return m_episodes; }
+
+    /// Also allows to look up anime, without which there is nothing to sync.
+    Q_INVOKABLE void signIn();
+    Q_INVOKABLE void cancelSignIn() { m_account.cancelSignIn(); }
+    Q_INVOKABLE void signOut();
+    Q_INVOKABLE void syncNow();
+
+signals:
+    void changed();
+    void seasonChanged();
+
+private:
+    /// Progress of an anime here and at the service when they last agreed.
+    struct Agreed {
+        int here = 0;
+        int there = 0;
+    };
+    /// The episodes in the library that belong to one entry of the service.
+    struct Local {
+        AnimeEntry entry;
+        int watched = 0; ///< The last of them, counted as the entry does.
+        QList<std::pair<int, QString>> open; ///< Numbers and videos not started.
+    };
+    void resetSession();
+    void sync();
+    void load();
+    void apply();
+    void save(int id, const IAnimeAccount::Change &change, int here);
+    QHash<int, Local> localEntries() const;
+    Agreed agreed(int id) const;
+    void agree(int id, Agreed agreed);
+    void updateSeason();
+    /// The part of the open season that the user is at.
+    const AnimeEntry *currentPart() const;
+
+    AnimeController &m_anime;
+    VideoController &m_videos;
+    ISettingsStore &m_settings;
+    IAnimeAccount &m_account;
+    const bool m_needsClientId;
+    std::optional<IAnimeAccount::List> m_list;
+    QElapsedTimer m_listAge;
+    QElapsedTimer m_lastFailure;
+    QJsonObject m_agreed; ///< By the number of the anime: [here, there].
+    bool m_isLoading = false;
+    int m_saving = 0; ///< Changes on their way.
+    QString m_problem;
+    QTimer m_sync;
+    int m_session = 0; ///< Tells late answers from current ones.
+    QList<AnimeEntry> m_parts; ///< Of the open season.
+    int m_episodes = 0;
+};
+
+} // namespace tempest

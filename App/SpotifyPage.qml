@@ -6,7 +6,6 @@ import Tempest.Ui
 import Tempest.Spotify
 
 // The user's Spotify library, played by remote control of a Spotify app.
-// Only in the personal build.
 Item {
     id: root
 

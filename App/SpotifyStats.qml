@@ -4,7 +4,7 @@ import QtQuick.Templates as T
 import Tempest.Ui
 import Tempest.Spotify
 
-// Spotify's own top lists, unchanged. Only in the personal build.
+// Spotify's own top lists, unchanged.
 Item {
     id: root
 

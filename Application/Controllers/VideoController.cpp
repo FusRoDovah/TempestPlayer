@@ -27,6 +27,19 @@ void sortForPeople(QList<VideoItem> &videos)
     std::ranges::stable_sort(videos, peopleLess(), folderOf);
 }
 
+/// Shows the episodes under the titles that their series have.
+void nameEpisodes(QList<VideoItem> &videos, const QHash<QString, QString> &titles)
+{
+    for (VideoItem &video : videos) {
+        if (!video.name.isEpisode())
+            continue;
+        VideoName shown = video.name;
+        shown.title = titles.value(videoTitleKey(shown.title), shown.title);
+        video.title = shown.label();
+    }
+    sortForPeople(videos);
+}
+
 } // namespace
 
 VideoController::VideoController(StoreRunner &runner, QObject *parent) : QObject(parent), m_runner(runner)
@@ -94,17 +107,32 @@ void VideoController::reload()
         },
         [this](const QList<VideoItem> &videos) {
             m_all = videos;
-            m_series = seriesOf(videos);
-            m_filmTotal = static_cast<int>(std::ranges::count(videos, VideoName::Kind::Film,
-                                                              [](const VideoItem &video) { return video.name.kind; }));
-            m_opened.refresh(m_series);
-            QList<VideoItem> unfinished = videos;
-            unfinished.removeIf([](const VideoItem &video) { return video.positionMs == 0; });
-            std::ranges::stable_sort(unfinished, std::ranges::greater(), &VideoItem::lastWatchedMs);
-            m_unfinished.setItems(unfinished.first(std::min<qsizetype>(unfinished.size(), kUnfinishedLimit)));
-            applyFilter();
-            emit changed();
+            if (!m_titles.isEmpty())
+                nameEpisodes(m_all, m_titles);
+            show();
         });
+}
+
+void VideoController::setTitles(const QHash<QString, QString> &titles)
+{
+    if (titles == m_titles)
+        return;
+    m_titles = titles;
+    nameEpisodes(m_all, titles);
+    show();
+}
+
+void VideoController::show()
+{
+    m_series = seriesOf(m_all, m_titles);
+    m_filmTotal = static_cast<int>(std::ranges::count(m_all, VideoName::Kind::Film, [](const VideoItem &video) { return video.name.kind; }));
+    m_opened.refresh(m_series);
+    QList<VideoItem> unfinished = m_all;
+    unfinished.removeIf([](const VideoItem &video) { return video.positionMs == 0; });
+    std::ranges::stable_sort(unfinished, std::ranges::greater(), &VideoItem::lastWatchedMs);
+    m_unfinished.setItems(unfinished.first(std::min<qsizetype>(unfinished.size(), kUnfinishedLimit)));
+    applyFilter();
+    emit changed();
 }
 
 bool VideoController::matches(const VideoItem &video, const QStringList &words) const

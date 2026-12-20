@@ -2,6 +2,7 @@
 
 #include "Library/VideoName.h"
 
+#include <QMap>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -114,11 +115,21 @@ std::optional<AnimeMatch> bestOf(const QList<Candidate> &candidates, const QList
         if (rank >= 0)
             found.append({&candidate, rank});
     }
-    const auto episodesOf = [&](const Found &first) {
-        int sum = first.candidate->entry->episodes;
+    const auto partsOf = [&](const Found &first) {
+        QMap<int, AnimeEntry> parts{{first.candidate->part, *first.candidate->entry}};
         for (const Found &other : found) {
-            if (sum > 0 && other.candidate->part > first.candidate->part && other.candidate->entry->format == first.candidate->entry->format)
-                sum = other.candidate->entry->episodes > 0 ? sum + other.candidate->entry->episodes : 0;
+            const int part = other.candidate->part;
+            if (part > first.candidate->part && other.candidate->entry->format == first.candidate->entry->format && !parts.contains(part))
+                parts.insert(part, *other.candidate->entry);
+        }
+        return parts.values();
+    };
+    const auto episodesOf = [&](const Found &first) {
+        int sum = 0;
+        for (const AnimeEntry &part : partsOf(first)) {
+            if (part.episodes == 0)
+                return 0;
+            sum += part.episodes;
         }
         return sum;
     };
@@ -129,10 +140,18 @@ std::optional<AnimeMatch> bestOf(const QList<Candidate> &candidates, const QList
     const auto best = std::ranges::min_element(found, {}, order);
     if (best == found.cend())
         return std::nullopt;
-    return AnimeMatch{.entry = *best->candidate->entry, .episodes = episodesOf(*best)};
+    return AnimeMatch{.entry = *best->candidate->entry, .episodes = episodesOf(*best), .parts = partsOf(*best)};
 }
 
 } // namespace
+
+QString withoutSeason(const QString &title)
+{
+    static const QRegularExpression end(
+        QStringLiteral(R"([\s:,-]+(?:(?:season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+season|(?:the )?final season)(?:[\s:,-]+part\s+\d.*)?|part\s+\d)$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    return QString(title).remove(end);
+}
 
 std::optional<AnimeMatch> matchAnime(const QString &title, int season, int lastEpisode, const QList<AnimeEntry> &entries)
 {

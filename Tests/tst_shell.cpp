@@ -1,4 +1,5 @@
 #include "Controllers/AnimeController.h"
+#include "Controllers/AnimeSyncController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/PresenceController.h"
@@ -108,6 +109,20 @@ private slots:
             void loadCover(const AnimeEntry &, CoverDone done) override { done({}); }
         } animeFinder;
         AnimeController anime(videos, settings, animeFinder);
+        class Account final : public IAnimeAccount {
+        public:
+            QString clientId() const override { return {}; }
+            void setClientId(const QString &) override {}
+            bool isSignedIn() const override { return signedIn; }
+            bool isSigningIn() const override { return false; }
+            void signIn() override { signedIn = true; emit sessionChanged(); }
+            void cancelSignIn() override {}
+            void signOut() override {}
+            void loadList(ListDone done) override { done(List{QStringLiteral("Somebody"), {{1, {Status::Planned, 0}}}}); }
+            void save(int, const Change &change, SaveDone done) override { done(Entry{change.status.value_or(Status::Watching), change.progress.value_or(0)}); }
+            bool signedIn = false;
+        } account;
+        AnimeSyncController animeSync(anime, videos, settings, account);
 
         QQmlEngine qml;
         QQmlComponent component(&qml, "Tempest.Ui", "Shell");
@@ -124,6 +139,7 @@ private slots:
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
              {QStringLiteral("anime"), QVariant::fromValue(&anime)},
+             {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
@@ -229,6 +245,14 @@ private slots:
         QTest::mouseClick(&window, Qt::LeftButton, {}, {340, 200});
         QVERIFY(videos.opened()->isOpen());
         QVERIFY(!anime.details().isEmpty());
+        QTest::qWait(50);
+        QVERIFY(!animeSync.canTrack());
+        animeSync.signIn();
+        QTRY_COMPARE(animeSync.status(), AnimeSyncController::Planned);
+        QTest::qWait(50);
+        animeSync.setStatus(AnimeSyncController::Paused);
+        QCOMPARE(animeSync.status(), AnimeSyncController::Paused);
+        anime.setTitles(AnimeController::EnglishTitles);
         QTest::qWait(50);
         auto *animeDialog = [&] {
             for (QObject *dialog : shell->findChildren<QObject *>(QStringLiteral("animeDialog"))) {

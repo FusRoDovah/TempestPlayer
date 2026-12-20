@@ -139,7 +139,7 @@ const VideoItem &SeriesItem::nextEpisode() const
     return skipped != episodes.cend() ? *skipped : episodes.constFirst();
 }
 
-QList<SeriesItem> seriesOf(const QList<VideoItem> &videos)
+QList<SeriesItem> seriesOf(const QList<VideoItem> &videos, const QHash<QString, QString> &titles)
 {
     QList<SeriesItem> result;
     QHash<QString, qsizetype> known;
@@ -152,12 +152,13 @@ QList<SeriesItem> seriesOf(const QList<VideoItem> &videos)
             result[*at].episodes.append(video);
         } else {
             known.insert(key, result.size());
-            result.append({.id = key, .title = {}, .episodes = {video}});
+            result.append({.id = key, .title = {}, .fileTitle = {}, .episodes = {video}});
         }
     }
     for (SeriesItem &series : result) {
         std::ranges::stable_sort(series.episodes, {}, order);
-        series.title = titleOf(series.episodes);
+        series.fileTitle = titleOf(series.episodes);
+        series.title = titles.value(series.id, series.fileTitle);
     }
     QCollator collator;
     collator.setNumericMode(true);

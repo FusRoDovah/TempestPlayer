@@ -1,6 +1,8 @@
 tempest_add_layer(tempest_application
     Controllers/AnimeController.cpp
     Controllers/AnimeController.h
+    Controllers/AnimeSyncController.cpp
+    Controllers/AnimeSyncController.h
     Controllers/AudioController.cpp
     Controllers/AudioController.h
     Controllers/ChapterController.cpp

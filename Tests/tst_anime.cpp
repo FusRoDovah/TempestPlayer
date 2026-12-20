@@ -1,4 +1,5 @@
 #include "AniList.h"
+#include "AniListClient.h"
 #include "Anime/AnimeMatch.h"
 #include "Controllers/AnimeController.h"
 #include "Controllers/VideoController.h"
@@ -25,6 +26,8 @@ AnimeEntry entry(int id, const QStringList &names, int episodes, Format format =
     AnimeEntry result;
     result.id = id;
     result.title = names.constFirst();
+    result.english = names.constFirst();
+    result.romaji = names.value(1);
     result.names = names;
     result.synonyms = synonyms;
     result.episodes = episodes;
@@ -140,6 +143,14 @@ private slots:
         }
     }
 
+    void takesTheSeasonOffATitle()
+    {
+        for (const auto *title : {"Name", "Name Season 2", "Name 2nd Season Part 2", "Name: Final Season", "Name 4th Season Part 1 & 2", "Name Part 2"})
+            QCOMPARE(withoutSeason(QLatin1String(title)), QStringLiteral("Name"));
+        QCOMPARE(withoutSeason(QStringLiteral("Kaiju No. 8")), QStringLiteral("Kaiju No. 8"));
+        QCOMPARE(withoutSeason(QStringLiteral("Season 2")), QStringLiteral("Season 2"));
+    }
+
     void cleansDescriptions()
     {
         QCOMPARE(AniList::plainText(QStringLiteral("One &amp; <i>two</i>&#039;s 1 < 2.<br><br>\n\nMore ~!he dies!~&mdash;end&hellip;<br>\n(Source: Yen Press)")),
@@ -186,7 +197,8 @@ private slots:
             });
         });
         QTemporaryDir folder;
-        AniList finder({.folder = folder.path(), .address = QUrl(base), .gapMs = 200});
+        AniListClient client({.address = QUrl(base), .gapMs = 200});
+        AniList finder(client, folder.path());
         QList<std::optional<QList<AnimeEntry>>> answers;
         const auto find = [&](const IAnimeFinder::Query &query) {
             finder.find(query, [&](const std::optional<QList<AnimeEntry>> &entries) { answers.append(entries); });
@@ -197,6 +209,7 @@ private slots:
         const AnimeEntry found = answers.constFirst()->value(0);
         QCOMPARE(found.id, 5);
         QCOMPARE(found.title, QStringLiteral("R"));
+        QCOMPARE(found.native, QStringLiteral("N"));
         QCOMPARE(found.names, (QStringList{QStringLiteral("R"), QStringLiteral("N")}));
         QCOMPARE(found.format, Format::Web);
         QCOMPARE(found.episodes, 0);
@@ -292,6 +305,21 @@ private slots:
         QCOMPARE(anime->details().value(QStringLiteral("episodes")).toInt(), 22);
         videos.opened()->setSeason(4);
         QCOMPARE(anime->details().value(QStringLiteral("id")).toInt(), 110277);
+
+        // The titles can be in another language, everywhere.
+        finder.asked.clear();
+        anime->setTitles(AnimeController::RomajiTitles);
+        QCOMPARE(titles(), QStringLiteral("Shingeki no Kyojin"));
+        QCOMPARE(videos.opened()->title(), QStringLiteral("Shingeki no Kyojin"));
+        videos.setSearchText(QStringLiteral("titan S04E01")); // The files keep theirs.
+        QCOMPARE(videos.videos()->index(0, 0).data(Qt::UserRole + 1).toString(), QStringLiteral("Shingeki no Kyojin S4 E1"));
+        videos.setSearchText({});
+        videos.reload();
+        QTest::qWait(50);
+        QCOMPARE(titles(), QStringLiteral("Shingeki no Kyojin"));
+        QVERIFY(finder.asked.isEmpty());
+        anime->setTitles(AnimeController::FileTitles);
+        QCOMPARE(titles(), QStringLiteral("Attack on Titan"));
 
         // The user knows better.
         videos.openSeries(QStringLiteral("slime"));

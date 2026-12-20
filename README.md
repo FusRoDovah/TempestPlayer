@@ -47,9 +47,15 @@ When an episode ends, the next one follows, also across seasons.
 
 ### Anime
 
-The *Anime* page can show which of your series are anime, with covers, descriptions and the number of episodes from [AniList](https://anilist.co). This is off until you switch it on, there or in the settings. The title of every series in your video library is then sent to anilist.co; file names, folders and what you watch are not. Answers and covers are kept on your computer, and no account is needed.
+The *Anime* page can show which of your series are anime, with covers, descriptions and the number of episodes from [AniList](https://anilist.co). This is off until you switch it on, there or in the settings. The title of every series in your video library is then sent to anilist.co; file names and folders are not. Answers and covers are kept on your computer, and no account is needed for this.
 
 Only titles that are the same count as a match. If one is wrong or missing, open the series and choose *Wrong Anime?* or *Find Anime...*.
+
+The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. The sign-in stays in Windows Credential Manager.
+
+## Spotify
+
+With your own app from [developer.spotify.com](https://developer.spotify.com/dashboard) and Spotify Premium, the *Spotify* page shows your library and controls an open Spotify app. Spotify's rules do not allow players that also play other services, so Spotify could block your app's ID. To build without it, set `TEMPEST_WITH_SPOTIFY` to `OFF`.
 
 ## Plugins
 
