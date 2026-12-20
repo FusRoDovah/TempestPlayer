@@ -4,7 +4,9 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QLoggingCategory>
@@ -40,11 +42,30 @@ bool isSafe(const QUrl &address)
         || (address.scheme() == u"http" && (address.host() == u"localhost" || QHostAddress(address.host()).isLoopback()));
 }
 
+/// A list from a file on this computer may also name scripts there. One from
+/// the internet may not, nor may a list here point to another computer.
+bool isSafe(const QUrl &code, const QUrl &index)
+{
+    return isSafe(code) || (index.isLocalFile() && code.isLocalFile() && code.host() == index.host());
+}
+
+/// An entry that does not say where its script is belongs to the script next
+/// to its file, as in the folder of installed extensions.
+QUrl codeAddress(const QString &address, const QUrl &index)
+{
+    if (!address.isEmpty())
+        return index.resolved(QUrl(address));
+    if (!index.isLocalFile())
+        return {};
+    const QFileInfo file(index.toLocalFile());
+    return QUrl::fromLocalFile(file.dir().filePath(file.completeBaseName() + QLatin1String(kCodeEnding)));
+}
+
 ExtensionInfo readEntry(const QJsonObject &entry, const QUrl &index)
 {
     const QString name = entry.value(u"name").toString().trimmed();
     const QString language = entry.value(u"lang").toString();
-    const QUrl code = index.resolved(QUrl(entry.value(u"sourceCodeUrl").toString()));
+    const QUrl code = codeAddress(entry.value(u"sourceCodeUrl").toString(), index);
     // The ID is part of file names, so it is never taken as text.
     QString id = QString::number(entry.value(u"id").toInteger());
     if (id == u"0")
@@ -59,6 +80,7 @@ ExtensionInfo readEntry(const QJsonObject &entry, const QUrl &index)
         .icon = entry.value(u"iconUrl").toString(),
         .code = code,
         .adult = entry.value(u"isNsfw").toBool(),
+        .own = index.isEmpty() && entry.value(u"tempestOwn").toBool(), // A repository cannot claim that.
         .entry = entry,
     };
 }
@@ -117,22 +139,26 @@ void MangayomiExtensions::fetchIndex(const QUrl &repository, IndexDone done)
         if (!error.isEmpty())
             return done({}, error);
         const std::optional<ExtensionIndex> index = readIndex(data, repository);
-        done(index.value_or(ExtensionIndex{}), index ? QString() : tr("This address has no list of extensions."));
+        done(index.value_or(ExtensionIndex{}), index ? QString() : repository.isLocalFile() ? tr("This file has no list of extensions.")
+                                                                           : tr("This address has no list of extensions."));
     });
 }
 
 std::optional<ExtensionIndex> MangayomiExtensions::readIndex(const QByteArray &json, const QUrl &address)
 {
     const QJsonDocument document = QJsonDocument::fromJson(json);
-    if (!document.isArray())
+    QJsonArray entries = document.array();
+    if (document.isObject() && document[u"sourceCodeLanguage"].isDouble())
+        entries.append(document.object()); // A single extension.
+    else if (!document.isArray())
         return std::nullopt;
     ExtensionIndex index;
-    for (const QJsonValue &value : document.array()) {
+    for (const QJsonValue &value : std::as_const(entries)) {
         const QJsonObject entry = value.toObject();
         const ExtensionInfo info = readEntry(entry, address);
         if (info.name.isEmpty())
             continue;
-        if (isSupported(entry) && isSafe(info.code))
+        if (isSupported(entry) && isSafe(info.code, address))
             index.extensions.append(info);
         else
             ++index.unsupported;
@@ -145,15 +171,34 @@ void MangayomiExtensions::install(const ExtensionInfo &extension, InstallDone do
     download(extension.code, kLargestScript, [this, extension, done = std::move(done)](const QByteArray &code, const QString &error) {
         if (!error.isEmpty())
             return done(error);
-        Installed installed = m_installed.value(extension.id);
-        installed.info = extension;
-        installed.code = code;
-        if (!save(installed))
-            return done(tr("The extension could not be saved."));
-        m_installed.insert(extension.id, installed);
-        unload(extension.id);
-        done({});
+        done(keep(extension, code));
     });
+}
+
+QString MangayomiExtensions::keep(const ExtensionInfo &extension, const QByteArray &code)
+{
+    Installed installed = m_installed.value(extension.id);
+    installed.info = extension;
+    installed.code = code;
+    if (!save(installed))
+        return tr("The extension could not be saved.");
+    m_installed.insert(extension.id, installed);
+    unload(extension.id);
+    return {};
+}
+
+QString MangayomiExtensions::saveOwn(const ExtensionInfo &extension, const QString &script)
+{
+    // The ID becomes a file name.
+    bool isNumber = false;
+    extension.id.toLongLong(&isNumber);
+    Q_ASSERT(isNumber);
+    return isNumber ? keep(extension, script.toUtf8()) : tr("The extension could not be saved.");
+}
+
+QString MangayomiExtensions::script(const QString &id) const
+{
+    return QString::fromUtf8(m_installed.value(id).code);
 }
 
 void MangayomiExtensions::remove(const QString &id)
@@ -244,6 +289,15 @@ void MangayomiExtensions::readFolder()
 
 void MangayomiExtensions::download(const QUrl &address, qint64 largest, Downloaded done)
 {
+    if (address.isLocalFile()) {
+        QFile file(address.toLocalFile());
+        if (!file.open(QIODevice::ReadOnly))
+            return done({}, tr("The file could not be read: %1").arg(QDir::toNativeSeparators(file.fileName())));
+        if (file.size() > largest)
+            return done({}, tr("The file is too large."));
+        const QByteArray data = file.readAll();
+        return done(data, data.isEmpty() ? tr("The file is empty.") : QString());
+    }
     if (!isSafe(address))
         return done({}, tr("The address has to start with https://"));
     QNetworkRequest request(address);

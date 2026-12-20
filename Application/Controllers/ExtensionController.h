@@ -44,10 +44,10 @@ private:
 class ExtensionController : public QObject {
     Q_OBJECT
     // Managing
-    /// A list of {address, error, unsupported}.
+    /// A list of {address, name, isFile, error, unsupported}.
     Q_PROPERTY(QVariantList repositories READ repositories NOTIFY catalogChanged)
     /// A list of {id, name, language, version, website, icon, adult, installed,
-    /// update, busy}. Installed ones come first.
+    /// update, busy, own}. Installed ones come first.
     Q_PROPERTY(QVariantList extensions READ extensions NOTIFY catalogChanged)
     Q_PROPERTY(int installedCount READ installedCount NOTIFY catalogChanged)
     Q_PROPERTY(bool refreshing READ isRefreshing NOTIFY catalogChanged)
@@ -80,7 +80,14 @@ class ExtensionController : public QObject {
     /// "choice", "choices", "switch" or "text".
     Q_PROPERTY(QVariantList options READ options NOTIFY optionsChanged)
 
+    // Writing
+    Q_PROPERTY(DraftState draftState READ draftState NOTIFY draftChanged)
+    /// What testing the draft showed.
+    Q_PROPERTY(QString draftResult READ draftResult NOTIFY draftChanged)
+
 public:
+    enum DraftState { DraftOpen, DraftTesting, DraftWorks, DraftFails };
+    Q_ENUM(DraftState)
     enum Listing { Popular, Latest, Search };
     Q_ENUM(Listing)
 
@@ -110,9 +117,11 @@ public:
     QString streamsError() const { return m_streamsError; }
     QVariantList streams() const;
     QVariantList options() const { return m_options; }
+    DraftState draftState() const { return m_draftState; }
+    QString draftResult() const { return m_draftResult; }
 
-    /// Also takes the "Add to Mangayomi" links of websites. Returns false if
-    /// the text is no address.
+    /// Also takes the "Add to Mangayomi" links of websites, and files on this
+    /// computer. Returns false if the text is neither.
     Q_INVOKABLE bool addRepository(const QString &text);
     /// Installed extensions stay.
     Q_INVOKABLE void removeRepository(const QString &address);
@@ -122,6 +131,14 @@ public:
     /// Also updates.
     Q_INVOKABLE void install(const QString &id);
     Q_INVOKABLE void remove(const QString &id);
+
+    /// What the user can write: {id, name, language, website, script}. Without
+    /// an ID it is a new one, with an example to start from.
+    Q_INVOKABLE QVariantMap draft(const QString &id) const;
+    /// Saves it, also if it does not work yet, then asks it for its titles.
+    /// Returns its ID, or nothing if it was not saved.
+    Q_INVOKABLE QString saveDraft(const QVariantMap &draft);
+    Q_INVOKABLE void closeDraft();
 
     Q_INVOKABLE void openSource(const QString &id);
     Q_INVOKABLE void show(tempest::ExtensionController::Listing listing, const QString &query = {});
@@ -147,6 +164,7 @@ signals:
     void itemChanged();
     void streamsChanged();
     void optionsChanged();
+    void draftChanged();
     void notice(const QString &text);
     void playRequested(const tempest::StreamRequest &stream);
 
@@ -165,6 +183,7 @@ private:
         QString label;
     };
 
+    void setDraftState(DraftState state, const QString &result = {});
     void fetch(const QString &address);
     void loadPage();
     void clearItem();
@@ -200,11 +219,15 @@ private:
     QString m_streamsError;
     QVariantList m_options;
 
+    DraftState m_draftState = DraftOpen;
+    QString m_draftResult;
+
     // Answers to questions that nobody asks any more are ignored.
     int m_sourceRequest = 0;
     int m_resultsRequest = 0;
     int m_itemRequest = 0;
     int m_streamsRequest = 0;
+    int m_draftRequest = 0;
 };
 
 } // namespace tempest

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
@@ -13,8 +14,18 @@ Item {
 
     onVisibleChanged: if (visible) extensions.ensureCatalog()
 
+    ExtensionEditor {
+        id: editor
+        objectName: "extensionEditor"
+        anchors.fill: parent
+        visible: isOpen
+        extensions: root.extensions
+        confirmDialog: root.confirmDialog
+        onCatalogRequested: id => root.catalogRequested(id)
+    }
     PageHeader {
         id: header
+        visible: !editor.isOpen
         width: parent.width
         icon: "extension"
         title: qsTr("Plugins")
@@ -26,6 +37,12 @@ Item {
             text: qsTr("Refresh")
             icon.name: "refresh"
             onClicked: root.extensions.refresh()
+        }
+        ActionButton {
+            large: true
+            text: qsTr("Write Your Own")
+            icon.name: "edit"
+            onClicked: editor.edit("")
         }
         ActionButton {
             large: true
@@ -41,7 +58,7 @@ Item {
         id: filter
         objectName: "pluginFilter"
         anchors { left: parent.left; top: header.bottom; leftMargin: Theme.lg; topMargin: Theme.lg }
-        visible: root.extensions.repositories.length > 0 || root.extensions.installedCount > 0
+        visible: !editor.isOpen && (root.extensions.repositories.length > 0 || root.extensions.installedCount > 0)
         width: 320
         placeholderText: qsTr("Filter plugins...")
         onTextChanged: root.extensions.searchText = text
@@ -49,6 +66,7 @@ Item {
 
     ListView {
         id: list
+        visible: !editor.isOpen
         anchors { left: parent.left; right: parent.right; top: filter.bottom; topMargin: Theme.md; bottom: parent.bottom; leftMargin: Theme.lg; rightMargin: Theme.md }
         clip: true
         spacing: Theme.sm
@@ -82,12 +100,12 @@ Item {
                     RowLayout {
                         anchors { fill: parent; leftMargin: Theme.md; rightMargin: Theme.sm }
                         spacing: Theme.sm
-                        Icon { name: "link"; color: repository.modelData.error !== "" ? Theme.danger : Theme.accent }
+                        Icon { name: repository.modelData.isFile ? "description" : "link"; color: repository.modelData.error !== "" ? Theme.danger : Theme.accent }
                         Column {
                             Layout.fillWidth: true
                             Text {
                                 width: parent.width
-                                text: repository.modelData.address
+                                text: repository.modelData.name
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
                                 font { family: Theme.mono; pixelSize: 12 }
@@ -169,6 +187,12 @@ Item {
                     onClicked: root.catalogRequested(row.modelData.id)
                 }
                 SquareButton {
+                    visible: row.modelData.own
+                    label: qsTr("Edit %1").arg(row.modelData.name)
+                    icon.name: "edit"
+                    onClicked: editor.edit(row.modelData.id)
+                }
+                SquareButton {
                     visible: row.modelData.installed
                     danger: true
                     label: qsTr("Remove %1").arg(row.modelData.name)
@@ -182,13 +206,22 @@ Item {
 
     EmptyHint {
         anchors.centerIn: parent
-        visible: list.count === 0 && !root.extensions.refreshing
+        visible: !editor.isOpen && list.count === 0 && !root.extensions.refreshing
         icon: "extension"
         title: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0 ? qsTr("No plugins yet") : qsTr("Nothing found")
         text: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0
             ? qsTr("Add a repository of Mangayomi extensions to find video sources. TempestPlayer brings none of its own. Extensions are made by other people; only add those you trust and may use.") : ""
     }
 
+    FileDialog {
+        id: fileDialog
+        title: qsTr("Choose a list of extensions")
+        nameFilters: [qsTr("Mangayomi extensions") + " (*.json)", qsTr("All files") + " (*)"]
+        onAccepted: {
+            if (root.extensions.addRepository(selectedFile.toString()))
+                addDialog.close();
+        }
+    }
     Panel {
         id: addDialog
         property bool invalid: false
@@ -222,14 +255,15 @@ Item {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: addDialog.invalid ? qsTr("This is not the address of a repository.")
-                                    : qsTr("The address of a Mangayomi anime index, or an \"Add to Mangayomi\" link.")
+            text: addDialog.invalid ? qsTr("This is neither an address nor a file.")
+                                    : qsTr("The address of a Mangayomi anime index, an \"Add to Mangayomi\" link, or a .json file on this computer.")
             font { family: Theme.body; pixelSize: 13 }
             color: addDialog.invalid ? Theme.danger : Theme.textMuted
         }
         Row {
             Layout.alignment: Qt.AlignRight
             spacing: Theme.sm
+            ActionButton { large: true; text: qsTr("Choose File..."); icon.name: "folder_open"; onClicked: fileDialog.open() }
             ActionButton { large: true; text: qsTr("Cancel"); onClicked: addDialog.close() }
             ActionButton { large: true; primary: true; enabled: address.text.trim() !== ""; text: qsTr("Add"); onClicked: addDialog.accept() }
         }

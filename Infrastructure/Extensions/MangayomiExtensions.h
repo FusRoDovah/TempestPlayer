@@ -27,6 +27,8 @@ public:
     QList<ExtensionInfo> installed() const override;
     void fetchIndex(const QUrl &repository, IndexDone done) override;
     void install(const ExtensionInfo &extension, InstallDone done) override;
+    QString saveOwn(const ExtensionInfo &extension, const QString &script) override;
+    QString script(const QString &id) const override;
     void remove(const QString &id) override;
     void call(const QString &id, const QString &method, const QJsonArray &arguments, CallDone done) override;
     QJsonObject options(const QString &id) const override;
@@ -45,6 +47,8 @@ private:
     using Downloaded = std::function<void(const QByteArray &data, const QString &error)>;
 
     void readFolder();
+    /// Returns an error, or nothing.
+    QString keep(const ExtensionInfo &extension, const QByteArray &code);
     void download(const QUrl &address, qint64 largest, Downloaded done);
     bool save(const Installed &extension) const;
     void saveSettings(const QString &id) const;

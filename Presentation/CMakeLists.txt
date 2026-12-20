@@ -19,6 +19,7 @@ qt_add_qml_module(tempest_presentation
         DelayBox.qml
         EmptyHint.qml
         EqualizerBand.qml
+        ExtensionEditor.qml
         ExtensionOptions.qml
         ExtensionsPage.qml
         GroupCard.qml

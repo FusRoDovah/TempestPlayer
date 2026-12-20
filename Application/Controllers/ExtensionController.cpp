@@ -4,7 +4,9 @@
 #include "Settings/ISettingsStore.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QLocale>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QUrlQuery>
 #include <QVersionNumber>
@@ -17,6 +19,54 @@ namespace {
 const QString kRepositoriesKey = QStringLiteral("extensions.repositories");
 
 enum Role { TitleRole = Qt::UserRole, CoverRole };
+
+/// A complete extension without a website: one film that is free to share.
+const QString kExample = QStringLiteral(R"js(const mangayomiSources = [{ "name": "My plugin" }];
+
+class DefaultExtension extends MProvider {
+    // For loading pages:
+    //   const answer = await new Client().get(this.source.baseUrl + "/list");
+    //   const page = new Document(answer.body);      // for HTML
+    //   const data = JSON.parse(answer.body);        // for JSON
+    //   page.select("div.item a").map(a => ({ name: a.text, link: a.getHref }));
+
+    get supportsLatest() { return false; }
+
+    // The titles on the first page of the catalog.
+    async getPopular(page) {
+        return {
+            list: [{ name: "Big Buck Bunny", link: "bunny", imageUrl: "" }],
+            hasNextPage: false
+        };
+    }
+
+    async getLatestUpdates(page) { return this.getPopular(page); }
+
+    async search(query, page, filters) {
+        const all = await this.getPopular(page);
+        all.list = all.list.filter(item => item.name.toLowerCase().includes(query.toLowerCase()));
+        return all;
+    }
+
+    // One title. The link is the one from the list above.
+    async getDetail(link) {
+        return {
+            description: "A short film by the Blender Foundation (CC BY 3.0).",
+            status: 1, // 0 = ongoing, 1 = completed
+            genre: ["Animation"],
+            chapters: [{ name: "Episode 1", url: "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4" }]
+        };
+    }
+
+    // The streams of an episode. The url is the one from the episode.
+    async getVideoList(url) {
+        return [{ url: url, originalUrl: url, quality: "720p", headers: {} }];
+    }
+
+    getFilterList() { return []; }
+    getSourcePreferences() { return []; }
+}
+)js");
 
 /// Scripts also answer with numbers where text is expected.
 QString textOf(const QJsonValue &value)
@@ -141,7 +191,10 @@ QVariantList ExtensionController::repositories() const
     QVariantList result;
     for (const QString &address : m_addresses) {
         const Repository repository = m_repositories.value(address);
+        const QUrl url(address);
         result.append(QVariantMap{{QStringLiteral("address"), address},
+                                  {QStringLiteral("name"), url.isLocalFile() ? QDir::toNativeSeparators(url.toLocalFile()) : address},
+                                  {QStringLiteral("isFile"), url.isLocalFile()},
                                   {QStringLiteral("error"), repository.error},
                                   {QStringLiteral("unsupported"), repository.index.unsupported}});
     }
@@ -193,6 +246,7 @@ QVariantList ExtensionController::extensions() const
             {QStringLiteral("adult"), extension.adult},
             {QStringLiteral("installed"), installed},
             {QStringLiteral("update"), offered && isNewer(offered->version, extension.version) ? offered->version : QString()},
+            {QStringLiteral("own"), extension.own},
             {QStringLiteral("busy"), m_installing.contains(extension.id)},
         });
     }
@@ -209,7 +263,13 @@ void ExtensionController::setSearchText(const QString &text)
 
 std::optional<QUrl> ExtensionController::repositoryFrom(const QString &text)
 {
+    // Windows puts quotes around a copied path.
+    static const QRegularExpression path(QStringLiteral(R"x(^"?([a-z]:[\\/][^"]+)"?$)x"), QRegularExpression::CaseInsensitiveOption);
+    if (const auto match = path.match(text.trimmed()); match.hasMatch())
+        return QUrl::fromLocalFile(QDir::fromNativeSeparators(match.captured(1)));
     QUrl url(text.trimmed());
+    if (url.isLocalFile())
+        return url.fileName().isEmpty() ? std::nullopt : std::optional(url);
     if (url.scheme() == u"mangayomi") {
         // mangayomi://add-repo?repo_name=...&anime_url=https://...
         url = QUrl(QUrlQuery(url).queryItemValue(QStringLiteral("anime_url"), QUrl::FullyDecoded));
@@ -303,6 +363,90 @@ void ExtensionController::remove(const QString &id)
     if (id == m_source.id)
         openSource({});
     emit catalogChanged();
+}
+
+// --- Writing ---
+
+QVariantMap ExtensionController::draft(const QString &id) const
+{
+    const ExtensionInfo extension = m_installed.value(id);
+    const bool isNew = extension.id.isEmpty();
+    return {{QStringLiteral("id"), extension.id},
+            {QStringLiteral("name"), extension.name},
+            {QStringLiteral("language"), isNew ? QStringLiteral("en") : extension.language},
+            {QStringLiteral("website"), extension.website},
+            {QStringLiteral("script"), isNew ? kExample : m_host.script(id)}};
+}
+
+QString ExtensionController::saveDraft(const QVariantMap &draft)
+{
+    const auto text = [&](const char *key) { return draft.value(QLatin1String(key)).toString().trimmed(); };
+    const QString name = text("name");
+    if (name.isEmpty()) {
+        setDraftState(DraftFails, tr("Enter a name first."));
+        return {};
+    }
+    QString id = text("id");
+    if (const auto known = m_installed.constFind(id); known != m_installed.cend() && !known->own)
+        return {};
+    // Repositories use small numbers.
+    while (id.isEmpty() || (id != text("id") && m_installed.contains(id)))
+        id = QString::number((qint64(1) << 40) + QRandomGenerator::global()->generate());
+    const QString website = text("website");
+    const ExtensionInfo extension{
+        .id = id,
+        .name = name,
+        .language = text("language"),
+        .version = QStringLiteral("1.0"),
+        .website = website,
+        .icon = {},
+        .code = {},
+        .own = true,
+        // As repositories have it, because scripts can read it.
+        .entry = {{QStringLiteral("id"), id.toLongLong()},
+                  {QStringLiteral("name"), name},
+                  {QStringLiteral("lang"), text("language")},
+                  {QStringLiteral("baseUrl"), website},
+                  {QStringLiteral("version"), QStringLiteral("1.0")},
+                  {QStringLiteral("itemType"), 1},
+                  {QStringLiteral("sourceCodeLanguage"), 1},
+                  {QStringLiteral("tempestOwn"), true}},
+    };
+    if (const QString error = m_host.saveOwn(extension, draft.value(QStringLiteral("script")).toString()); !error.isEmpty()) {
+        setDraftState(DraftFails, error);
+        return {};
+    }
+    m_installed.insert(id, extension);
+    if (id == m_source.id)
+        openSource(id);
+    emit catalogChanged();
+
+    setDraftState(DraftTesting);
+    m_host.call(id, QStringLiteral("getPopular"), {1}, [this, request = m_draftRequest](const QJsonValue &result, const QString &error) {
+        if (request != m_draftRequest)
+            return;
+        const qsizetype count = result[u"list"].toArray().size();
+        if (!error.isEmpty())
+            setDraftState(DraftFails, tr("Saved, but it reports: %1").arg(error));
+        else if (count == 0)
+            setDraftState(DraftFails, tr("Saved, but getPopular() returned no titles."));
+        else
+            setDraftState(DraftWorks, count == 1 ? tr("Saved. It lists 1 title.") : tr("Saved. It lists %1 titles.").arg(count));
+    });
+    return id;
+}
+
+void ExtensionController::closeDraft()
+{
+    setDraftState(DraftOpen);
+}
+
+void ExtensionController::setDraftState(DraftState state, const QString &result)
+{
+    ++m_draftRequest; // Earlier tests do not matter any more.
+    m_draftState = state;
+    m_draftResult = result;
+    emit draftChanged();
 }
 
 // --- Looking around ---

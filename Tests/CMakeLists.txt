@@ -94,7 +94,7 @@ target_compile_definitions(tst_shell PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_S
 set_property(TEST tst_shell APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts")
 if(WIN32)
     tempest_add_test(tst_secrets LIBRARIES tempest_platform_win)
-    tempest_add_test(tst_extensions LIBRARIES tempest_extensions Qt6::Network)
+    tempest_add_test(tst_extensions LIBRARIES tempest_application tempest_extensions tempest_settings Qt6::Network)
 endif()
 
 # Configures a tiny project that breaks the layer rules and expects the check

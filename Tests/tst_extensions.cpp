@@ -1,5 +1,7 @@
 #include "Cipher.h"
+#include "Controllers/ExtensionController.h"
 #include "HtmlDocument.h"
+#include "JsonSettingsStore.h"
 #include "MangayomiExtensions.h"
 #include "ScriptRuntime.h"
 
@@ -229,6 +231,86 @@ private slots:
         for (const ExtensionInfo &extension : index->extensions)
             QVERIFY(!extension.id.contains(u'.') && !extension.id.contains(u'/'));
         QVERIFY(!MangayomiExtensions::readIndex("<html>", {}));
+    }
+
+    void installsFromFiles()
+    {
+        QTemporaryDir folder;
+        QTemporaryDir own;
+        const auto write = [&](const char *name, const QByteArray &data) {
+            QFile file(own.filePath(QLatin1String(name)));
+            return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+        };
+        const QByteArray list = R"([{"id":5,"name":"Mine","itemType":1,"sourceCodeLanguage":1,"sourceCodeUrl":"src/../mine.js"},
+            {"id":6,"name":"Far","itemType":1,"sourceCodeLanguage":1,"sourceCodeUrl":"file:\/\/other/share/x.js"},
+            {"id":8,"name":"Web","itemType":1,"sourceCodeLanguage":1,"sourceCodeUrl":"https:\/\/a.example/x.js"}])";
+        QVERIFY(write("index.json", list));
+        QVERIFY(write("mine.js", "class DefaultExtension extends MProvider { async go() { return 3; } }"));
+        const QByteArray single = R"({"id":7,"name":"Single","itemType":1,"sourceCodeLanguage":1})";
+        QVERIFY(write("single.json", single));
+        QVERIFY(write("single.js", "class DefaultExtension extends MProvider { async go() { return 4; } }"));
+        const QByteArray other = R"({"hello":1})";
+        QVERIFY(write("other.json", other));
+
+        MangayomiExtensions extensions(folder.path());
+        ExtensionIndex index;
+        QString error;
+        const auto fetch = [&](const char *name) {
+            extensions.fetchIndex(QUrl::fromLocalFile(own.filePath(QLatin1String(name))), [&](const ExtensionIndex &answer, const QString &problem) {
+                index = answer;
+                error = problem;
+            });
+            return error.isEmpty();
+        };
+        const auto install = [&] {
+            extensions.install(index.extensions.value(0), [&](const QString &problem) { error = problem; });
+            return error.isEmpty();
+        };
+        QVERIFY(fetch("index.json"));
+        QCOMPARE(index.extensions.size(), 2);
+        QCOMPARE(index.unsupported, 1); // Not from another computer.
+        QVERIFY(install());
+        QVERIFY(fetch("single.json"));
+        QCOMPARE(index.extensions.size(), 1);
+        QVERIFY(install());
+        QCOMPARE(ask(extensions, QStringLiteral("5"), QStringLiteral("go")).result.toInt(), 3);
+        QCOMPARE(ask(extensions, QStringLiteral("7"), QStringLiteral("go")).result.toInt(), 4);
+        QVERIFY(!fetch("other.json"));
+        QVERIFY(!fetch("missing.json"));
+        // A list from the internet cannot reach files here.
+        const auto web = MangayomiExtensions::readIndex(R"([{"id":5,"name":"Evil","itemType":1,"sourceCodeLanguage":1,"sourceCodeUrl":"file:\/\/\/C:/x.js"},
+            {"id":6,"name":"None","itemType":1,"sourceCodeLanguage":1}])", QUrl(QStringLiteral("https://a.example/index.json")));
+        QCOMPARE(web->extensions.size(), 0);
+        QCOMPARE(web->unsupported, 2);
+    }
+
+    /// The example that new extensions start with works.
+    void runsTheExample()
+    {
+        QTemporaryDir folder;
+        QString id;
+        {
+            MangayomiExtensions host(folder.path());
+            JsonSettingsStore settings{QString()};
+            ExtensionController extensions(host, settings);
+            QVariantMap draft = extensions.draft({});
+            draft[QStringLiteral("name")] = QStringLiteral("Mine");
+            id = extensions.saveDraft(draft);
+            QTRY_VERIFY(extensions.draftState() != ExtensionController::DraftTesting);
+            QCOMPARE(extensions.draftResult(), QStringLiteral("Saved. It lists 1 title."));
+            extensions.openSource(id);
+            QTRY_COMPARE(extensions.results()->rowCount(), 1);
+            extensions.openItem(0);
+            QTRY_COMPARE(extensions.streams().size(), 1); // Its only episode opens by itself.
+            draft[QStringLiteral("id")] = id;
+            draft[QStringLiteral("script")] = QStringLiteral("class {");
+            QCOMPARE(extensions.saveDraft(draft), id);
+            QTRY_COMPARE(extensions.draftState(), ExtensionController::DraftFails);
+        }
+        const MangayomiExtensions host(folder.path());
+        QCOMPARE(host.installed().size(), 1);
+        QVERIFY(host.installed().constFirst().own);
+        QCOMPARE(host.script(id), QStringLiteral("class {"));
     }
 
     void installsAndRuns()

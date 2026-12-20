@@ -25,7 +25,9 @@ private slots:
         QCOMPARE(read("a.example/index.json"), QStringLiteral("https://a.example/index.json"));
         QCOMPARE(read("mangayomi://add-repo?repo_name=x&manga_url=https://a.example/m.json&anime_url=https%3A%2F%2Fa.example%2Fa.json"),
                  QStringLiteral("https://a.example/a.json"));
-        for (const char *wrong : {"", "hello", "https://a.example", "file:///C:/x.json", "mangayomi://add-repo?manga_url=https://a.example/m.json"})
+        for (const char *file : {"C:\\My files\\100% #1.json", "\"C:\\My files\\100% #1.json\"", "file:///C:/My%20files/100%25%20%231.json"})
+            QCOMPARE(QUrl(read(file)).toLocalFile(), QStringLiteral("C:/My files/100% #1.json"));
+        for (const char *wrong : {"", "hello", "https://a.example", "file:///", "mangayomi://add-repo?anime_url=file:///C:/x.json", "mangayomi://add-repo?manga_url=https://a.example/m.json"})
             QCOMPARE(read(wrong), QString());
     }
 
@@ -69,6 +71,37 @@ private slots:
         QCOMPARE(again.installedCount(), 1);
         again.addRepository(QStringLiteral("https://b.example/gone.json"));
         QCOMPARE(row(again.repositories(), 0)[QStringLiteral("error")].toString(), QStringLiteral("Not found"));
+    }
+
+    void writesExtensions()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("2"), FakeExtensionHost::extension(QStringLiteral("2")));
+        ExtensionController extensions(host, settings);
+        QVariantMap draft = extensions.draft({});
+        QVERIFY(draft[QStringLiteral("script")].toString().contains(u"class DefaultExtension"));
+        QCOMPARE(extensions.saveDraft(draft), QString()); // No name.
+        QCOMPARE(extensions.draftState(), ExtensionController::DraftFails);
+        draft[QStringLiteral("name")] = QStringLiteral(" Mine ");
+        const QString id = extensions.saveDraft(draft);
+        QVERIFY(id.toLongLong() > 0);
+        QCOMPARE(extensions.draftState(), ExtensionController::DraftTesting);
+        host.flush();
+        QCOMPARE(extensions.draftState(), ExtensionController::DraftFails);
+        QVERIFY(extensions.draftResult().contains(u"not implemented"));
+
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Film', 'link': '/f'}]}");
+        draft = extensions.draft(id);
+        QCOMPARE(draft[QStringLiteral("name")].toString(), QStringLiteral("Mine"));
+        draft[QStringLiteral("script")] = QStringLiteral("// New");
+        QCOMPARE(extensions.saveDraft(draft), id);
+        host.flush();
+        QCOMPARE(extensions.draftState(), ExtensionController::DraftWorks);
+        QCOMPARE(host.scripts.value(id), QStringLiteral("// New"));
+        QCOMPARE(extensions.installedCount(), 2);
+        // Those of others are not overwritten.
+        QVERIFY(extensions.saveDraft(extensions.draft(QStringLiteral("2"))).isEmpty());
     }
 
     void findsAndPlays()

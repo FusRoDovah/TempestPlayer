@@ -289,6 +289,23 @@ private slots:
         }
         QCOMPARE(filter->property("text").toString(), QStringLiteral("1"));
         filter->setProperty("text", QString());
+        auto *pluginEditor = shell->findChild<QObject *>(QStringLiteral("extensionEditor"));
+        QVERIFY(pluginEditor);
+        QMetaObject::invokeMethod(pluginEditor, "edit", Q_ARG(QString, QString()));
+        QTest::qWait(50);
+        QVERIFY(pluginEditor->property("visible").toBool());
+        QMetaObject::invokeMethod(pluginEditor, "save"); // Without a name.
+        auto *script = shell->findChild<QQuickItem *>(QStringLiteral("extensionScript"));
+        script->forceActiveFocus();
+        const int length = script->property("length").toInt();
+        QTest::keyClick(&window, Qt::Key_Space); // Not for the player.
+        QTest::keyClick(&window, Qt::Key_Return);
+        QCOMPARE(script->property("length").toInt(), length + 3); // Below the space.
+        QVERIFY(pluginEditor->property("changed").toBool());
+        QMetaObject::invokeMethod(pluginEditor, "edit", Q_ARG(QString, QString()));
+        QMetaObject::invokeMethod(pluginEditor, "close");
+        QVERIFY(!pluginEditor->property("visible").toBool());
+        QTest::qWait(50);
         shell->setProperty("page", QStringLiteral("catalog"));
         extensionHost.flush();
         QCOMPARE(extensions.sourceId(), QStringLiteral("1"));

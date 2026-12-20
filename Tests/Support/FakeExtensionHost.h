@@ -31,6 +31,13 @@ public:
         have.insert(extension.id, extension);
         done({});
     }
+    QString saveOwn(const ExtensionInfo &extension, const QString &script) override
+    {
+        have.insert(extension.id, extension);
+        scripts.insert(extension.id, script);
+        return {};
+    }
+    QString script(const QString &id) const override { return scripts.value(id); }
     void remove(const QString &id) override { have.remove(id); }
     void call(const QString &, const QString &method, const QJsonArray &arguments, CallDone done) override
     {
@@ -49,6 +56,7 @@ public:
     }
 
     QMap<QString, ExtensionInfo> have;
+    QMap<QString, QString> scripts;
     QMap<QUrl, ExtensionIndex> indexes;
     QMap<QString, QJsonValue> answers;
     QJsonObject chosen;

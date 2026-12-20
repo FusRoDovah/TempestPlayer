@@ -21,6 +21,7 @@ struct ExtensionInfo {
     QString icon;
     QUrl code;
     bool adult = false;
+    bool own = false;  ///< Written by the user.
     QJsonObject entry; ///< As the repository lists it.
     bool operator==(const ExtensionInfo &) const = default;
 };
@@ -46,6 +47,11 @@ public:
     virtual void fetchIndex(const QUrl &repository, IndexDone done) = 0;
     /// Also replaces an installed version.
     virtual void install(const ExtensionInfo &extension, InstallDone done) = 0;
+    /// Saves what the user wrote, also in place of an earlier version. Returns
+    /// an error, or nothing.
+    virtual QString saveOwn(const ExtensionInfo &extension, const QString &script) = 0;
+    /// The script of an installed extension.
+    virtual QString script(const QString &id) const = 0;
     /// Forgets its settings as well.
     virtual void remove(const QString &id) = 0;
 
