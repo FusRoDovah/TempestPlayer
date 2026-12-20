@@ -1,3 +1,4 @@
+#include "Controllers/AnimeController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/PresenceController.h"
@@ -90,6 +91,24 @@ private slots:
         LyricsController lyrics(player, settings, {}, lyricsFinder);
         lyrics.setOnline(true);
 
+        class AnimeFinder final : public IAnimeFinder {
+        public:
+            void find(const Query &, Done done) override
+            {
+                AnimeEntry entry;
+                entry.id = 1;
+                entry.title = QStringLiteral("Show");
+                entry.names = {entry.title};
+                entry.description = QStringLiteral("About it. ").repeated(200);
+                entry.format = AnimeEntry::Format::Series;
+                entry.genres = {QStringLiteral("Action")};
+                done(QList{entry});
+            }
+            void cancel() override {}
+            void loadCover(const AnimeEntry &, CoverDone done) override { done({}); }
+        } animeFinder;
+        AnimeController anime(videos, settings, animeFinder);
+
         QQmlEngine qml;
         QQmlComponent component(&qml, "Tempest.Ui", "Shell");
         QQuickWindow window;
@@ -104,6 +123,7 @@ private slots:
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
+             {QStringLiteral("anime"), QVariant::fromValue(&anime)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
@@ -140,7 +160,7 @@ private slots:
         };
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "url", "extensions", "catalog", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "anime", "url", "extensions", "catalog", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -199,6 +219,35 @@ private slots:
         QTest::keyClick(&window, Qt::Key_Escape);
         QVERIFY(!videos.opened()->isOpen());
         QCOMPARE(shell->property("page").toString(), QStringLiteral("videos"));
+
+        // The same series as an anime, and the dialog to correct it.
+        shell->setProperty("page", QStringLiteral("anime"));
+        QTest::qWait(50);
+        anime.setOnline(true);
+        QTRY_COMPARE(anime.list()->rowCount(), 1);
+        QTest::qWait(50);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {340, 200});
+        QVERIFY(videos.opened()->isOpen());
+        QVERIFY(!anime.details().isEmpty());
+        QTest::qWait(50);
+        auto *animeDialog = [&] {
+            for (QObject *dialog : shell->findChildren<QObject *>(QStringLiteral("animeDialog"))) {
+                if (dialog->parent()->property("visible").toBool())
+                    return dialog;
+            }
+            return static_cast<QObject *>(nullptr);
+        }();
+        QVERIFY(animeDialog);
+        QMetaObject::invokeMethod(animeDialog, "ask");
+        QTRY_COMPARE(anime.results().size(), 1);
+        QTest::qWait(50);
+        anime.choose(1);
+        QTest::qWait(50);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QTRY_VERIFY(!animeDialog->property("visible").toBool());
+        QVERIFY(videos.opened()->isOpen());
+        shell->setProperty("page", QStringLiteral("videos"));
+        QVERIFY(!videos.opened()->isOpen());
 
         // An extension's list, one of its titles, and its settings.
         QVERIFY(extensions.addRepository(repository.toString()));

@@ -80,7 +80,11 @@ Rectangle {
                     current: root.page === "videos"
                     onClicked: root.pageRequested("videos")
                 }
-                NavItem { text: qsTr("Anime"); icon.name: "auto_awesome"; enabled: false }
+                NavItem {
+                    text: qsTr("Anime"); icon.name: "auto_awesome"
+                    current: root.page === "anime"
+                    onClicked: root.pageRequested("anime")
+                }
                 NavItem {
                     text: qsTr("Playlists"); icon.name: "playlist_play"
                     current: root.page === "playlists"

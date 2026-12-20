@@ -14,6 +14,7 @@ Window {
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
+    required property AnimeController anime
     required property StreamController streams
     required property ChapterController chapters
     required property PictureController picture
@@ -47,6 +48,7 @@ Window {
         audio: window.audio
         tracks: window.tracks
         videos: window.videos
+        anime: window.anime
         streams: window.streams
         chapters: window.chapters
         picture: window.picture

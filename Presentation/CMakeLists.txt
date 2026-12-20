@@ -6,6 +6,8 @@ qt_add_qml_module(tempest_presentation
     URI Tempest.Ui
     QML_FILES
         ActionButton.qml
+        AnimeDialog.qml
+        AnimePage.qml
         ArtistPage.qml
         ArtistText.qml
         CardList.qml

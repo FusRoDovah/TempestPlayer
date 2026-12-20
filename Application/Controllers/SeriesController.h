@@ -29,6 +29,7 @@ class SeriesController : public QObject {
 public:
     using QObject::QObject;
 
+    const std::optional<SeriesItem> &current() const { return m_series; }
     bool isOpen() const { return m_series.has_value(); }
     QString title() const { return m_series ? m_series->title : QString(); }
     QString artworkKey() const { return m_series ? m_series->episodes.constFirst().artworkKey : QString(); }

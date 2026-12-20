@@ -79,6 +79,7 @@ QtObject {
                 { keys: qsTr("Ctrl+5"), text: qsTr("History"), key: Qt.Key_5, ctrl: true, run: () => pageRequested("history") },
                 { keys: qsTr("Ctrl+6"), text: qsTr("Settings"), key: Qt.Key_6, ctrl: true, run: () => pageRequested("settings") },
                 { keys: qsTr("Ctrl+7"), text: qsTr("Statistics"), key: Qt.Key_7, ctrl: true, run: () => pageRequested("stats") },
+                { keys: qsTr("Ctrl+8"), text: qsTr("Anime"), key: Qt.Key_8, ctrl: true, run: () => pageRequested("anime") },
                 { keys: "Q", text: qsTr("Play Queue"), key: Qt.Key_Q, run: () => pageRequested("queue") },
                 { keys: "N", text: qsTr("Now Playing"), key: Qt.Key_N, run: () => nowPlayingRequested() },
                 { keys: "F", text: qsTr("Fullscreen video"), key: Qt.Key_F, videoOnly: true, run: () => fullscreenRequested() },

@@ -27,6 +27,9 @@ tempest_add_test(tst_lyrics
     LIBRARIES tempest_application tempest_lyrics tempest_media_io tempest_settings TagLib::tag Qt6::Network
 )
 target_compile_definitions(tst_lyrics PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
+tempest_add_test(tst_anime
+    LIBRARIES tempest_application tempest_anime tempest_database tempest_settings Qt6::Network
+)
 tempest_add_test(tst_videoname LIBRARIES tempest_core)
 tempest_add_test(tst_playqueue LIBRARIES tempest_application)
 tempest_add_test(tst_userdata

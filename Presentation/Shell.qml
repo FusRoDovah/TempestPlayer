@@ -14,6 +14,7 @@ Item {
     required property AudioController audio
     required property TrackController tracks
     required property VideoController videos
+    required property AnimeController anime
     required property StreamController streams
     required property ChapterController chapters
     required property PictureController picture
@@ -30,6 +31,7 @@ Item {
     property bool fullscreen: false
     property string page: "home"
     property string pageBeforeNowPlaying: "home"
+    property string lastVideoPage: "videos" ///< Both show the open series.
     property string pageBeforeArtist: "music"
     /// Where the video picture belongs right now. It stays loaded, hidden
     /// behind the page, while another page is open.
@@ -72,8 +74,13 @@ Item {
         forceActiveFocus();
         if (page === "url")
             urlPage.focusAddress();
-        if (page === "videos" || page === "home")
+        if (page === "videos" || page === "anime" || page === "home")
             videos.reload(); // A video may still be playing.
+        if (page === "videos" || page === "anime") {
+            if (page !== lastVideoPage)
+                videos.opened.close();
+            lastVideoPage = page;
+        }
     }
 
     Shortcuts {
@@ -103,7 +110,7 @@ Item {
                 root.page = root.pageBeforeNowPlaying;
             else if (root.page === "artist")
                 root.leaveArtist();
-            else if (root.page === "videos")
+            else if (root.page === "videos" || root.page === "anime")
                 root.videos.opened.close();
             else if (root.page === "catalog")
                 root.extensions.closeItem();
@@ -242,8 +249,16 @@ Item {
         visible: root.page === "videos"
         anchors.fill: pageArea
         videos: root.videos
+        anime: root.anime
         library: root.library
         onAddFolderRequested: folderDialog.open()
+    }
+    AnimePage {
+        visible: root.page === "anime"
+        anchors.fill: pageArea
+        videos: root.videos
+        anime: root.anime
+        library: root.library
     }
     Item {
         id: spotifyArea
@@ -281,6 +296,7 @@ Item {
         audio: root.audio
         presence: root.presence
         lyrics: root.lyrics
+        anime: root.anime
         onAddFolderRequested: folderDialog.open()
         onShortcutsRequested: shortcutsDialog.open()
     }

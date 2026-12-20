@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Controllers/AnimeController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/ExtensionController.h"
@@ -137,6 +138,13 @@ struct PlaylistControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::PlaylistController)
     QML_NAMED_ELEMENT(PlaylistController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct AnimeControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::AnimeController)
+    QML_NAMED_ELEMENT(AnimeController)
     QML_UNCREATABLE("Provided by the application")
 };
 

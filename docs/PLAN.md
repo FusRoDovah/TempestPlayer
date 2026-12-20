@@ -14,7 +14,7 @@ Status: **approved 16 December 2026**; Phases 1 and 2 are done except for automa
 | QtKeychain | 0.17.0 | **Do not use** | The vcpkg port is at 0.14.3 and would pull in a second Qt. 0.17.0 cannot read secrets saved by older versions. A thin wrapper over Windows Credential Manager is small and the spec allows it. |
 | Test framework | Catch2 3.16.1 | **Qt Test** | Ships with Qt and includes `QSignalSpy`, so there is one dependency fewer. |
 | Discord Social SDK | 1.9 / 1.10 | Decide in Phase 10 | Presence works without login. The terms page refused automated access (HTTP 403), so **whether a media player may use the SDK is unconfirmed**. The guide tells games to use the Playing type. |
-| AniList API | n/a | Phase 9 | Docs still state the degraded limit of 30 requests/minute. |
+| AniList API | n/a | Lookup built in December 2026 | Public data only, no account. Docs still state the degraded limit of 30 requests/minute, so the app asks every 2.1 seconds. Terms: free for non-commercial use, no mass collection, not for a competing list or tracker service; check that rule again before building list sync. |
 
 vcpkg therefore supplies TagLib and SQLite, and since December 2026 also QuickJS-ng and lexbor for extensions (section 4.2). The MyAnimeList and Last.fm details were not re-checked; that happens before Phases 9 and 10.
 
@@ -338,7 +338,8 @@ These are created in the phase that needs them, so they can still change.
 
 -- Later: series and anime (Phase 9). Until then series are put together from
 -- file and folder names whenever the library is read; see Core/Library/VideoName.h.
--- Tables are needed once episodes get details from a service such as AniList.
+-- Details from AniList are cached as files, and corrections by the user are in
+-- the settings (anime.choices). Tables are needed once watch lists are synced.
 CREATE TABLE series (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   series_type TEXT NOT NULL CHECK (series_type IN ('tv','anime')),
@@ -404,7 +405,7 @@ The 14 Stitch screens are HTML, so they are a visual reference to rebuild in QML
 | Now playing, queue, playlists and favorites, history, home | 4 |
 | Video library | 5 (basic), 8; films and series were built in December 2026 |
 | Open URL | 7 |
-| Anime detail | 9 |
+| Anime detail | 9; covers, descriptions and matching were built in December 2026, watch status and accounts not yet |
 | Plugin list, including repositories and `.tplug` install | 9 |
 | Scraper (nepu.to) | **Not planned** |
 

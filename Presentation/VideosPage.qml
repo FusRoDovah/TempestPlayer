@@ -7,6 +7,7 @@ Item {
     id: root
 
     required property VideoController videos
+    required property AnimeController anime
     required property LibraryController library
     readonly property bool showsGrid: videos.view === VideoController.Series || videos.view === VideoController.Films
     signal addFolderRequested()
@@ -16,6 +17,7 @@ Item {
         visible: root.videos.opened.isOpen
         series: root.videos.opened
         videos: root.videos
+        anime: root.anime
         library: root.library
     }
 

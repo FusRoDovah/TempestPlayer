@@ -11,6 +11,7 @@ Item {
     required property AudioController audio
     required property PresenceController presence
     required property LyricsController lyrics
+    required property AnimeController anime
     signal addFolderRequested()
     signal shortcutsRequested()
 
@@ -321,6 +322,40 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: qsTr("Lyrics are on the Now Playing screen. An .lrc file next to the song and lyrics inside the music file come first. To find others, the names of the artist, album and song and the song's length are sent to lrclib.net, only while you look at the lyrics.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: animeCard.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: animeCard
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.md
+
+                    Text {
+                        text: qsTr("Anime")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        text: qsTr("Look up anime at AniList")
+                        checked: root.anime.online
+                        onToggled: root.anime.online = checked
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Finds covers and descriptions. The title of every series in your video library is sent to anilist.co, also of those that are no anime, because only the answer tells. File names, folders and what you watch are never sent. No account is needed.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

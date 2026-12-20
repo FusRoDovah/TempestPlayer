@@ -63,6 +63,7 @@ public:
     QAbstractItemModel *unfinished() { return &m_unfinished; }
     int total() const { return static_cast<int>(m_all.size()); }
 
+    const QList<SeriesItem> &allSeries() const { return m_series; }
     int seriesTotal() const { return static_cast<int>(m_series.size()); }
     int filmTotal() const { return m_filmTotal; }
 

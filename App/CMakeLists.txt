@@ -45,6 +45,7 @@ target_link_libraries(tempest_player PRIVATE
     tempest_extensions
     tempest_covers
     tempest_lyrics
+    tempest_anime
 )
 if(TEMPEST_WITH_SPOTIFY)
     target_compile_definitions(tempest_player PRIVATE TEMPEST_WITH_SPOTIFY)

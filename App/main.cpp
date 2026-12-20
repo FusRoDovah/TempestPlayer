@@ -1,3 +1,5 @@
+#include "AniList.h"
+#include "Controllers/AnimeController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/ExtensionController.h"
@@ -164,6 +166,8 @@ int main(int argc, char *argv[])
     StatsController stats(stores);
     ArtistController artist(stores);
     VideoController videos(stores);
+    AniList aniList({.folder = localData.filePath(QStringLiteral("anime"))});
+    AnimeController anime(videos, settings, aniList);
     QueueKeeper queueKeeper(player, stores, settings);
     QObject::connect(&library, &LibraryController::libraryChanged, &queueKeeper, &QueueKeeper::refresh);
     DiscordIpc discord(QStringLiteral(TEMPEST_DISCORD_APPLICATION_ID));
@@ -223,6 +227,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("audio"), QVariant::fromValue(&audio)},
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
+                                 {QStringLiteral("anime"), QVariant::fromValue(&anime)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
                                  {QStringLiteral("picture"), QVariant::fromValue(&picture)},

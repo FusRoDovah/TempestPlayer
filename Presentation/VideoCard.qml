@@ -11,6 +11,7 @@ T.AbstractButton {
     property string badge         ///< In the corner of the picture.
     property real progress: 0     ///< From 0 to 1; 0 shows no bar.
     property bool finished: false
+    property real ratio: 9 / 16   ///< Height of the picture per width.
     property alias artwork: picture.source
     property alias placeholder: picture.placeholder
     signal menuRequested(point position)
@@ -34,7 +35,7 @@ T.AbstractButton {
         CoverArt {
             id: picture
             width: parent.width
-            height: Math.round(width * 9 / 16)
+            height: Math.round(width * root.ratio)
             placeholder: "movie"
             Rectangle {
                 visible: root.badge !== ""

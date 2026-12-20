@@ -6,7 +6,9 @@ import QtQuick.Templates as T
 GridView {
     id: root
 
-    readonly property int columns: Math.max(1, Math.floor(width / 260))
+    property int smallest: 260  ///< Width of a card.
+    property real ratio: 9 / 16 ///< Height of a picture per width.
+    readonly property int columns: Math.max(1, Math.floor(width / smallest))
     readonly property int cardWidth: cellWidth - Theme.md
     readonly property int cardHeight: cellHeight - Theme.md
 
@@ -14,8 +16,8 @@ GridView {
     topMargin: Theme.sm
     bottomMargin: Theme.md
     cellWidth: Math.floor(width / columns)
-    // The picture is 16:9; below it are two lines of text.
-    cellHeight: Math.round((cellWidth - 3 * Theme.md) * 9 / 16) + 39 + 4 * Theme.md
+    // Below the picture are two lines of text.
+    cellHeight: Math.round((cellWidth - 3 * Theme.md) * ratio) + 39 + 4 * Theme.md
     boundsBehavior: Flickable.StopAtBounds
     T.ScrollBar.vertical: Scroller {}
 }

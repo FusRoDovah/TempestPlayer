@@ -1,4 +1,6 @@
 tempest_add_layer(tempest_application
+    Controllers/AnimeController.cpp
+    Controllers/AnimeController.h
     Controllers/AudioController.cpp
     Controllers/AudioController.h
     Controllers/ChapterController.cpp
@@ -29,6 +31,8 @@ tempest_add_layer(tempest_application
     Controllers/TrackController.h
     Controllers/VideoController.cpp
     Controllers/VideoController.h
+    Models/AnimeList.cpp
+    Models/AnimeList.h
     Models/LibraryModels.cpp
     Models/LibraryModels.h
     Models/PlayQueue.cpp

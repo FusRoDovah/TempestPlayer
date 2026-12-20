@@ -37,13 +37,19 @@ To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`. Use `--data-fol
 
 ## Films and series
 
-The *Videos* page sorts your videos by what their names say. Nothing is looked up online, and no file is changed.
+The *Videos* page sorts your videos by what their names say. This needs no internet, and no file is changed.
 
 - **Series:** `Show S01E02 - Title.mkv`, `Show 1x02.mkv`, `[Group] Show - 02.mkv` or `Show/Season 1/02 - Title.mkv`. A folder named `Specials` holds the specials.
 - **Films:** `Metropolis (1927).mkv`, or a video in a folder named `Films` or `Movies`.
 - Everything else is under *Other*, and *Folders* always lists all videos.
 
 When an episode ends, the next one follows, also across seasons.
+
+### Anime
+
+The *Anime* page can show which of your series are anime, with covers, descriptions and the number of episodes from [AniList](https://anilist.co). This is off until you switch it on, there or in the settings. The title of every series in your video library is then sent to anilist.co; file names, folders and what you watch are not. Answers and covers are kept on your computer, and no account is needed.
+
+Only titles that are the same count as a match. If one is wrong or missing, open the series and choose *Wrong Anime?* or *Find Anime...*.
 
 ## Plugins
 

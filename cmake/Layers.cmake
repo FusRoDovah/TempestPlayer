@@ -14,6 +14,7 @@ set(TEMPEST_ALLOWED_tempest_discord      tempest_core Qt6::Core Qt6::Network)
 set(TEMPEST_ALLOWED_tempest_backend_mpv  tempest_core Qt6::Core mpv::mpv)
 set(TEMPEST_ALLOWED_tempest_covers       tempest_core Qt6::Core Qt6::Network)
 set(TEMPEST_ALLOWED_tempest_lyrics       tempest_core Qt6::Core Qt6::Network)
+set(TEMPEST_ALLOWED_tempest_anime        tempest_core Qt6::Core Qt6::Network)
 set(TEMPEST_ALLOWED_tempest_extensions   tempest_core Qt6::Core Qt6::Network qjs lexbor::lexbor bcrypt)
 # Only in the personal build; see TEMPEST_WITH_SPOTIFY.
 set(TEMPEST_ALLOWED_tempest_spotify      tempest_core tempest_application Qt6::Core Qt6::Network)
