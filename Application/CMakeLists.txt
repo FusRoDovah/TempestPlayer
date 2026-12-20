@@ -33,6 +33,8 @@ tempest_add_layer(tempest_application
     Controllers/TrackController.h
     Controllers/VideoController.cpp
     Controllers/VideoController.h
+    Controllers/WatchSyncController.cpp
+    Controllers/WatchSyncController.h
     Models/AnimeList.cpp
     Models/AnimeList.h
     Models/LibraryModels.cpp

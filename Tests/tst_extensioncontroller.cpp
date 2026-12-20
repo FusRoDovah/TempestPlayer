@@ -38,6 +38,15 @@ private slots:
         QVERIFY(!ExtensionController::isNewer(QStringLiteral("1.0"), QStringLiteral("1.1")));
     }
 
+    void namesRepositories()
+    {
+        const auto title = [](const char *address) { return ExtensionController::repositoryTitle(QUrl(QString::fromLatin1(address))); };
+        QCOMPARE(title("https://raw.githubusercontent.com/Swakshan/mangayomi-swak-extensions/refs/heads/main/anime_index.json"),
+                 QStringLiteral("Swakshan/mangayomi-swak-extensions"));
+        QCOMPARE(title("https://cdn.jsdelivr.net/gh/someone/repo@main/index.json"), QStringLiteral("someone/repo"));
+        QCOMPARE(title("https://example.com/ext/index.json"), QStringLiteral("example.com/ext"));
+    }
+
     void managesExtensions()
     {
         JsonSettingsStore settings{QString()};
@@ -61,6 +70,20 @@ private slots:
             QCOMPARE(extensions.installedCount(), 2);
             extensions.setSearchText(QStringLiteral("extension 1"));
             QCOMPARE(extensions.extensions().size(), 1);
+            extensions.setSearchText({});
+            QCOMPARE(row(extensions.repositories(), 0)[QStringLiteral("title")].toString(), QStringLiteral("a.example"));
+            QCOMPARE(row(extensions.repositories(), 0)[QStringLiteral("count")].toInt(), 2);
+            QCOMPARE(row(extensions.repositories(), 0)[QStringLiteral("installed")].toInt(), 2);
+            extensions.setRepositoryFilter(address);
+            QCOMPARE(extensions.extensions().size(), 2);
+            extensions.setRepositoryFilter(QStringLiteral("own"));
+            QVERIFY(extensions.extensions().isEmpty());
+            extensions.setRepositoryFilter(QStringLiteral("https://unknown.example/"));
+            QCOMPARE(extensions.repositoryFilter(), QString());
+            extensions.setRepositoryFilter(address);
+            extensions.removeRepository(address);
+            QCOMPARE(extensions.repositoryFilter(), QString());
+            QVERIFY(extensions.addRepository(address));
         }
         ExtensionController again(host, settings);
         QCOMPARE(again.repositories().size(), 1);
@@ -148,7 +171,8 @@ private slots:
         host.answers[QStringLiteral("getVideoList")] = json(
             "[{'url': 'magnet:?xt=1', 'quality': 'Torrent'},"
             "{'url': 'https://cdn.example/1.m3u8', 'quality': '1080p', 'headers': {'Referer': 'https://a.example/'},"
-            "'subtitles': [{'file': 'https://cdn.example/en.vtt', 'label': 'English'}, {'file': 'C:/secret.txt', 'label': 'Bad'}]}]");
+            "'subtitles': [{'file': 'https://cdn.example/en.vtt', 'label': 'English'}, {'file': 'C:/secret.txt', 'label': 'Bad'},"
+            "{'file': '1\\n00:00:01,000 --> 00:00:02,000\\nHello\\n2\\n00:00:03,000 --> 00:00:04,000\\nYou\\n', 'label': 'Decoded'}]}]");
         extensions.openEpisode(1);
         QVERIFY(extensions.areStreamsLoading());
         host.flush();
@@ -159,7 +183,20 @@ private slots:
         QCOMPARE(stream.source, QUrl(QStringLiteral("https://cdn.example/1.m3u8")));
         QCOMPARE(stream.title, QStringLiteral("Show - Episode 2"));
         QCOMPARE(stream.headers.value(QStringLiteral("Referer")), QStringLiteral("https://a.example/"));
-        QCOMPARE(stream.subtitles.size(), 1);
+        QCOMPARE(stream.subtitles.size(), 2);
+        QCOMPARE(stream.subtitles[1].text, QStringLiteral("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nYou"));
+        QVERIFY(stream.subtitles[1].source.isEmpty());
+        QCOMPARE(stream.subtitle, 0); // English, if Windows speaks no language offered here.
+        extensions.rememberSubtitle(QStringLiteral("Decoded"));
+        extensions.play(0);
+        QCOMPARE(played.last()[0].value<StreamRequest>().subtitle, 1);
+        extensions.rememberSubtitle(QString());
+        extensions.play(0);
+        QCOMPARE(played.last()[0].value<StreamRequest>().subtitle, -1);
+        extensions.rememberSubtitle(QStringLiteral("Unknown")); // Of a file, not of this stream.
+        extensions.play(0);
+        QCOMPARE(played.last()[0].value<StreamRequest>().subtitle, -1);
+        played.remove(1, played.size() - 1);
         QCOMPARE(stream.episode, (StreamedEpisode{QStringLiteral("Show"), 0, 2, 2}));
 
         host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'magnet:?xt=1', 'quality': 'Torrent'}]");

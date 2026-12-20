@@ -44,7 +44,8 @@ private:
 class ExtensionController : public QObject {
     Q_OBJECT
     // Managing
-    /// A list of {address, name, isFile, error, unsupported}.
+    /// A list of {address, name, title, isFile, error, unsupported, count,
+    /// installed}: count is how many it offers, installed how many of those are.
     Q_PROPERTY(QVariantList repositories READ repositories NOTIFY catalogChanged)
     /// A list of {id, name, language, version, website, icon, adult, installed,
     /// update, busy, own}. Installed ones come first.
@@ -52,6 +53,9 @@ class ExtensionController : public QObject {
     Q_PROPERTY(int installedCount READ installedCount NOTIFY catalogChanged)
     Q_PROPERTY(bool refreshing READ isRefreshing NOTIFY catalogChanged)
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY catalogChanged)
+    /// Only the extensions of this repository, by its address; "own" for those
+    /// the user wrote, empty for all.
+    Q_PROPERTY(QString repositoryFilter READ repositoryFilter WRITE setRepositoryFilter NOTIFY catalogChanged)
 
     // Looking around
     /// A list of {value, text}.
@@ -100,6 +104,10 @@ public:
     bool isRefreshing() const { return m_fetching > 0; }
     QString searchText() const { return m_searchText; }
     void setSearchText(const QString &text);
+    QString repositoryFilter() const { return m_repositoryFilter; }
+    /// A short name, such as "owner/project" for one on GitHub.
+    static QString repositoryTitle(const QUrl &address);
+    void setRepositoryFilter(const QString &address);
 
     QVariantList sources() const;
     QString sourceId() const { return m_source.id; }
@@ -148,6 +156,9 @@ public:
     /// Looks for the streams of an episode.
     Q_INVOKABLE void openEpisode(int row);
     Q_INVOKABLE void play(int stream);
+    /// The user chose subtitles, by their label; empty for none. Shown first
+    /// next time, if a stream of an extension has them.
+    void rememberSubtitle(const QString &label);
 
     Q_INVOKABLE void loadOptions();
     Q_INVOKABLE void setOption(const QString &key, const QVariant &value);
@@ -189,6 +200,9 @@ private:
     void clearItem();
     void clearStreams();
     const ExtensionInfo *listed(const QString &id) const;
+    int preferredSubtitle(const QList<StreamRequest::Track> &tracks) const;
+    static bool isSubtitleText(const QString &text);
+    static QString withCueBreaks(QString text);
     QUrl webAddress(const QString &text) const;
 
     IExtensionHost &m_host;
@@ -199,6 +213,8 @@ private:
     QMap<QString, ExtensionInfo> m_installed;
     QStringList m_installing;
     QString m_searchText;
+    QString m_repositoryFilter;
+    QStringList m_subtitleLabels; ///< Of the stream played last.
     int m_fetching = 0;
 
     ExtensionInfo m_source;

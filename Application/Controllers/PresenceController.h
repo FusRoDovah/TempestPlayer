@@ -22,6 +22,8 @@ class PresenceController : public QObject {
     Q_PROPERTY(bool hideTitles READ hidesTitles WRITE setHideTitles NOTIFY settingsChanged)
     /// Looks for a song's cover on the internet, for Discord to show.
     Q_PROPERTY(bool findCovers READ findsCovers WRITE setFindCovers NOTIFY settingsChanged)
+    /// Appears as a game, so that Discord shows it in voice channels as well.
+    Q_PROPERTY(bool asGame READ isGame WRITE setAsGame NOTIFY settingsChanged)
     Q_PROPERTY(bool connected READ isConnected NOTIFY connectedChanged)
 
 public:
@@ -36,11 +38,13 @@ public:
     bool isEnabled() const { return m_enabled; }
     bool hidesTitles() const { return m_hideTitles; }
     bool findsCovers() const { return m_findCovers; }
+    bool isGame() const { return m_asGame; }
     bool isConnected() const { return m_presence.isConnected(); }
 
     void setEnabled(bool enabled);
     void setHideTitles(bool hide);
     void setFindCovers(bool find);
+    void setAsGame(bool asGame);
 
     /// What is playing, if it is an episode of a series.
     struct Episode {
@@ -73,6 +77,7 @@ private:
     ICoverFinder *m_covers;
     bool m_enabled = false;
     bool m_hideTitles = false;
+    bool m_asGame = true;
     bool m_findCovers = true;
     std::optional<Episode> m_episode;
     QHash<QString, QString> m_found; ///< Addresses by song; empty if there is none.

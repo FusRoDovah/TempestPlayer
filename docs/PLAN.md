@@ -128,6 +128,21 @@ Built in December 2026, ahead of Phase 9. The app runs JavaScript video extensio
 - **Repositories:** HTTPS only, except on this computer. None is included.
 - **Not supported:** Dart, manga and novels, torrents, web view scripts, XPath and Mangayomi's readers for single video hosts.
 
+### 4.3 Ideas for plugins
+
+Collected on 20 December 2026, not scheduled yet.
+
+1. **Update all:** one button, and a mark at *Plugins* when installed plugins have updates.
+2. **Health check:** try each installed plugin in the background and mark those that stopped working.
+3. **Search all plugins:** one search in the *Catalog* that asks every installed source at once.
+4. **Continue watching:** the next episode of streamed series on the *Catalog* page.
+5. **Favorites:** keep titles from any plugin in one list.
+6. **Download an episode:** save a stream as a file to watch offline, where the source allows it.
+7. **Subtitle files for streams:** add a local `.srt`, or search OpenSubtitles.
+8. **What a plugin may do:** before installing, show which websites it contacts.
+9. **Jellyfin or Plex as a source:** the user's own media server.
+10. **AVIF pictures:** some sites send covers only as AVIF, which Qt cannot read without another image plugin.
+
 ## 5. Initial database schema
 
 Design choices:

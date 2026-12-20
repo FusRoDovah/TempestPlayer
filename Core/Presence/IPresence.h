@@ -16,6 +16,9 @@ struct PresenceActivity {
     QString imageUrl; ///< Must be public; empty for none.
     qint64 startMs = 0; ///< Since the epoch. Zero while paused.
     qint64 endMs = 0;   ///< Zero if unknown.
+    /// Shown as playing a game, which Discord also shows next to the name in
+    /// voice channels. Otherwise as listening or watching.
+    bool asGame = false;
     bool operator==(const PresenceActivity &) const = default;
 };
 

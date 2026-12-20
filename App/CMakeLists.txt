@@ -49,6 +49,7 @@ target_link_libraries(tempest_player PRIVATE
     tempest_covers
     tempest_lyrics
     tempest_anime
+    tempest_watch
     tempest_platform_win
 )
 if(TEMPEST_WITH_SPOTIFY)

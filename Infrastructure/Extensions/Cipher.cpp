@@ -62,6 +62,9 @@ std::optional<QByteArray> encrypt(const QByteArray &plain, const QByteArray &key
 
 std::optional<QByteArray> decrypt(const QByteArray &encrypted, const QByteArray &key, const QByteArray &iv)
 {
+    // Whole blocks, at least one of them for the padding.
+    if (encrypted.isEmpty() || encrypted.size() % 16 != 0)
+        return std::nullopt;
     return run(encrypted, key, iv, false);
 }
 

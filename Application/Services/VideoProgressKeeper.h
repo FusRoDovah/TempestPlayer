@@ -21,6 +21,8 @@ public:
 signals:
     /// A video was paused or left and its position is stored.
     void settled();
+    /// A video was played to the end, at most once each time it is opened.
+    void finished(const QString &path);
 
 private:
     void follow();
@@ -32,6 +34,7 @@ private:
     qint64 m_positionMs = 0;
     qint64 m_durationMs = 0;
     qint64 m_savedMs = -1;
+    bool m_toldFinished = false;
 };
 
 } // namespace tempest

@@ -113,6 +113,20 @@ private slots:
         QTRY_COMPARE(property("audio-delay").toDouble(), -0.25);
     }
 
+    void addsSubtitlesThatCameAsText()
+    {
+        const MpvHandle mpv = createMpv(MpvMode::Headless);
+        MpvPlaybackEngine engine(mpv);
+        StreamRequest stream{.source = fixture("tracks.mkv")};
+        stream.subtitles.append({.source = {}, .label = QStringLiteral("Decoded"),
+                                 .text = QStringLiteral("1\n00:00:00,000 --> 00:00:10,000\nFrom a website\n")});
+        engine.prepare(stream);
+        engine.load(stream.source);
+        QTRY_COMPARE(engine.tracks().size(), 5);
+        const QList<MediaTrack> tracks = engine.tracks();
+        QVERIFY(std::ranges::any_of(tracks, [](const MediaTrack &track) { return track.title == u"Decoded"; }));
+    }
+
     void shapesAndSavesPictures()
     {
         MpvPlaybackEngine engine(createMpv(MpvMode::Headless));

@@ -34,8 +34,8 @@ QString fitted(QString text)
 QJsonObject toJson(const PresenceActivity &activity)
 {
     QJsonObject json{
-        // Discord shows "Listening to" or "Watching" for these.
-        {QStringLiteral("type"), activity.kind == PresenceActivity::Kind::Watching ? 3 : 2},
+        // Discord shows "Playing", "Listening to" or "Watching" for these.
+        {QStringLiteral("type"), activity.asGame ? 0 : activity.kind == PresenceActivity::Kind::Watching ? 3 : 2},
         // The status in the member list names the item, not the application.
         {QStringLiteral("status_display_type"), 2},
         {QStringLiteral("details"), fitted(activity.details)},

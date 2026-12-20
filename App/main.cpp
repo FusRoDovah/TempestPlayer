@@ -19,10 +19,12 @@
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "Controllers/WatchSyncController.h"
 #include "CoverArtArchive.h"
 #include "CredentialManagerStore.h"
 #include "DeezerCovers.h"
 #include "DiscordIpc.h"
+#include "TempestWatchFolder.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
 #include "LrclibLyrics.h"
@@ -186,6 +188,13 @@ int main(int argc, char *argv[])
     LyricsController lyrics(player, settings, &readLyrics, lyricsFinder);
     HistoryRecorder recorder(player, stores);
     const VideoProgressKeeper videoProgress(player, stores);
+    // TempestWatch, if it is installed. A test folder of our own never touches the real one.
+    const QString watchHome = qEnvironmentVariable("TEMPESTWATCH_HOME");
+    TempestWatchFolder watchFolder(!watchHome.isEmpty() || arguments.isSet(dataFolder)
+                                       ? watchHome
+                                       : QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("TempestWatch")));
+    WatchSyncController watchSync(videos, settings, watchFolder);
+    QObject::connect(&videoProgress, &VideoProgressKeeper::finished, &watchSync, &WatchSyncController::addFinished);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&library, &LibraryController::libraryChanged, &playlists, &PlaylistController::reload);
     QObject::connect(&library, &LibraryController::libraryChanged, &history, &HistoryController::reload);
@@ -207,6 +216,8 @@ int main(int argc, char *argv[])
     EpisodePresence episodePresence(player, videos, anime, presence);
     QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &animeSync,
                      [&animeSync](const StreamedEpisode &episode) { animeSync.addStreamed(episode); });
+    QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &watchSync, &WatchSyncController::addStreamed);
+    QObject::connect(&tracks, &TrackController::subtitleChosen, &extensions, &ExtensionController::rememberSubtitle);
     QObject::connect(&extensions, &ExtensionController::playRequested, &videos, [&](const StreamRequest &stream) {
         mpvEngine.prepare(stream);
         streamedEpisodes.expect(stream);
@@ -243,6 +254,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("anime"), QVariant::fromValue(&anime)},
                                  {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
+                                 {QStringLiteral("watchSync"), QVariant::fromValue(&watchSync)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
                                  {QStringLiteral("picture"), QVariant::fromValue(&picture)},

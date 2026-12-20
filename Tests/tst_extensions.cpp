@@ -161,6 +161,10 @@ private slots:
         QCOMPARE(run("return atob(btoa('abc'));").result.toString(), QStringLiteral("abc"));
         QCOMPARE(run("return cryptoHandler(cryptoHandler('hi', '0123456789abcdef', '0123456789abcdef', true), "
                      "'0123456789abcdef', '0123456789abcdef', false);").result.toString(), QStringLiteral("hi"));
+        // What cannot be decrypted stays as it is, as in Mangayomi.
+        QCOMPARE(run("return cryptoHandler('00:01 --> 00:02', '0123456789abcdef', '0123456789abcdef', false);").result.toString(),
+                 QStringLiteral("00:01 --> 00:02"));
+        QCOMPARE(run("return cryptoHandler('12', '0123456789abcdef', '0123456789abcdef', false);").result.toString(), QStringLiteral("12"));
         QCOMPARE(run("return unpackJs(\"eval(function(p,a,c,k,e,d){return p}('0 1=\\\\'2\\\\';',3,3,'var|x|hello'.split('|'),0,{}))\");").result.toString(),
                  QStringLiteral("var x='hello';"));
         QCOMPARE(run("return this.source.baseUrl;", {{QStringLiteral("baseUrl"), QStringLiteral("https://a.example")}}).result.toString(),

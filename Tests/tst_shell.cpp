@@ -15,11 +15,13 @@
 #include "Controllers/TagController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "Controllers/WatchSyncController.h"
 #include "JsonSettingsStore.h"
 #include "Support/FakeExtensionHost.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
 #include "TagWriter.h"
+#include "TempestWatchFolder.h"
 
 #include <QDir>
 #include <QJsonDocument>
@@ -124,6 +126,10 @@ private slots:
             bool signedIn = false;
         } account;
         AnimeSyncController animeSync(anime, videos, settings, account);
+        QTemporaryDir watchHome;
+        QVERIFY(QFile(QDir(watchHome.path()).filePath(QStringLiteral("library.db"))).open(QIODevice::WriteOnly));
+        TempestWatchFolder watchFolder(watchHome.path());
+        WatchSyncController watchSync(videos, settings, watchFolder);
 
         QQmlEngine qml;
         QQmlComponent component(&qml, "Tempest.Ui", "Shell");
@@ -141,6 +147,7 @@ private slots:
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
              {QStringLiteral("anime"), QVariant::fromValue(&anime)},
              {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
+             {QStringLiteral("watchSync"), QVariant::fromValue(&watchSync)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
@@ -289,6 +296,20 @@ private slots:
         }
         QCOMPARE(filter->property("text").toString(), QStringLiteral("1"));
         filter->setProperty("text", QString());
+        // The repositories have a tab of their own, and filter the plugins.
+        auto *pluginsPage = filter->parentItem()->parentItem();
+        pluginsPage->setProperty("tab", 1);
+        auto *repositoryList = shell->findChild<QQuickItem *>(QStringLiteral("repositoryList"));
+        QVERIFY(repositoryList && repositoryList->isVisible());
+        QTRY_COMPARE(repositoryList->property("count").toInt(), 1);
+        QTest::qWait(50);
+        extensions.setRepositoryFilter(repository.toString());
+        pluginsPage->setProperty("tab", 0);
+        QTest::qWait(50);
+        auto *repositoryBox = shell->findChild<QQuickItem *>(QStringLiteral("repositoryFilter"));
+        QCOMPARE(repositoryBox->property("currentIndex").toInt(), 2);
+        extensions.setRepositoryFilter(QString());
+        QCOMPARE(repositoryBox->property("currentIndex").toInt(), 0);
         auto *pluginEditor = shell->findChild<QObject *>(QStringLiteral("extensionEditor"));
         QVERIFY(pluginEditor);
         QMetaObject::invokeMethod(pluginEditor, "edit", Q_ARG(QString, QString()));
@@ -413,6 +434,12 @@ private slots:
         QCOMPARE(shell->property("page").toString(), QStringLiteral("settings"));
         QTest::keyClick(&window, Qt::Key_S);
         QVERIFY(player.shuffle());
+        // TempestWatch is there, so its part of the settings is.
+        auto *watchCard = shell->findChild<QQuickItem *>(QStringLiteral("watchSyncCard"));
+        QVERIFY(watchCard && watchCard->isVisible());
+        watchSync.setEnabled(true);
+        QTest::qWait(50);
+        watchSync.setEnabled(false);
         audio.setGain(3, 4);
         engine.setAudioDevices({{QStringLiteral("a"), QStringLiteral("Speakers")}});
         QTest::keyClick(&window, Qt::Key_F1);

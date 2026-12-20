@@ -13,6 +13,7 @@ Item {
     required property LyricsController lyrics
     required property AnimeController anime
     required property AnimeSyncController animeSync
+    required property WatchSyncController watchSync
     signal addFolderRequested()
     signal shortcutsRequested()
 
@@ -280,6 +281,13 @@ Item {
                     }
                     Toggle {
                         Layout.fillWidth: true
+                        enabled: root.presence.enabled
+                        text: qsTr("Also show it next to my name in voice channels, as \"Playing TempestPlayer\"")
+                        checked: root.presence.asGame
+                        onToggled: root.presence.asGame = checked
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
                         enabled: root.presence.enabled && !root.presence.hideTitles
                         text: qsTr("Find album covers online")
                         checked: root.presence.findCovers
@@ -329,6 +337,45 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: qsTr("Lyrics are on the Now Playing screen. An .lrc file next to the song and lyrics inside the music file come first. To find others, the names of the artist, album and song and the song's length are sent to lrclib.net, only while you look at the lyrics.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
+                objectName: "watchSyncCard"
+                visible: root.watchSync.available || root.watchSync.enabled
+                width: parent.width
+                height: visible ? watchCard.implicitHeight + 2 * Theme.lg : 0
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: watchCard
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.sm
+
+                    Text {
+                        text: qsTr("TempestWatch")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        enabled: root.watchSync.available || root.watchSync.enabled
+                        text: qsTr("Sync with TempestWatch")
+                        checked: root.watchSync.enabled
+                        onToggled: root.watchSync.enabled = checked
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: root.watchSync.available
+                            ? qsTr("Episodes and films you finish here, also streamed ones, are counted in TempestWatch, and what TempestWatch counts as watched is marked here. The first time, this includes everything you already watched. TempestWatch asks before it adds a title to its library. Progress is never taken back on either side.")
+                            : qsTr("TempestWatch is not installed on this computer any more.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

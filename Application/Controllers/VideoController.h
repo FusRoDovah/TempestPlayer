@@ -67,6 +67,8 @@ public:
     void setTitles(const QHash<QString, QString> &titles);
     void setAllWatched(const QStringList &videoIds) { markWatched(videoIds, true); }
     const QList<SeriesItem> &allSeries() const { return m_series; }
+    /// Every video of the library, whatever is shown.
+    const QList<VideoItem> &allVideos() const { return m_all; }
     int seriesTotal() const { return static_cast<int>(m_series.size()); }
     int filmTotal() const { return m_filmTotal; }
 

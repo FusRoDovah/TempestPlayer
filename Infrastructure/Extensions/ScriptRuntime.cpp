@@ -250,6 +250,11 @@ struct ScriptBridge {
         return JS_UNDEFINED;
     }
 
+    static std::optional<QByteArray> decrypt(const QByteArray &text, const QByteArray &key, const QByteArray &iv)
+    {
+        const auto data = QByteArray::fromBase64Encoding(text, QByteArray::AbortOnBase64DecodingErrors);
+        return data ? cipher::decrypt(*data, key, iv) : std::nullopt;
+    }
     static JSValue aes(ScriptRuntime &, Engine &js, Arguments values)
     {
         const QByteArray text = js.text(values[0]).toUtf8();
@@ -257,9 +262,9 @@ struct ScriptBridge {
         const QByteArray key = js.text(values[2]).toUtf8();
         const bool encrypting = JS_ToBool(js.context, values[3]) > 0;
         const std::optional<QByteArray> result =
-            encrypting ? cipher::encrypt(text, key, iv) : cipher::decrypt(QByteArray::fromBase64(text), key, iv);
+            encrypting ? cipher::encrypt(text, key, iv) : decrypt(text, key, iv);
         if (!result)
-            return JS_ThrowTypeError(js.context, "cryptoHandler failed");
+            return js.value(js.text(values[0])); // As in Mangayomi: the text unchanged.
         return js.value(QString::fromUtf8(encrypting ? result->toBase64() : *result));
     }
     static JSValue aesWithPassword(ScriptRuntime &, Engine &js, Arguments values)

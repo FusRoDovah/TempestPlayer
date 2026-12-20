@@ -473,8 +473,12 @@ void MpvPlaybackEngine::handleFileLoaded()
             command({"audio-add", mpvTarget(track.source), isSilent ? "select" : "auto", track.label.toUtf8()});
             isSilent = false;
         }
-        for (const StreamRequest::Track &track : m_prepared.subtitles)
-            command({"sub-add", mpvTarget(track.source), "auto", track.label.toUtf8()});
+        for (qsizetype i = 0; i < m_prepared.subtitles.size(); ++i) {
+            const StreamRequest::Track &track = m_prepared.subtitles.at(i);
+            // mpv reads "memory://" as the data itself.
+            const QByteArray target = track.text.isEmpty() ? mpvTarget(track.source) : "memory://" + track.text.toUtf8();
+            command({"sub-add", target, i == m_prepared.subtitle ? "select" : "auto", track.label.toUtf8()});
+        }
     }
     // mpv reports no change if two items in a row have the same value.
     requestProperty(Duration, "duration", MPV_FORMAT_DOUBLE);

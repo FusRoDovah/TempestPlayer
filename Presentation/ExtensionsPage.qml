@@ -12,6 +12,10 @@ Item {
     required property ConfirmDialog confirmDialog
     signal catalogRequested(string id)
 
+    enum Tab { Plugins, Repositories }
+    property int tab: ExtensionsPage.Plugins
+    readonly property bool hasAny: extensions.repositories.length > 0 || extensions.installedCount > 0
+
     onVisibleChanged: if (visible) extensions.ensureCatalog()
 
     ExtensionEditor {
@@ -30,6 +34,16 @@ Item {
         icon: "extension"
         title: qsTr("Plugins")
         details: root.extensions.refreshing ? qsTr("Loading...") : qsTr("%1 installed").arg(root.extensions.installedCount)
+        TabStrip {
+            objectName: "pluginTabs"
+            anchors.verticalCenter: parent.verticalCenter
+            options: [
+                { value: ExtensionsPage.Plugins, text: qsTr("Plugins") },
+                { value: ExtensionsPage.Repositories, text: qsTr("Repositories (%1)").arg(root.extensions.repositories.length) }
+            ]
+            current: root.tab
+            onSelected: value => root.tab = value
+        }
         ActionButton {
             large: true
             visible: root.extensions.repositories.length > 0
@@ -54,27 +68,43 @@ Item {
     }
 
     // Not part of the list, which takes the keyboard each time its rows change.
-    SearchField {
-        id: filter
-        objectName: "pluginFilter"
-        anchors { left: parent.left; top: header.bottom; leftMargin: Theme.lg; topMargin: Theme.lg }
-        visible: !editor.isOpen && (root.extensions.repositories.length > 0 || root.extensions.installedCount > 0)
-        width: 320
-        placeholderText: qsTr("Filter plugins...")
-        onTextChanged: root.extensions.searchText = text
+    RowLayout {
+        id: tools
+        anchors { left: parent.left; right: parent.right; top: header.bottom; leftMargin: Theme.lg; rightMargin: Theme.lg; topMargin: Theme.lg }
+        visible: !editor.isOpen && root.tab === ExtensionsPage.Plugins && root.hasAny
+        spacing: Theme.md
+        SearchField {
+            id: filter
+            objectName: "pluginFilter"
+            Layout.preferredWidth: 320
+            placeholderText: qsTr("Filter plugins...")
+            onTextChanged: root.extensions.searchText = text
+        }
+        SelectBox {
+            id: repositoryBox
+            objectName: "repositoryFilter"
+            Accessible.name: qsTr("Repository")
+            implicitWidth: 280
+            textRole: "text"
+            valueRole: "value"
+            model: [{ value: "", text: qsTr("All repositories") }, { value: "own", text: qsTr("Written by you") }]
+                .concat(root.extensions.repositories.map(repository => ({ value: repository.address, text: repository.title })))
+            onActivated: root.extensions.repositoryFilter = currentValue
+            Binding on currentIndex { value: repositoryBox.indexOfValue(root.extensions.repositoryFilter) }
+        }
+        Item { Layout.fillWidth: true }
     }
 
     ListView {
         id: list
-        visible: !editor.isOpen
-        anchors { left: parent.left; right: parent.right; top: filter.bottom; topMargin: Theme.md; bottom: parent.bottom; leftMargin: Theme.lg; rightMargin: Theme.md }
+        visible: !editor.isOpen && root.tab === ExtensionsPage.Plugins
+        anchors { left: parent.left; right: parent.right; top: tools.bottom; topMargin: Theme.md; bottom: parent.bottom; leftMargin: Theme.lg; rightMargin: Theme.md }
         clip: true
         spacing: Theme.sm
         boundsBehavior: Flickable.StopAtBounds
         T.ScrollBar.vertical: Scroller {}
         model: root.extensions.extensions
-        // Keeps the place while downloads change the list. Counts from the top of
-        // the header, which grows with each repository.
+        // Keeps the place while downloads change the list.
         property real kept: 0
         function restore(): void { contentY = originY + Math.min(kept, Math.max(0, contentHeight - height)); }
         onModelChanged: Qt.callLater(restore)
@@ -82,56 +112,6 @@ Item {
         onMovementEnded: kept = contentY - originY
         onContentYChanged: if (T.ScrollBar.vertical.pressed || moving) kept = contentY - originY
 
-        header: Column {
-            width: list.width - Theme.md
-            bottomPadding: root.extensions.repositories.length > 0 ? Theme.md : 0
-            spacing: Theme.sm
-
-            Repeater {
-                model: root.extensions.repositories
-                Rectangle {
-                    id: repository
-                    required property var modelData
-                    width: parent.width
-                    height: 52
-                    radius: Theme.radius
-                    color: Theme.surfaceLowest
-                    border.color: modelData.error !== "" ? Theme.dangerOutline : Theme.outlineVariant
-                    RowLayout {
-                        anchors { fill: parent; leftMargin: Theme.md; rightMargin: Theme.sm }
-                        spacing: Theme.sm
-                        Icon { name: repository.modelData.isFile ? "description" : "link"; color: repository.modelData.error !== "" ? Theme.danger : Theme.accent }
-                        Column {
-                            Layout.fillWidth: true
-                            Text {
-                                width: parent.width
-                                text: repository.modelData.name
-                                textFormat: Text.PlainText
-                                elide: Text.ElideMiddle
-                                font { family: Theme.mono; pixelSize: 12 }
-                                color: Theme.text
-                            }
-                            Text {
-                                width: parent.width
-                                visible: text !== ""
-                                text: repository.modelData.error !== "" ? repository.modelData.error
-                                    : repository.modelData.unsupported > 0
-                                    ? qsTr("%1 more are not shown: they are for manga or novels, or written in Dart.").arg(repository.modelData.unsupported) : ""
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font { family: Theme.body; pixelSize: 12 }
-                                color: repository.modelData.error !== "" ? Theme.danger : Theme.textMuted
-                            }
-                        }
-                        IconButton {
-                            label: qsTr("Remove this repository")
-                            icon.name: "close"
-                            onClicked: root.extensions.removeRepository(repository.modelData.address)
-                        }
-                    }
-                }
-            }
-        }
         footer: Item { width: 1; height: Theme.lg }
 
         delegate: Rectangle {
@@ -204,9 +184,91 @@ Item {
         }
     }
 
+    ListView {
+        id: repositoryList
+        objectName: "repositoryList"
+        visible: !editor.isOpen && root.tab === ExtensionsPage.Repositories
+        anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Theme.lg; bottom: parent.bottom; leftMargin: Theme.lg; rightMargin: Theme.md }
+        clip: true
+        spacing: Theme.sm
+        boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: Scroller {}
+        model: root.extensions.repositories
+        footer: Item { width: 1; height: Theme.lg }
+        delegate: Rectangle {
+            id: repository
+            required property var modelData
+            width: repositoryList.width - Theme.md
+            height: 68
+            radius: Theme.radiusLarge
+            color: Theme.surface
+            border.color: modelData.error !== "" ? Theme.dangerOutline : Theme.outlineVariant
+            RowLayout {
+                anchors { fill: parent; leftMargin: Theme.md; rightMargin: Theme.md }
+                spacing: Theme.md
+                Icon { name: repository.modelData.isFile ? "description" : "link"; color: repository.modelData.error !== "" ? Theme.danger : Theme.accent }
+                Column {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        width: parent.width
+                        text: repository.modelData.title
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Text {
+                        width: parent.width
+                        text: repository.modelData.error !== "" ? repository.modelData.error
+                            : [qsTr("%1 plugins, %2 installed").arg(repository.modelData.count).arg(repository.modelData.installed),
+                               repository.modelData.unsupported > 0 ? qsTr("%1 more for manga, novels or Dart").arg(repository.modelData.unsupported) : ""]
+                              .filter(part => part !== "").join(" · ")
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font { family: Theme.body; pixelSize: 12 }
+                        color: repository.modelData.error !== "" ? Theme.danger : Theme.textMuted
+                    }
+                    Text {
+                        width: parent.width
+                        text: repository.modelData.name
+                        textFormat: Text.PlainText
+                        elide: Text.ElideMiddle
+                        font { family: Theme.mono; pixelSize: 11 }
+                        color: Theme.textMuted
+                    }
+                }
+                ActionButton {
+                    visible: repository.modelData.count > 0
+                    text: qsTr("Show Plugins")
+                    icon.name: "filter_list"
+                    onClicked: {
+                        root.extensions.repositoryFilter = repository.modelData.address;
+                        root.tab = ExtensionsPage.Plugins;
+                    }
+                }
+                SquareButton {
+                    danger: true
+                    label: qsTr("Remove %1").arg(repository.modelData.title)
+                    icon.name: "delete"
+                    onClicked: root.confirmDialog.ask(qsTr("Remove this repository?"),
+                                                      qsTr("Its plugins are no longer offered. Installed ones stay."),
+                                                      qsTr("Remove"), () => root.extensions.removeRepository(repository.modelData.address))
+                }
+            }
+        }
+    }
+
     EmptyHint {
         anchors.centerIn: parent
-        visible: !editor.isOpen && list.count === 0 && !root.extensions.refreshing
+        visible: !editor.isOpen && root.tab === ExtensionsPage.Repositories && repositoryList.count === 0
+        icon: "link"
+        title: qsTr("No repositories")
+        text: qsTr("Add the address of a Mangayomi anime index to find plugins. Only add those you trust.")
+    }
+    EmptyHint {
+        anchors.centerIn: parent
+        visible: !editor.isOpen && root.tab === ExtensionsPage.Plugins && list.count === 0 && !root.extensions.refreshing
         icon: "extension"
         title: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0 ? qsTr("No plugins yet") : qsTr("Nothing found")
         text: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0
@@ -218,8 +280,10 @@ Item {
         title: qsTr("Choose a list of extensions")
         nameFilters: [qsTr("Mangayomi extensions") + " (*.json)", qsTr("All files") + " (*)"]
         onAccepted: {
-            if (root.extensions.addRepository(selectedFile.toString()))
+            if (root.extensions.addRepository(selectedFile.toString())) {
                 addDialog.close();
+                root.tab = ExtensionsPage.Repositories;
+            }
         }
     }
     Panel {
@@ -236,8 +300,10 @@ Item {
         }
         function accept(): void {
             invalid = !root.extensions.addRepository(address.text);
-            if (!invalid)
+            if (!invalid) {
                 close();
+                root.tab = ExtensionsPage.Repositories;
+            }
         }
 
         SearchField {

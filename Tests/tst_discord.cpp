@@ -93,6 +93,7 @@ private slots:
         QTRY_COMPARE(discord->received.size(), 2); // The activity it kept.
         const QJsonObject activity = discord->received.at(1).second.value(u"args").toObject().value(u"activity").toObject();
         QCOMPARE(activity.value(u"type").toInt(), 3);
+        QCOMPARE(activity.value(u"status_display_type").toInt(), 2);
         QCOMPARE(activity.value(u"details").toString(), QStringLiteral("A ")); // At least two characters.
         QCOMPARE(activity.value(u"timestamps").toObject().value(u"end").toInteger(), 5000);
 
@@ -147,6 +148,12 @@ private slots:
         QTRY_COMPARE(presence.shown.size(), 2);
         QCOMPARE(presence.shown.constLast()->startMs, now - 8000);
 
+        QVERIFY(presence.shown.constLast()->asGame); // Also shown in voice channels.
+        controller.setAsGame(false);
+        QTRY_VERIFY_WITH_TIMEOUT(!presence.shown.constLast()->asGame, 10000);
+        controller.setAsGame(true);
+        QTRY_VERIFY_WITH_TIMEOUT(presence.shown.constLast()->asGame, 10000);
+        presence.shown.remove(2, presence.shown.size() - 2);
         controller.setHideTitles(true);
         QTRY_COMPARE(presence.shown.size(), 3);
         QCOMPARE(presence.shown.constLast()->details, QStringLiteral("Listening to music"));

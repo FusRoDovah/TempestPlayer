@@ -19,6 +19,7 @@
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "Controllers/WatchSyncController.h"
 
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -49,6 +50,13 @@ struct SeriesControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::SeriesController)
     QML_NAMED_ELEMENT(SeriesController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct WatchSyncControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::WatchSyncController)
+    QML_NAMED_ELEMENT(WatchSyncController)
     QML_UNCREATABLE("Provided by the application")
 };
 

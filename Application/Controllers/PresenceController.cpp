@@ -11,6 +11,7 @@ namespace {
 const QString kEnabledKey = QStringLiteral("discord.enabled");
 const QString kHideTitlesKey = QStringLiteral("discord.hideTitles");
 const QString kFindCoversKey = QStringLiteral("discord.findCovers");
+const QString kAsGameKey = QStringLiteral("discord.asGame");
 // Discord accepts about five changes in 20 seconds.
 constexpr qint64 kFewestMsBetween = 4'000;
 constexpr qint64 kToleranceMs = 2'000;
@@ -24,7 +25,8 @@ PresenceController::PresenceController(PlaybackController &player, IPresence &pr
       m_covers(covers),
       m_enabled(settings.value(kEnabledKey, false).toBool()),
       m_hideTitles(settings.value(kHideTitlesKey, false).toBool()),
-      m_findCovers(settings.value(kFindCoversKey, true).toBool())
+      m_findCovers(settings.value(kFindCoversKey, true).toBool()),
+      m_asGame(settings.value(kAsGameKey, true).toBool())
 {
     m_later.setSingleShot(true);
     QObject::connect(&m_later, &QTimer::timeout, this, &PresenceController::send);
@@ -68,6 +70,16 @@ void PresenceController::setFindCovers(bool find)
         return;
     m_findCovers = find;
     m_settings.setValue(kFindCoversKey, find);
+    emit settingsChanged();
+    update();
+}
+
+void PresenceController::setAsGame(bool asGame)
+{
+    if (asGame == m_asGame)
+        return;
+    m_asGame = asGame;
+    m_settings.setValue(kAsGameKey, asGame);
     emit settingsChanged();
     update();
 }
@@ -119,6 +131,7 @@ std::optional<PresenceActivity> PresenceController::activity() const
     const bool video = m_player.hasVideo();
     const bool paused = state == PlaybackState::Paused;
     PresenceActivity activity{.kind = video ? PresenceActivity::Kind::Watching : PresenceActivity::Kind::Listening};
+    activity.asGame = m_asGame;
     if (m_hideTitles) {
         activity.details = video ? tr("Watching a video") : tr("Listening to music");
         activity.state = paused ? tr("Paused") : QString();

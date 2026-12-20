@@ -39,9 +39,14 @@ void VideoProgressKeeper::follow()
     if (m_path.isEmpty()) {
         m_path = m_player.source().toLocalFile();
         m_savedMs = -1;
+        m_toldFinished = false;
     }
     m_positionMs = m_player.position();
     m_durationMs = m_player.duration();
+    if (!m_toldFinished && m_durationMs > 0 && double(m_positionMs) >= double(m_durationMs) * kFinishedAt) {
+        m_toldFinished = true;
+        emit finished(m_path);
+    }
     if (qAbs(m_positionMs - m_savedMs) >= kSaveEveryMs)
         save(false);
 }

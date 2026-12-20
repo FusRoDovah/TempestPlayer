@@ -5,9 +5,11 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QLocale>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUrlQuery>
 #include <QVersionNumber>
 
@@ -17,6 +19,7 @@ namespace tempest {
 namespace {
 
 const QString kRepositoriesKey = QStringLiteral("extensions.repositories");
+const QString kSubtitleKey = QStringLiteral("extensions.subtitles"); ///< The label chosen last, or "off".
 
 enum Role { TitleRole = Qt::UserRole, CoverRole };
 
@@ -192,13 +195,33 @@ QVariantList ExtensionController::repositories() const
     for (const QString &address : m_addresses) {
         const Repository repository = m_repositories.value(address);
         const QUrl url(address);
+        const QList<ExtensionInfo> &offered = repository.index.extensions;
         result.append(QVariantMap{{QStringLiteral("address"), address},
                                   {QStringLiteral("name"), url.isLocalFile() ? QDir::toNativeSeparators(url.toLocalFile()) : address},
+                                  {QStringLiteral("title"), repositoryTitle(url)},
                                   {QStringLiteral("isFile"), url.isLocalFile()},
                                   {QStringLiteral("error"), repository.error},
-                                  {QStringLiteral("unsupported"), repository.index.unsupported}});
+                                  {QStringLiteral("unsupported"), repository.index.unsupported},
+                                  {QStringLiteral("count"), offered.size()},
+                                  {QStringLiteral("installed"), std::ranges::count_if(offered, [this](const ExtensionInfo &extension) {
+                                       return m_installed.contains(extension.id);
+                                   })}});
     }
     return result;
+}
+
+QString ExtensionController::repositoryTitle(const QUrl &address)
+{
+    if (address.isLocalFile())
+        return QFileInfo(address.toLocalFile()).fileName();
+    // "Owner/project" for repositories on GitHub, which most are.
+    const QStringList parts = address.path().split(u'/', Qt::SkipEmptyParts);
+    if ((address.host() == u"raw.githubusercontent.com" || address.host() == u"github.com"
+         || address.host() == u"cdn.jsdelivr.net") && parts.size() >= 2) {
+        const qsizetype at = parts.first() == u"gh" && parts.size() >= 3 ? 1 : 0;
+        return parts.at(at) + u'/' + parts.at(at + 1).section(u'@', 0, 0);
+    }
+    return address.host() + (parts.size() > 1 ? u'/' + parts.first() : QString());
 }
 
 const ExtensionInfo *ExtensionController::listed(const QString &id) const
@@ -224,7 +247,14 @@ QVariantList ExtensionController::extensions() const
     }
     QList<ExtensionInfo> sorted = all.values();
     const QStringList words = m_searchText.split(u' ', Qt::SkipEmptyParts);
+    QSet<QString> fromRepository;
+    if (const auto repository = m_repositories.constFind(m_repositoryFilter); repository != m_repositories.cend()) {
+        for (const ExtensionInfo &extension : repository->index.extensions)
+            fromRepository.insert(extension.id);
+    }
     sorted.removeIf([&](const ExtensionInfo &extension) {
+        if (m_repositoryFilter == u"own" ? !extension.own : !m_repositoryFilter.isEmpty() && !fromRepository.contains(extension.id))
+            return true;
         const QString text = extension.name + u'\n' + extension.language + u'\n' + extension.website;
         return !std::ranges::all_of(words, [&](const QString &word) { return text.contains(word, Qt::CaseInsensitive); });
     });
@@ -251,6 +281,15 @@ QVariantList ExtensionController::extensions() const
         });
     }
     return result;
+}
+
+void ExtensionController::setRepositoryFilter(const QString &address)
+{
+    const QString filter = address == u"own" || m_addresses.contains(address) ? address : QString();
+    if (filter == m_repositoryFilter)
+        return;
+    m_repositoryFilter = filter;
+    emit catalogChanged();
 }
 
 void ExtensionController::setSearchText(const QString &text)
@@ -304,6 +343,8 @@ void ExtensionController::removeRepository(const QString &address)
     if (!m_addresses.removeOne(address))
         return;
     m_repositories.remove(address);
+    if (m_repositoryFilter == address)
+        m_repositoryFilter.clear();
     m_settings.setValue(kRepositoriesKey, QJsonArray::fromStringList(m_addresses));
     emit catalogChanged();
 }
@@ -640,8 +681,11 @@ void ExtensionController::openEpisode(int row)
         const auto readTracks = [this](const QJsonValue &list) {
             QList<StreamRequest::Track> tracks;
             for (const QJsonValue &entry : list.toArray()) {
-                if (const QUrl source = webAddress(textOf(entry[u"file"])); source.isValid())
-                    tracks.append({source, textOf(entry[u"label"])});
+                const QString file = textOf(entry[u"file"]);
+                if (const QUrl source = webAddress(file); source.isValid())
+                    tracks.append({.source = source, .label = textOf(entry[u"label"])});
+                else if (isSubtitleText(file))
+                    tracks.append({.source = {}, .label = textOf(entry[u"label"]), .text = withCueBreaks(file)});
             }
             return tracks;
         };
@@ -671,6 +715,21 @@ void ExtensionController::openEpisode(int row)
     });
 }
 
+QString ExtensionController::withCueBreaks(QString text)
+{
+    // Some sites leave out the empty lines between the entries of SRT
+    // subtitles, so the number of the next entry would show as text.
+    static const QRegularExpression missing(QStringLiteral(R"((?<=[^\n]\n)(\d+\n\d+:\d\d:\d\d[,.]\d+ +--> ))"));
+    return text.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(missing, QStringLiteral("\n\\1"));
+}
+
+bool ExtensionController::isSubtitleText(const QString &text)
+{
+    // Some extensions decode the subtitles themselves. Timings tell them from paths.
+    constexpr qsizetype kLargest = 16 * 1024 * 1024;
+    return text.size() <= kLargest && text.contains(QStringLiteral("-->"));
+}
+
 QUrl ExtensionController::webAddress(const QString &text) const
 {
     const QUrl url(text);
@@ -694,6 +753,7 @@ QVariantList ExtensionController::streams() const
 
 void ExtensionController::play(int stream)
 {
+    m_subtitleLabels.clear();
     if (stream < 0 || stream >= m_streams.size())
         return;
     StreamRequest request = m_streams.at(stream).request;
@@ -705,7 +765,41 @@ void ExtensionController::play(int stream)
         if (const EpisodeLabel other = readEpisodeLabel(episode.title); other.season == label.season)
             request.episode.last = std::max(request.episode.last, other.number);
     }
+    request.subtitle = preferredSubtitle(request.subtitles);
+    m_subtitleLabels.clear();
+    for (const StreamRequest::Track &track : std::as_const(request.subtitles))
+        m_subtitleLabels.append(track.label);
     emit playRequested(request);
+}
+
+int ExtensionController::preferredSubtitle(const QList<StreamRequest::Track> &tracks) const
+{
+    if (tracks.isEmpty())
+        return -1;
+    const QString chosen = m_settings.value(kSubtitleKey).toString();
+    if (chosen == u"off")
+        return -1;
+    const auto find = [&](const QString &name) {
+        const auto found = std::ranges::find_if(tracks, [&](const StreamRequest::Track &track) {
+            return !name.isEmpty() && track.label.startsWith(name, Qt::CaseInsensitive);
+        });
+        return found == tracks.cend() ? -1 : int(found - tracks.cbegin());
+    };
+    // The one chosen last time, then the language of Windows, then English.
+    const QLocale system = QLocale::system();
+    for (const QString &name : {chosen, QLocale::languageToString(system.language()), system.nativeLanguageName(), QStringLiteral("English")}) {
+        if (const int index = find(name); index >= 0)
+            return index;
+    }
+    return 0;
+}
+
+void ExtensionController::rememberSubtitle(const QString &label)
+{
+    // Only for streams of extensions, whose labels are known.
+    if (m_subtitleLabels.isEmpty() || (!label.isEmpty() && !m_subtitleLabels.contains(label)))
+        return;
+    m_settings.setValue(kSubtitleKey, label.isEmpty() ? QStringLiteral("off") : label);
 }
 
 // --- Settings of an extension ---

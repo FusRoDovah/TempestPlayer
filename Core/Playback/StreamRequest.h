@@ -19,8 +19,9 @@ struct StreamedEpisode {
 /// A stream that needs more than its address.
 struct StreamRequest {
     struct Track {
-        QUrl source;
+        QUrl source;    ///< Empty if the text is given.
         QString label;
+        QString text;   ///< Subtitles that a website sent as text, such as SRT or WebVTT.
         bool operator==(const Track &) const = default;
     };
 
@@ -29,6 +30,7 @@ struct StreamRequest {
     QMap<QString, QString> headers; ///< Some servers ask where a viewer comes from.
     QList<Track> subtitles;         ///< Kept in files of their own.
     QList<Track> audio;
+    int subtitle = -1; ///< The one shown from the start; -1 for none.
     StreamedEpisode episode = {};
     bool operator==(const StreamRequest &) const = default;
 };

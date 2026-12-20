@@ -16,6 +16,7 @@ Item {
     required property VideoController videos
     required property AnimeController anime
     required property AnimeSyncController animeSync
+    required property WatchSyncController watchSync
     required property StreamController streams
     required property ChapterController chapters
     required property PictureController picture
@@ -310,6 +311,7 @@ Item {
         lyrics: root.lyrics
         anime: root.anime
         animeSync: root.animeSync
+        watchSync: root.watchSync
         onAddFolderRequested: folderDialog.open()
         onShortcutsRequested: shortcutsDialog.open()
     }
