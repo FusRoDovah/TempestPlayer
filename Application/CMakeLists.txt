@@ -19,6 +19,8 @@ tempest_add_layer(tempest_application
     Controllers/PlaylistController.h
     Controllers/PresenceController.cpp
     Controllers/PresenceController.h
+    Controllers/SeriesController.cpp
+    Controllers/SeriesController.h
     Controllers/StreamController.cpp
     Controllers/StreamController.h
     Controllers/TagController.cpp
@@ -31,6 +33,8 @@ tempest_add_layer(tempest_application
     Models/LibraryModels.h
     Models/PlayQueue.cpp
     Models/PlayQueue.h
+    Models/VideoSeries.cpp
+    Models/VideoSeries.h
     Controllers/ArtistController.cpp
     Controllers/ArtistController.h
     Controllers/StatsController.cpp

@@ -44,6 +44,7 @@ qt_add_qml_module(tempest_presentation
         SearchField.qml
         SeekBar.qml
         SelectBox.qml
+        SeriesPage.qml
         SettingsPage.qml
         Shell.qml
         Shortcuts.qml
@@ -64,6 +65,7 @@ qt_add_qml_module(tempest_presentation
         UrlPage.qml
         ValueSlider.qml
         VideoCard.qml
+        VideoGrid.qml
         VideoMenu.qml
         VideoPage.qml
         VideoRow.qml

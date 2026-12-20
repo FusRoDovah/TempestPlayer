@@ -1,22 +1,28 @@
 import QtQuick
 import QtQuick.Templates as T
 
-// A started video on the home page.
+// A video or series as a card with its picture.
 T.AbstractButton {
     id: root
     focusPolicy: Qt.TabFocus
 
     required property string title
-    required property string folderName
-    required property string details
-    required property real durationMs
-    required property real positionMs
+    property string subtitle
+    property string badge         ///< In the corner of the picture.
+    property real progress: 0     ///< From 0 to 1; 0 shows no bar.
+    property bool finished: false
     property alias artwork: picture.source
+    property alias placeholder: picture.placeholder
+    signal menuRequested(point position)
 
     padding: Theme.md
     implicitHeight: picture.height + labels.height + Theme.md + 2 * padding
-    Accessible.name: qsTr("Resume %1").arg(title)
+    Accessible.name: [title, subtitle, badge, finished ? qsTr("Watched") : ""].filter(part => part !== "").join(", ")
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: point => root.menuRequested(root.mapToItem(null, point.position))
+    }
 
     background: Rectangle {
         radius: Theme.radiusLarge
@@ -31,22 +37,32 @@ T.AbstractButton {
             height: Math.round(width * 9 / 16)
             placeholder: "movie"
             Rectangle {
+                visible: root.badge !== ""
                 anchors { right: parent.right; top: parent.top; margins: Theme.sm }
-                width: time.width + 2 * Theme.sm
+                width: badgeText.width + 2 * Theme.sm
                 height: 20
                 radius: 4
                 color: "#D9192122"
                 Text {
-                    id: time
+                    id: badgeText
                     anchors.centerIn: parent
-                    text: Theme.formatTime(root.positionMs) + " / " + Theme.formatTime(root.durationMs)
+                    text: root.badge
                     font { family: Theme.mono; pixelSize: 11 }
                     color: Theme.text
                 }
             }
+            Rectangle {
+                visible: root.finished
+                anchors { left: parent.left; top: parent.top; margins: Theme.sm }
+                width: 24; height: 24
+                radius: 12
+                color: "#D9192122"
+                Icon { anchors.centerIn: parent; name: "check_circle"; size: 18; color: Theme.success }
+            }
             ProgressLine {
+                visible: root.progress > 0
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.sm }
-                value: root.positionMs / Math.max(1, root.durationMs)
+                value: root.progress
             }
         }
         Column {
@@ -56,13 +72,15 @@ T.AbstractButton {
             Text {
                 width: parent.width
                 text: root.title
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
                 color: Theme.text
             }
             Text {
                 width: parent.width
-                text: [root.folderName, root.details].filter(part => part !== "").join(" · ")
+                text: root.subtitle
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font { family: Theme.body; pixelSize: 12 }
                 color: Theme.textMuted

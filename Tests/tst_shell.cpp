@@ -175,6 +175,31 @@ private slots:
         history.reload();
         visitAll();
 
+        // Films and series, and Escape leads back from a series.
+        services.runner.write(&videos, [&](IStore &store) {
+            for (const auto *name : {"Show S01E01.mkv", "Show S02E01.mkv", "Metropolis (1927).mkv", "Clip.mkv"}) {
+                const QString path = services.dir.filePath(QLatin1String(name));
+                store.library().saveVideo({path, 1, 1}, name, QLatin1String(name), {.durationMs = 1000, .width = 0, .height = 0, .codec = {}, .picture = {}}, {}, {});
+                if (path.endsWith(QStringLiteral("S01E01.mkv")))
+                    store.user().saveVideoPosition(path, 500, false);
+            }
+            return true;
+        }, [&](bool) { videos.reload(); });
+        QTRY_COMPARE(videos.seriesTotal(), 1);
+        visitAll();
+        shell->setProperty("page", QStringLiteral("videos"));
+        for (const auto view : {VideoController::Films, VideoController::Others, VideoController::Folders, VideoController::Series}) {
+            videos.setView(view);
+            QTest::qWait(50);
+        }
+        // The first card.
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {340, 200});
+        QVERIFY(videos.opened()->isOpen());
+        QTest::qWait(100);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QVERIFY(!videos.opened()->isOpen());
+        QCOMPARE(shell->property("page").toString(), QStringLiteral("videos"));
+
         // An extension's list, one of its titles, and its settings.
         QVERIFY(extensions.addRepository(repository.toString()));
         shell->setProperty("page", QStringLiteral("extensions"));

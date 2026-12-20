@@ -336,7 +336,9 @@ These are created in the phase that needs them, so they can still change.
 
 -- 003: when a video was watched to its end (Phase 5)
 
--- 004: series and anime (Phases 8 and 9)
+-- Later: series and anime (Phase 9). Until then series are put together from
+-- file and folder names whenever the library is read; see Core/Library/VideoName.h.
+-- Tables are needed once episodes get details from a service such as AniList.
 CREATE TABLE series (
   id TEXT PRIMARY KEY REFERENCES entities(id) ON DELETE CASCADE,
   series_type TEXT NOT NULL CHECK (series_type IN ('tv','anime')),
@@ -400,7 +402,7 @@ The 14 Stitch screens are HTML, so they are a visual reference to rebuild in QML
 | Music library | 3 |
 | Settings | 3 onward; a section appears when its feature exists |
 | Now playing, queue, playlists and favorites, history, home | 4 |
-| Video library | 5 (basic), 8 (full) |
+| Video library | 5 (basic), 8; films and series were built in December 2026 |
 | Open URL | 7 |
 | Anime detail | 9 |
 | Plugin list, including repositories and `.tplug` install | 9 |

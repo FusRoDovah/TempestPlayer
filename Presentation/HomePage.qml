@@ -107,6 +107,13 @@ Item {
                         required property int index
                         required property url source
                         required property string artworkKey
+                        required property string folderName
+                        required property string details
+                        required property real durationMs
+                        required property real positionMs
+                        subtitle: [folderName, details].filter(part => part !== "").join(" · ")
+                        badge: Theme.formatTime(positionMs) + " / " + Theme.formatTime(durationMs)
+                        progress: positionMs / Math.max(1, durationMs)
                         // One full row.
                         visible: index < startedGrid.columns
                         width: (startedGrid.width - (startedGrid.columns - 1) * startedGrid.spacing) / startedGrid.columns

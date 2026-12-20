@@ -13,7 +13,8 @@ T.Popup {
     property bool watched: false
 
     /// Opens at a position in the window.
-    function openFor(row: VideoRow, position: point): void {
+    /// The item has the properties of a VideoRow.
+    function openFor(row: var, position: point): void {
         videoId = row.videoId;
         title = row.title;
         source = row.source;

@@ -103,6 +103,8 @@ Item {
                 root.page = root.pageBeforeNowPlaying;
             else if (root.page === "artist")
                 root.leaveArtist();
+            else if (root.page === "videos")
+                root.videos.opened.close();
             else if (root.page === "catalog")
                 root.extensions.closeItem();
         }

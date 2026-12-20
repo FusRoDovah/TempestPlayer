@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Models/LibraryModels.h"
+#include "Controllers/SeriesController.h"
+#include "Models/VideoSeries.h"
 
 #include <QObject>
 #include <QTimer>
@@ -10,38 +11,42 @@ namespace tempest {
 
 class StoreRunner;
 
-class VideoListModel final : public LibraryListModel<VideoItem> {
-public:
-    using LibraryListModel::LibraryListModel;
-    QVariant data(const QModelIndex &index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
-};
-
-/// The video library: folders with their videos, and how far each was watched.
+/// The video library: films, series and folders with their videos, and how
+/// far each was watched.
 class VideoController : public QObject {
     Q_OBJECT
+    Q_PROPERTY(View view READ view WRITE setView NOTIFY filterChanged)
     Q_PROPERTY(Filter filter READ filter WRITE setFilter NOTIFY filterChanged)
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY filterChanged)
     /// Grouped by folder and sorted the way people count: 2 before 10.
+    /// Holds the videos of the view; episodes are only in the Folders view.
     Q_PROPERTY(QAbstractItemModel *videos READ videos CONSTANT)
+    /// The series that match the filter and the search.
+    Q_PROPERTY(QAbstractItemModel *series READ series CONSTANT)
+    Q_PROPERTY(tempest::SeriesController *opened READ opened CONSTANT)
     /// Videos that were started but not finished, the latest first.
     Q_PROPERTY(QAbstractItemModel *unfinished READ unfinished CONSTANT)
     /// Regardless of the filter.
     Q_PROPERTY(int total READ total NOTIFY changed)
+    Q_PROPERTY(int seriesTotal READ seriesTotal NOTIFY changed)
+    Q_PROPERTY(int filmTotal READ filmTotal NOTIFY changed)
     /// What happens when a video of the library ends.
     Q_PROPERTY(Repeat repeat READ repeat WRITE setRepeat NOTIFY repeatChanged)
     /// The video that starts after the countdown, or empty.
     Q_PROPERTY(QString upNext READ upNext NOTIFY upNextChanged)
     Q_PROPERTY(int countdown READ countdown NOTIFY upNextChanged)
-    /// Whether the playing video has a neighbour in its folder.
+    /// Whether the playing video has a neighbour in its series or folder.
     Q_PROPERTY(bool hasNext READ hasNext NOTIFY currentChanged)
     Q_PROPERTY(bool hasPrevious READ hasPrevious NOTIFY currentChanged)
 
 public:
+    /// Others are neither films nor episodes.
+    enum View { Folders, Series, Films, Others };
+    Q_ENUM(View)
     enum Filter { All, InProgress, Unwatched, Watched };
     Q_ENUM(Filter)
-    /// After a video, the next of its folder follows. Off: stop after the
-    /// last. Folder: start the folder again. One: play the video again.
+    /// After a video, the next of its series or folder follows. Off: stop
+    /// after the last. Folder: start again. One: play the video again.
     enum Repeat { RepeatOff, RepeatFolder, RepeatOne };
     Q_ENUM(Repeat)
     static constexpr int kCountdownSeconds = 5;
@@ -49,12 +54,19 @@ public:
     /// The runner must outlive the controller.
     explicit VideoController(StoreRunner &runner, QObject *parent = nullptr);
 
+    View view() const { return m_view; }
     Filter filter() const { return m_filter; }
     QString searchText() const { return m_searchText; }
     QAbstractItemModel *videos() { return &m_videos; }
+    QAbstractItemModel *series() { return &m_seriesModel; }
+    SeriesController *opened() { return &m_opened; }
     QAbstractItemModel *unfinished() { return &m_unfinished; }
     int total() const { return static_cast<int>(m_all.size()); }
 
+    int seriesTotal() const { return static_cast<int>(m_series.size()); }
+    int filmTotal() const { return m_filmTotal; }
+
+    void setView(View view);
     void setFilter(Filter filter);
     Repeat repeat() const { return m_repeat; }
     void setRepeat(Repeat repeat);
@@ -73,11 +85,13 @@ public:
     /// Number of listed videos in a folder.
     Q_INVOKABLE int countIn(const QString &folder) const;
 
+    Q_INVOKABLE void openSeries(const QString &seriesId);
+
     /// Plays a file and continues where it was left, if it is a known video.
     Q_INVOKABLE void open(const QUrl &file, const QString &title = {});
     Q_INVOKABLE void startOver(const QUrl &file, const QString &title) { emit openRequested(file, 0, title); }
     Q_INVOKABLE void setWatched(const QString &videoId, bool watched);
-    /// The next or previous video of the folder; with Folder repeat around.
+    /// The next or previous of the series or folder; with Folder repeat around.
     Q_INVOKABLE void playNext();
     Q_INVOKABLE void playPrevious();
     Q_INVOKABLE void cancelUpNext();
@@ -94,13 +108,22 @@ signals:
 
 private:
     void applyFilter();
+    bool matches(const VideoItem &video, const QStringList &words) const;
+    void markWatched(const QStringList &videoIds, bool watched);
+    /// The videos to play in a row with this one, itself included.
+    QList<VideoItem> siblingsOf(const VideoItem &video) const;
     std::optional<VideoItem> neighbour(int step) const;
     void setUpNext(std::optional<VideoItem> video);
 
     StoreRunner &m_runner;
+    View m_view = Folders;
     Filter m_filter = All;
     QString m_searchText;
     QList<VideoItem> m_all;
+    QList<SeriesItem> m_series;
+    int m_filmTotal = 0;
+    SeriesListModel m_seriesModel;
+    SeriesController m_opened;
     VideoListModel m_videos;
     VideoListModel m_unfinished;
     int m_openRequest = 0;

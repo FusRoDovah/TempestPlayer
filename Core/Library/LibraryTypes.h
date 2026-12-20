@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Library/VideoName.h"
+
 #include <QByteArray>
 #include <QList>
 #include <QString>
@@ -113,6 +115,7 @@ struct VideoItem {
     qint64 positionMs = 0;   ///< Where to continue; 0 for the beginning.
     qint64 lastWatchedMs = 0; ///< When; 0 if never.
     bool watched = false;    ///< Was played to its end at least once.
+    VideoName name;          ///< What the file and folder names say.
 };
 
 struct LibraryFilter {

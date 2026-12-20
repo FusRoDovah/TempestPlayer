@@ -35,6 +35,16 @@ To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`. Use `--data-fol
 
 `tools\package.ps1` puts a `RelWithDebInfo` build and everything it needs into `dist\TempestPlayer`. With `-Zip` it also writes the ZIP for a release.
 
+## Films and series
+
+The *Videos* page sorts your videos by what their names say. Nothing is looked up online, and no file is changed.
+
+- **Series:** `Show S01E02 - Title.mkv`, `Show 1x02.mkv`, `[Group] Show - 02.mkv` or `Show/Season 1/02 - Title.mkv`. A folder named `Specials` holds the specials.
+- **Films:** `Metropolis (1927).mkv`, or a video in a folder named `Films` or `Movies`.
+- Everything else is under *Other*, and *Folders* always lists all videos.
+
+When an episode ends, the next one follows, also across seasons.
+
 ## Plugins
 
 TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). On the *Plugins* page, add the address of a repository (its anime index, a `.json` file) and install what you need. The *Catalog* page then shows the films and series of an installed extension.

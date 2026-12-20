@@ -52,7 +52,7 @@ Item {
         border.color: Theme.outlineVariant
     }
 
-    // After a video: the next of its folder, after a short countdown.
+    // After a video: the next of its series or folder, after a short countdown.
     Rectangle {
         z: 2
         visible: root.videos.upNext !== ""
@@ -253,7 +253,7 @@ Item {
                     IconButton {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !root.embedded
-                        label: active ? qsTr("Looping the folder") : qsTr("Loop the folder")
+                        label: active ? qsTr("Looping the series or folder") : qsTr("Loop the series or folder")
                         icon.name: "repeat"
                         iconSize: 20
                         active: root.videos.repeat === VideoController.RepeatFolder

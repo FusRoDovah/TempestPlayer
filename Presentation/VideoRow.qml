@@ -16,6 +16,7 @@ T.AbstractButton {
     required property real positionMs
     required property bool watched
     property url artwork
+    property string label: title ///< What the row shows as the title.
     readonly property bool started: positionMs > 0
     signal menuRequested(point position)
 
@@ -23,7 +24,7 @@ T.AbstractButton {
     padding: Theme.sm
     leftPadding: Theme.md
     rightPadding: Theme.md
-    Accessible.name: title + ", " + state.text
+    Accessible.name: label + ", " + state.text
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     TapHandler {
         acceptedButtons: Qt.RightButton
@@ -56,7 +57,8 @@ T.AbstractButton {
                 spacing: 2
                 Text {
                     width: parent.width
-                    text: root.title
+                    text: root.label
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font { family: Theme.headline; pixelSize: 15; variableAxes: ({ "wght": 600 }) }
                     color: Theme.text

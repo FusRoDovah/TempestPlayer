@@ -467,6 +467,95 @@ private slots:
         QCOMPARE(player.position(), 0);
     }
 
+    void groupsSeriesAndFilms()
+    {
+        const QStringList files{
+            QStringLiteral("Show/Season 1/Show S01E01 - Begin.mkv"), QStringLiteral("Show/Season 1/Show S01E02.mkv"),
+            QStringLiteral("Show/Season 1/Show S01E02 720p.mkv"),    QStringLiteral("Show/Season 2/Show S02E01.mkv"),
+            QStringLiteral("Show/Specials/Show S00E01.mkv"),         QStringLiteral("Films/Metropolis (1927).mkv"),
+            QStringLiteral("Clip.mkv"),
+        };
+        {
+            SqliteStore store(database());
+            for (const QString &file : files) {
+                const QString path = m_dir->filePath(file);
+                store.library().saveVideo({path, 1, 1}, path.toUtf8(), file, {.durationMs = 100'000, .width = 0, .height = 0, .codec = {}, .picture = {}}, {}, {});
+            }
+        }
+        StoreRunner runner(opener());
+        VideoController videos(runner);
+        const auto open = [&](const QString &file) { videos.setCurrent(QUrl::fromLocalFile(m_dir->filePath(file))); };
+        const auto played = [spy = std::make_shared<QSignalSpy>(&videos, &VideoController::openRequested)] {
+            return spy->wait(2000) ? spy->constLast().at(2).toString() : QString();
+        };
+        QTRY_COMPARE(videos.total(), 7);
+        QCOMPARE(videos.seriesTotal(), 1);
+        QCOMPARE(videos.filmTotal(), 1);
+        videos.setView(VideoController::Films);
+        QCOMPARE(names(videos.videos()), QStringLiteral("Metropolis (1927)"));
+        videos.setView(VideoController::Others);
+        QCOMPARE(names(videos.videos()), QStringLiteral("Clip.mkv"));
+        videos.setView(VideoController::Series);
+        QCOMPARE(names(videos.series()), QStringLiteral("Show"));
+        videos.setSearchText(QStringLiteral("begin"));
+        QCOMPARE(videos.series()->rowCount(), 1);
+        videos.setSearchText(QStringLiteral("metropolis"));
+        QCOMPARE(videos.series()->rowCount(), 0);
+        videos.setSearchText({});
+
+        SeriesController &series = *videos.opened();
+        QVERIFY(!series.isOpen());
+        videos.openSeries(videos.series()->index(0, 0).data(Qt::UserRole).toString());
+        QVERIFY(series.isOpen());
+        QCOMPARE(series.seasons(), (QList<int>{1, 2, 0}));
+        QCOMPARE(series.season(), 1);
+        QCOMPARE(series.episodes()->rowCount(), 3);
+        QCOMPARE(series.nextLabel(), QStringLiteral("S1 E1"));
+        series.playNext();
+        QCOMPARE(played(), QStringLiteral("Show S1 E1 · Begin"));
+
+        // A series plays on across its seasons, with each episode only once.
+        open(files.at(0));
+        QVERIFY(!videos.hasPrevious());
+        videos.playNext();
+        QCOMPARE(played(), QStringLiteral("Show S1 E2"));
+        for (const int file : {1, 2}) {
+            open(files.at(file));
+            videos.playNext();
+            QCOMPARE(played(), QStringLiteral("Show S2 E1"));
+            videos.playPrevious();
+            QCOMPARE(played(), QStringLiteral("Show S1 E1 · Begin"));
+        }
+        open(files.at(4));
+        QVERIFY(!videos.hasNext());
+        open(files.at(5));
+        QVERIFY(!videos.hasNext());
+
+        // After a watched season comes the next one.
+        QVERIFY(!series.seasonWatched());
+        series.setSeasonWatched(true);
+        QTRY_VERIFY(series.seasonWatched());
+        QCOMPARE(series.watchedCount(), 3);
+        QCOMPARE(series.season(), 1);
+        QCOMPARE(series.nextLabel(), QStringLiteral("S2 E1"));
+        videos.setFilter(VideoController::InProgress);
+        QCOMPARE(videos.series()->rowCount(), 1);
+        videos.setFilter(VideoController::Watched);
+        QCOMPARE(videos.series()->rowCount(), 0);
+        for (const int season : {2, 0}) {
+            series.setSeason(season);
+            series.setSeasonWatched(true);
+            QTRY_VERIFY(series.seasonWatched());
+        }
+        QCOMPARE(videos.series()->rowCount(), 1);
+        series.setSeasonWatched(false);
+        QTRY_VERIFY(!series.seasonWatched());
+        QCOMPARE(series.nextLabel(), QStringLiteral("S0 E1"));
+        series.close();
+        QVERIFY(!series.isOpen());
+        QCOMPARE(series.episodes()->rowCount(), 0);
+    }
+
     void restoresTheQueue()
     {
         const QStringList ids = addTracks(QStringLiteral("abc"));

@@ -12,72 +12,22 @@ namespace {
 
 constexpr int kUnfinishedLimit = 12;
 
-enum Role {
-    IdRole = Qt::UserRole,
-    TitleRole,
-    FolderRole,
-    FolderNameRole,
-    SourceRole,
-    DetailsRole,
-    ArtworkKeyRole,
-    DurationRole,
-    PositionRole,
-    WatchedRole,
-};
-
-QString folderOf(const VideoItem &video)
-{
-    return video.path.section(u'/', 0, -2);
-}
-
-void sortForPeople(QList<VideoItem> &videos)
+/// Sorts texts the way people count: 2 before 10.
+auto peopleLess()
 {
     QCollator collator;
     collator.setNumericMode(true);
     collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::ranges::stable_sort(videos, [&](const VideoItem &a, const VideoItem &b) {
-        const int folders = collator.compare(folderOf(a), folderOf(b));
-        return folders != 0 ? folders < 0 : collator.compare(a.title, b.title) < 0;
-    });
+    return [collator](const QString &a, const QString &b) { return collator.compare(a, b) < 0; };
+}
+
+void sortForPeople(QList<VideoItem> &videos)
+{
+    std::ranges::stable_sort(videos, peopleLess(), &VideoItem::title);
+    std::ranges::stable_sort(videos, peopleLess(), folderOf);
 }
 
 } // namespace
-
-QVariant VideoListModel::data(const QModelIndex &index, int role) const
-{
-    if (!checkIndex(index, CheckIndexOption::IndexIsValid))
-        return {};
-    const VideoItem &video = m_items.at(index.row());
-    switch (role) {
-    case IdRole: return video.id;
-    case TitleRole: return video.title;
-    case FolderRole: return folderOf(video);
-    case FolderNameRole: return folderOf(video).section(u'/', -1);
-    case SourceRole: return QUrl::fromLocalFile(video.path);
-    case DetailsRole: return videoQualityText(video.width, video.height, video.codec);
-    case ArtworkKeyRole: return video.artworkKey;
-    case DurationRole: return video.durationMs;
-    case PositionRole: return video.positionMs;
-    case WatchedRole: return video.watched;
-    }
-    return {};
-}
-
-QHash<int, QByteArray> VideoListModel::roleNames() const
-{
-    return {
-        {IdRole, "videoId"},
-        {TitleRole, "title"},
-        {FolderRole, "folder"},
-        {FolderNameRole, "folderName"},
-        {SourceRole, "source"},
-        {DetailsRole, "details"},
-        {ArtworkKeyRole, "artworkKey"},
-        {DurationRole, "durationMs"},
-        {PositionRole, "positionMs"},
-        {WatchedRole, "watched"},
-    };
-}
 
 VideoController::VideoController(StoreRunner &runner, QObject *parent) : QObject(parent), m_runner(runner)
 {
@@ -88,7 +38,19 @@ VideoController::VideoController(StoreRunner &runner, QObject *parent) : QObject
         else
             playNext();
     });
+    connect(&m_opened, &SeriesController::playRequested, this,
+            [this](const VideoItem &episode) { open(QUrl::fromLocalFile(episode.path), episode.title); });
+    connect(&m_opened, &SeriesController::watchedRequested, this, &VideoController::markWatched);
     reload();
+}
+
+void VideoController::setView(View view)
+{
+    if (view == m_view)
+        return;
+    m_view = view;
+    emit filterChanged();
+    applyFilter();
 }
 
 void VideoController::setFilter(Filter filter)
@@ -109,17 +71,33 @@ void VideoController::setSearchText(const QString &text)
     applyFilter();
 }
 
+void VideoController::openSeries(const QString &seriesId)
+{
+    const auto series = std::ranges::find(m_series, seriesId, &SeriesItem::id);
+    if (series != m_series.cend())
+        m_opened.show(*series);
+}
+
 void VideoController::reload()
 {
     m_runner.query(
         this,
         [](IStore &store) {
             QList<VideoItem> videos = store.library().videos();
+            for (VideoItem &video : videos) {
+                video.name = readVideoName(video.path);
+                if (video.name.kind != VideoName::Kind::Other)
+                    video.title = video.name.label();
+            }
             sortForPeople(videos);
             return videos;
         },
         [this](const QList<VideoItem> &videos) {
             m_all = videos;
+            m_series = seriesOf(videos);
+            m_filmTotal = static_cast<int>(std::ranges::count(videos, VideoName::Kind::Film,
+                                                              [](const VideoItem &video) { return video.name.kind; }));
+            m_opened.refresh(m_series);
             QList<VideoItem> unfinished = videos;
             unfinished.removeIf([](const VideoItem &video) { return video.positionMs == 0; });
             std::ranges::stable_sort(unfinished, std::ranges::greater(), &VideoItem::lastWatchedMs);
@@ -129,19 +107,39 @@ void VideoController::reload()
         });
 }
 
+bool VideoController::matches(const VideoItem &video, const QStringList &words) const
+{
+    // The file name too, because it can say more than the title.
+    const QString path = video.path.section(u'/', -2);
+    const QString text = (video.title + u'\n' + path.left(path.lastIndexOf(u'.'))).normalized(QString::NormalizationForm_KC);
+    return std::ranges::all_of(words, [&](const QString &word) { return text.contains(word, Qt::CaseInsensitive); });
+}
+
 void VideoController::applyFilter()
 {
     const QStringList words = m_searchText.normalized(QString::NormalizationForm_KC).split(u' ', Qt::SkipEmptyParts);
     QList<VideoItem> videos = m_all;
     videos.removeIf([&](const VideoItem &video) {
+        if ((m_view == Films && video.name.kind != VideoName::Kind::Film)
+            || (m_view == Others && video.name.kind != VideoName::Kind::Other) || m_view == Series)
+            return true;
         if ((m_filter == InProgress && video.positionMs == 0) || (m_filter == Watched && !video.watched)
             || (m_filter == Unwatched && (video.watched || video.positionMs > 0)))
             return true;
-        const QString text =
-            (video.title + u'\n' + folderOf(video).section(u'/', -1)).normalized(QString::NormalizationForm_KC);
-        return !std::ranges::all_of(words, [&](const QString &word) { return text.contains(word, Qt::CaseInsensitive); });
+        return !matches(video, words);
     });
+    if (m_view == Films)
+        std::ranges::stable_sort(videos, peopleLess(), &VideoItem::title);
     m_videos.setItems(videos);
+
+    QList<SeriesItem> series = m_series;
+    series.removeIf([&](const SeriesItem &item) {
+        if ((m_filter == InProgress && (!item.isStarted() || item.isFinished())) || (m_filter == Watched && !item.isFinished())
+            || (m_filter == Unwatched && item.isStarted()))
+            return true;
+        return std::ranges::none_of(item.episodes, [&](const VideoItem &video) { return matches(video, words); });
+    });
+    m_seriesModel.setItems(series);
 }
 
 int VideoController::countIn(const QString &folder) const
@@ -190,21 +188,35 @@ void VideoController::setCurrent(const QUrl &source)
     emit currentChanged();
 }
 
+QList<VideoItem> VideoController::siblingsOf(const VideoItem &video) const
+{
+    if (video.name.isEpisode()) {
+        const auto series = std::ranges::find(m_series, videoTitleKey(video.name.title), &SeriesItem::id);
+        if (series != m_series.cend() && series->episodes.size() > 1) {
+            // Not the same episode again in another quality.
+            QList<VideoItem> episodes;
+            for (const VideoItem &episode : series->episodes) {
+                const auto isSame = [&](const VideoItem &other) {
+                    return other.name.season == episode.name.season && other.name.episode == episode.name.episode;
+                };
+                if (episode.path == video.path || (!isSame(video) && std::ranges::none_of(episodes, isSame)))
+                    episodes.append(episode);
+            }
+            return episodes;
+        }
+    }
+    QList<VideoItem> siblings = m_all;
+    siblings.removeIf([folder = folderOf(video)](const VideoItem &other) { return folderOf(other) != folder; });
+    return siblings;
+}
+
 std::optional<VideoItem> VideoController::neighbour(int step) const
 {
     const auto current = std::ranges::find(m_all, m_currentPath, &VideoItem::path);
     if (m_currentPath.isEmpty() || current == m_all.cend())
         return std::nullopt;
-    const QString folder = folderOf(*current);
-    QList<VideoItem> siblings;
-    qsizetype index = 0;
-    for (const VideoItem &video : m_all) {
-        if (folderOf(video) != folder)
-            continue;
-        if (video.path == m_currentPath)
-            index = siblings.size();
-        siblings.append(video);
-    }
+    const QList<VideoItem> siblings = siblingsOf(*current);
+    const qsizetype index = std::ranges::find(siblings, m_currentPath, &VideoItem::path) - siblings.cbegin();
     qsizetype next = index + step;
     if (next < 0 || next >= siblings.size()) {
         if (m_repeat != RepeatFolder || siblings.size() < 2)
@@ -260,10 +272,16 @@ void VideoController::cancelUpNext()
 
 void VideoController::setWatched(const QString &videoId, bool watched)
 {
+    markWatched({videoId}, watched);
+}
+
+void VideoController::markWatched(const QStringList &videoIds, bool watched)
+{
     m_runner.write(
         this,
-        [videoId, watched](IStore &store) {
-            store.user().setWatched(videoId, watched);
+        [videoIds, watched](IStore &store) {
+            for (const QString &videoId : videoIds)
+                store.user().setWatched(videoId, watched);
             return true;
         },
         [this](bool) { reload(); });
