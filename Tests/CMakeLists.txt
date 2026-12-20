@@ -55,7 +55,7 @@ tempest_add_test(tst_trackcontroller
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_settings
 )
-tempest_add_test(tst_videofile LIBRARIES tempest_backend_mpv)
+tempest_add_test(tst_videofile LIBRARIES tempest_backend_mpv Qt6::Gui)
 tempest_deploy_mpv(tst_videofile)
 target_compile_definitions(tst_videofile PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 tempest_add_test(tst_youtube LIBRARIES tempest_backend_youtube Qt6::Network)

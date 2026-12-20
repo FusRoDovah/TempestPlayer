@@ -7,6 +7,7 @@ QtObject {
     required property PlaybackController player
     required property TrackController tracks
     required property ChapterController chapters
+    required property PictureController picture
     required property bool onVideo
     signal pageRequested(string page)
     signal searchRequested()
@@ -86,6 +87,11 @@ QtObject {
                 { keys: "A", text: qsTr("Next audio track (video)"), key: Qt.Key_A, videoOnly: true, run: () => noticeShown(qsTr("Audio: %1").arg(tracks.nextAudioTrack())) },
                 { keys: "G / H", text: qsTr("Subtitles earlier or later"), key: Qt.Key_G, videoOnly: true, repeats: true, run: () => moveSubtitles(-50) },
                 { hidden: true, key: Qt.Key_H, videoOnly: true, repeats: true, run: () => moveSubtitles(50) },
+                { keys: ", / .", text: qsTr("Previous or next picture (video)"), key: Qt.Key_Comma, videoOnly: true, repeats: true, run: () => picture.step(false) },
+                { hidden: true, key: Qt.Key_Period, videoOnly: true, repeats: true, run: () => picture.step(true) },
+                { keys: "P", text: qsTr("Save the picture (video)"), key: Qt.Key_P, videoOnly: true, run: () => picture.takeScreenshot() },
+                { keys: "X", text: qsTr("Next aspect ratio (video)"), key: Qt.Key_X, videoOnly: true, run: () => noticeShown(qsTr("Aspect ratio: %1").arg(picture.nextAspect())) },
+                { keys: "Z", text: qsTr("Next crop (video)"), key: Qt.Key_Z, videoOnly: true, run: () => noticeShown(qsTr("Crop: %1").arg(picture.nextCrop())) },
                 { keys: "F1", text: qsTr("Show this list"), key: Qt.Key_F1, run: () => helpRequested() }
             ]
         }

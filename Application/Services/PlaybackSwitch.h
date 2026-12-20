@@ -34,6 +34,10 @@ public:
     QList<AudioDevice> audioDevices() const override { return m_main.audioDevices(); }
     void setAudioDevice(const QString &id) override { m_main.setAudioDevice(id); }
 
+    void stepFrame(bool forward) override { m_active->stepFrame(forward); }
+    void setPictureShape(const PictureShape &shape) override { m_main.setPictureShape(shape); }
+    void takeScreenshot(const QString &path, bool withSubtitles) override { m_active->takeScreenshot(path, withSubtitles); }
+
     PlaybackState state() const override { return m_active->state(); }
     qint64 positionMs() const override { return m_active->positionMs(); }
     qint64 durationMs() const override { return m_active->durationMs(); }

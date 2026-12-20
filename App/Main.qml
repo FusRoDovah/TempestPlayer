@@ -16,6 +16,7 @@ Window {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property PictureController picture
     required property LyricsController lyrics
     required property ExtensionController extensions
     required property PresenceController presence
@@ -47,6 +48,7 @@ Window {
         videos: window.videos
         streams: window.streams
         chapters: window.chapters
+        picture: window.picture
         lyrics: window.lyrics
         extensions: window.extensions
         presence: window.presence

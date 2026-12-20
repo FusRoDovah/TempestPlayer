@@ -396,7 +396,7 @@ The 14 Stitch screens are HTML, so they are a visual reference to rebuild in QML
 | Screen | Phase |
 |---|---|
 | App shell (sidebar, mini player) | 2 |
-| Video player, fullscreen | 2 (basic), 5, then 6 for aspect, crop, frame step and screenshots |
+| Video player, fullscreen | 2 (basic), 5; aspect, crop, frame step and screenshots were built in December 2026 |
 | Music library | 3 |
 | Settings | 3 onward; a section appears when its feature exists |
 | Now playing, queue, playlists and favorites, history, home | 4 |

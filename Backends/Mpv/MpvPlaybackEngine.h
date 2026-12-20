@@ -34,6 +34,10 @@ public:
     QList<AudioDevice> audioDevices() const override { return m_audioDevices; }
     void setAudioDevice(const QString &id) override;
 
+    void stepFrame(bool forward) override;
+    void setPictureShape(const PictureShape &shape) override;
+    void takeScreenshot(const QString &path, bool withSubtitles) override;
+
     PlaybackState state() const override { return m_state; }
     qint64 positionMs() const override { return m_positionMs; }
     qint64 durationMs() const override { return m_durationMs; }
@@ -59,6 +63,8 @@ private:
     void storeEqualizer();
     void adjustEqualizer();
     void readAudioDevices(const mpv_node &list);
+    void readPictureSize(const mpv_node &params);
+    void cropPicture();
     void setTracks(const QList<MediaTrack> &tracks);
     void readChapters(const mpv_node &list);
     void setChapters(const QList<Chapter> &chapters);
@@ -84,6 +90,19 @@ private:
     QList<AudioDevice> m_audioDevices;
     QList<MediaTrack> m_tracks;
     QList<Chapter> m_chapters;
+
+    /// As it is in the file.
+    struct PictureSize {
+        int width = 0;
+        int height = 0;
+        double aspect = 0; ///< As it is meant to be seen.
+        bool isTurned = false; ///< By 90 degrees when it is shown.
+        bool operator==(const PictureSize &) const = default;
+    };
+    PictureSize m_pictureSize;
+    PictureShape m_shape;
+    QHash<quint64, QString> m_screenshots; ///< Paths of those not yet written.
+    quint64 m_screenshotId = 0;
 
     EqualizerGains m_equalizer{};
     bool m_hasEqualizer = false;    ///< mpv's filter exists, perhaps set to zero.

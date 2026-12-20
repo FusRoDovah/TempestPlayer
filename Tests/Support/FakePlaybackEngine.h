@@ -31,6 +31,11 @@ public:
     QList<AudioDevice> audioDevices() const override { return m_audioDevices; }
     void setAudioDevice(const QString &id) override { m_audioDevice = id; }
 
+    void stepFrame(bool forward) override { m_steps += forward ? 1 : -1; }
+    void setPictureShape(const PictureShape &shape) override { m_shape = shape; }
+    int steps() const { return m_steps; }
+    PictureShape pictureShape() const { return m_shape; }
+
     PlaybackState state() const override { return m_state; }
     qint64 positionMs() const override { return m_positionMs; }
     qint64 durationMs() const override { return m_durationMs; }
@@ -83,6 +88,8 @@ private:
     QString m_audioDevice;
     QList<MediaTrack> m_tracks;
     std::array<qint64, 2> m_delays{};
+    int m_steps = 0;
+    PictureShape m_shape;
 };
 
 } // namespace tempest

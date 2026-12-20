@@ -1,4 +1,5 @@
 #include "Controllers/ChapterController.h"
+#include "Controllers/PictureController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/TrackController.h"
 #include "JsonSettingsStore.h"
@@ -112,6 +113,41 @@ private slots:
         engine.setChapters({});
         QVERIFY(chapters.chapters().isEmpty());
         QCOMPARE(chapters.current(), -1);
+    }
+
+    void namesScreenshots()
+    {
+        QCOMPARE(screenshotName(QStringLiteral(" What? A/B: \"C\" ... "), 3'723'045), QStringLiteral("What A B C 01-02-03.045"));
+        QCOMPARE(screenshotName(QStringLiteral("..."), 0), QStringLiteral("Video 00-00-00.000"));
+        QVERIFY(screenshotName(QString(500, u'a'), 0).size() < 150);
+    }
+
+    void shapesPictures()
+    {
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        QTemporaryDir folder;
+        PictureController picture(engine, player, settings, folder.filePath(QStringLiteral("new")));
+        const QUrl place = QUrl::fromLocalFile(folder.filePath(QStringLiteral("a/")));
+        player.open(place.resolved(QUrl(QStringLiteral("1.mkv"))));
+        QCOMPARE(picture.nextAspect(), QStringLiteral("16:9"));
+        QCOMPARE(picture.nextCrop(), QStringLiteral("Fill"));
+        QVERIFY(engine.pictureShape().fill);
+        QCOMPARE(engine.pictureShape().aspect, 16.0 / 9);
+        player.open(place.resolved(QUrl(QStringLiteral("2.mkv")))); // The next episode.
+        QVERIFY(picture.isChanged());
+        for (qsizetype i = 1; i < picture.crops().size(); ++i)
+            picture.nextCrop();
+        QCOMPARE(picture.crop(), 0);
+        player.open(m_file);
+        QVERIFY(!picture.isChanged());
+        QCOMPARE(engine.pictureShape(), PictureShape{});
+
+        QSignalSpy taken(&picture, &PictureController::screenshotTaken);
+        picture.takeScreenshot(); // The fake engine cannot.
+        QCOMPARE(taken.constFirst().constFirst().toString(), QString());
+        QVERIFY(picture.screenshotFolder().isLocalFile());
     }
 
     void keepsTheDisplayOnForPlayingVideosOnly()

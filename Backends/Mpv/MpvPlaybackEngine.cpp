@@ -18,11 +18,12 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcEngine, "tempest.mpv.engine")
 
-enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList, Title, RadioTitle, ChapterList };
+enum Property : quint64 { TimePos = 1, Duration, Pause, PausedForCache, VideoTrack, AudioDevices, TrackList, Title, RadioTitle, ChapterList, PictureParams };
 
 // Tells replies about the next item from those about the current one.
 constexpr quint64 kNextReply = quint64(1) << 63;
 constexpr quint64 kSubtitleReply = quint64(1) << 62;
+constexpr quint64 kScreenshotReply = quint64(1) << 61;
 
 QByteArray mpvTarget(const QUrl &source)
 {
@@ -122,6 +123,7 @@ MpvPlaybackEngine::MpvPlaybackEngine(MpvHandle mpv, QObject *parent)
     mpv_observe_property(m_mpv.get(), AudioDevices, "audio-device-list", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv.get(), TrackList, "track-list", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv.get(), ChapterList, "chapter-list", MPV_FORMAT_NODE);
+    mpv_observe_property(m_mpv.get(), PictureParams, "video-dec-params", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv.get(), Title, "metadata/by-key/title", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv.get(), RadioTitle, "metadata/by-key/icy-title", MPV_FORMAT_STRING);
     mpv_request_log_messages(m_mpv.get(), "warn");
@@ -251,6 +253,61 @@ void MpvPlaybackEngine::setDelay(TrackKind kind, qint64 delayMs)
     double seconds = double(delayMs) / 1000;
     mpv_set_property_async(m_mpv.get(), 0, kind == TrackKind::Audio ? "audio-delay" : "sub-delay", MPV_FORMAT_DOUBLE,
                            &seconds);
+}
+
+void MpvPlaybackEngine::stepFrame(bool forward)
+{
+    if (m_loaded && m_hasVideo)
+        command({forward ? "frame-step" : "frame-back-step"});
+}
+
+void MpvPlaybackEngine::setPictureShape(const PictureShape &shape)
+{
+    if (shape == m_shape)
+        return;
+    m_shape = shape;
+    setText("video-aspect-override", shape.aspect > 0 ? QByteArray::number(shape.aspect, 'f', 5) : QByteArrayLiteral("no"));
+    setText("panscan", shape.fill ? "1" : "0");
+    cropPicture();
+}
+
+void MpvPlaybackEngine::readPictureSize(const mpv_node &params)
+{
+    if (params.format != MPV_FORMAT_NODE_MAP)
+        return;
+    const mpv_node *aspect = valueIn(params, "aspect");
+    const PictureSize size{numberIn(params, "w"), numberIn(params, "h"),
+                           aspect && aspect->format == MPV_FORMAT_DOUBLE ? aspect->u.double_ : 0, numberIn(params, "rotate") % 180 == 90};
+    if (size == m_pictureSize)
+        return;
+    m_pictureSize = size;
+    cropPicture();
+}
+
+void MpvPlaybackEngine::cropPicture()
+{
+    const double aspect = m_shape.aspect > 0 ? m_shape.aspect : m_pictureSize.aspect;
+    QByteArray area;
+    if (m_shape.crop > 0 && aspect > 0 && m_pictureSize.width > 0 && m_pictureSize.height > 0) {
+        const double wanted = m_pictureSize.isTurned ? 1 / m_shape.crop : m_shape.crop;
+        // mpv takes the middle.
+        const int width = qRound(m_pictureSize.width * std::min(1.0, wanted / aspect));
+        const int height = qRound(m_pictureSize.height * std::min(1.0, aspect / wanted));
+        if (width > 0 && height > 0)
+            area = QByteArray::number(width) + 'x' + QByteArray::number(height);
+    }
+    setText("video-crop", area);
+}
+
+void MpvPlaybackEngine::takeScreenshot(const QString &path, bool withSubtitles)
+{
+    if (!m_loaded || !m_hasVideo) {
+        emit screenshotTaken(path, false);
+        return;
+    }
+    const quint64 id = kScreenshotReply | ++m_screenshotId;
+    m_screenshots.insert(id, path);
+    command({"screenshot-to-file", QDir::toNativeSeparators(path).toUtf8(), withSubtitles ? "subtitles" : "video"}, id);
 }
 
 void MpvPlaybackEngine::setLoudnessMode(LoudnessMode mode)
@@ -470,6 +527,10 @@ void MpvPlaybackEngine::handlePropertyChange(const mpv_event &event)
         if (m_startedEntry == m_expectedEntry && m_loaded)
             readChapters(hasValue ? *static_cast<mpv_node *>(property.data) : mpv_node{});
         break;
+    case PictureParams:
+        if (hasValue)
+            readPictureSize(*static_cast<mpv_node *>(property.data));
+        break;
     case AudioDevices:
         if (hasValue)
             readAudioDevices(*static_cast<mpv_node *>(property.data));
@@ -484,6 +545,14 @@ void MpvPlaybackEngine::handleLoadReply(const mpv_event &event)
     if (event.reply_userdata == (kSubtitleReply | m_loadId)) {
         if (event.error < 0)
             emit subtitlesRejected();
+        return;
+    }
+    if (const auto screenshot = m_screenshots.constFind(event.reply_userdata); screenshot != m_screenshots.cend()) {
+        const QString path = *screenshot;
+        m_screenshots.erase(screenshot);
+        if (event.error < 0)
+            qCWarning(lcEngine, "Screenshot: %s", mpv_error_string(event.error));
+        emit screenshotTaken(path, event.error >= 0);
         return;
     }
     const bool isNext = event.reply_userdata == (kNextReply | m_nextId);

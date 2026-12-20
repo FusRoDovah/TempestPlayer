@@ -16,6 +16,7 @@ Item {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property PictureController picture
     required property LyricsController lyrics
     required property ExtensionController extensions
     required property PresenceController presence
@@ -79,6 +80,7 @@ Item {
         player: root.player
         tracks: root.tracks
         chapters: root.chapters
+        picture: root.picture
         onVideo: root.page === "video"
         onPageRequested: page => {
             root.fullscreenRequested(false);
@@ -92,6 +94,8 @@ Item {
         onOpenRequested: fileDialog.open()
         onFullscreenRequested: root.fullscreenRequested(!root.fullscreen)
         onEscapeRequested: {
+            if (videoPage.visible && videoPage.closeMenu())
+                return;
             if (root.fullscreen)
                 root.fullscreenRequested(false);
             else if (root.page === "nowplaying")
@@ -307,6 +311,7 @@ Item {
         tracks: root.tracks
         chapters: root.chapters
         videos: root.videos
+        picture: root.picture
         fullscreen: root.fullscreen
         website: root.website
         onSubtitlesRequested: subtitleDialog.open()
@@ -358,6 +363,10 @@ Item {
     Connections {
         target: root.tracks
         function onSubtitlesRejected() { toast.show(qsTr("This subtitle file could not be read.")); }
+    }
+    Connections {
+        target: root.picture
+        function onScreenshotTaken(name) { toast.show(name !== "" ? qsTr("Saved as %1").arg(name) : qsTr("The picture could not be saved.")); }
     }
     Connections {
         target: root.extensions

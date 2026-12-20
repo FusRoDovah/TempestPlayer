@@ -10,6 +10,7 @@ Item {
     required property TrackController tracks
     required property ChapterController chapters
     required property VideoController videos
+    required property PictureController picture
     property bool fullscreen: false
     /// Set if the picture is a player from this website. It has controls of its
     /// own, and nothing may cover it.
@@ -24,10 +25,16 @@ Item {
 
     readonly property bool controlsVisible: !fullscreen || embedded || !player.playing || awake.running || controlsHover.hovered
                                             || audioBox.popup.visible || subtitleBox.popup.visible
-                                            || chapterBox.popup.visible
+                                            || chapterBox.popup.visible || pictureMenu.visible
     readonly property real contentWidth: width - 2 * Theme.lg
 
     function wake() { awake.restart(); }
+    /// Closes the picture menu. False if it was not open.
+    function closeMenu(): bool {
+        const wasOpen = pictureMenu.visible;
+        pictureMenu.close();
+        return wasOpen;
+    }
     onFullscreenChanged: wake()
     Timer { id: awake; interval: 3000 }
 
@@ -263,6 +270,31 @@ Item {
                     }
                     Item { width: Theme.sm; height: 1 }
                     SpeedBox { visible: !root.embedded; anchors.verticalCenter: parent.verticalCenter; player: root.player }
+                    Item { width: Theme.sm; height: 1 }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        label: qsTr("Save the picture")
+                        icon.name: "photo_camera"
+                        iconSize: 20
+                        onClicked: root.picture.takeScreenshot()
+                    }
+                    IconButton {
+                        id: pictureButton
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        label: qsTr("Picture settings")
+                        icon.name: "aspect_ratio"
+                        iconSize: 20
+                        active: root.picture.changed
+                        onClicked: pictureMenu.visible ? pictureMenu.close() : pictureMenu.open()
+                        PictureMenu {
+                            id: pictureMenu
+                            x: Math.round((pictureButton.width - width) / 2)
+                            y: -height - Theme.md
+                            picture: root.picture
+                        }
+                    }
                 }
                 VolumeControl {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }

@@ -1,7 +1,9 @@
 #include "MpvPlaybackEngine.h"
 #include "VideoProbe.h"
 
+#include <QImage>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace tempest;
@@ -109,6 +111,60 @@ private slots:
         QTRY_COMPARE(property("sub-text"), QString());
         engine.setDelay(TrackKind::Audio, -250);
         QTRY_COMPARE(property("audio-delay").toDouble(), -0.25);
+    }
+
+    void shapesAndSavesPictures()
+    {
+        MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
+        QSignalSpy taken(&engine, &IPlaybackEngine::screenshotTaken);
+        QTemporaryDir folder;
+        int number = 0;
+        const auto picture = [&] {
+            const QString path = folder.filePath(QStringLiteral("ä %1.png").arg(++number));
+            taken.clear();
+            engine.takeScreenshot(path, false);
+            [&] { QTRY_COMPARE(taken.size(), 1); }();
+            return taken.constFirst().at(1).toBool() ? QImage(path).size() : QSize();
+        };
+        QCOMPARE(picture(), QSize()); // Nothing is loaded.
+        engine.load(fixture("tracks.mkv"));
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QTRY_VERIFY(engine.streamStats().width > 0);
+        const QSize whole(engine.streamStats().width, engine.streamStats().height);
+        QCOMPARE(picture(), whole);
+
+        const double wide = 2.0 * whole.width() / whole.height();
+        engine.setPictureShape({.crop = wide});
+        QTRY_COMPARE(picture(), QSize(whole.width(), whole.height() / 2));
+        engine.setPictureShape({.crop = wide / 4});
+        QTRY_COMPARE(picture(), QSize(whole.width() / 2, whole.height()));
+        engine.setPictureShape({.aspect = wide});
+        QTRY_COMPARE(engine.streamStats().width, 2 * whole.width());
+        engine.setPictureShape({.aspect = wide, .crop = wide}); // Nothing left to cut.
+        QTRY_COMPARE(picture().height(), whole.height());
+        engine.setPictureShape({});
+        QTRY_COMPARE(picture(), whole);
+        engine.takeScreenshot(folder.filePath(QStringLiteral("missing/a.png")), true);
+        QTRY_COMPARE(taken.constLast().at(1).toBool(), false);
+    }
+
+    void stepsThroughPictures()
+    {
+        MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
+        engine.load(fixture("tracks.mkv"), {.startMs = 2000});
+        QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+        QTRY_VERIFY(engine.hasVideo());
+        engine.stepFrame(true);
+        QTRY_COMPARE(engine.state(), PlaybackState::Paused);
+        QTest::qWait(200);
+        const qint64 start = engine.positionMs();
+        engine.stepFrame(true);
+        QTRY_VERIFY(engine.positionMs() > start);
+        QVERIFY2(engine.positionMs() - start < 200, qPrintable(QString::number(engine.positionMs() - start)));
+        QTest::qWait(200);
+        QCOMPARE(engine.state(), PlaybackState::Paused);
+        engine.stepFrame(false);
+        QTRY_COMPARE(engine.positionMs(), start);
     }
 };
 

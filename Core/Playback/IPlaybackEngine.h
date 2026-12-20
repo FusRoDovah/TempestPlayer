@@ -55,6 +55,14 @@ enum class LoudnessMode {
     Album, ///< Keeps quiet tracks quiet within their album.
 };
 
+/// How the picture is shown. Ratios are width by height; 0 means as it is.
+struct PictureShape {
+    double aspect = 0; ///< Stretches the picture to this ratio.
+    double crop = 0;   ///< Cuts the picture to this ratio, for example to lose black bars.
+    bool fill = false; ///< Cuts whatever does not fit the window.
+    bool operator==(const PictureShape &) const = default;
+};
+
 /// What is known about a stream right now. Zero and empty mean unknown.
 struct StreamStats {
     QString videoCodec; ///< FFmpeg's name, such as "hevc".
@@ -125,6 +133,18 @@ public:
     /// The output must be one of audioDevices(), or there may be no sound.
     virtual void setAudioDevice(const QString &id) = 0;
 
+    /// Pauses and shows the next or the previous picture of a video.
+    virtual void stepFrame(bool forward) { Q_UNUSED(forward) }
+    /// Stays until changed.
+    virtual void setPictureShape(const PictureShape &shape) { Q_UNUSED(shape) }
+    /// Writes the current picture to a file, whose suffix says the format.
+    /// Answers with screenshotTaken().
+    virtual void takeScreenshot(const QString &path, bool withSubtitles)
+    {
+        Q_UNUSED(withSubtitles)
+        emit screenshotTaken(path, false);
+    }
+
     virtual PlaybackState state() const = 0;
     virtual qint64 positionMs() const = 0;
     /// -1 while unknown, for example for a live stream.
@@ -149,6 +169,7 @@ signals:
     void tracksChanged();
     void chaptersChanged();
     void subtitlesRejected();
+    void screenshotTaken(const QString &path, bool saved);
     /// The item ended and the one from setNext() is playing now.
     void advanced();
     /// The item played to its end and nothing follows. Not emitted by stop() or

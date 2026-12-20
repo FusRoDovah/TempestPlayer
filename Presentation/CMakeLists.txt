@@ -34,6 +34,7 @@ qt_add_qml_module(tempest_presentation
         Ornaments.qml
         PageHeader.qml
         Panel.qml
+        PictureMenu.qml
         PlaylistsPage.qml
         ProgressLine.qml
         QueuePage.qml

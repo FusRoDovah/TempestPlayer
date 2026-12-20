@@ -4,6 +4,7 @@
 #include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LyricsController.h"
+#include "Controllers/PictureController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/ArtistController.h"
@@ -21,6 +22,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace tempest;
@@ -47,6 +49,8 @@ private slots:
         VideoController videos(services.runner);
         StreamController streams(engine, player);
         ChapterController chapters(engine, player);
+        QTemporaryDir pictures;
+        PictureController picture(engine, player, settings, pictures.path());
         FakeExtensionHost extensionHost;
         extensionHost.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
         const QUrl repository(QStringLiteral("https://a.example/index.json"));
@@ -96,6 +100,7 @@ private slots:
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+             {QStringLiteral("picture"), QVariant::fromValue(&picture)},
              {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
              {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
              {QStringLiteral("presence"), QVariant::fromValue(&presence)}}));
@@ -285,7 +290,18 @@ private slots:
         QCOMPARE(tracks.subtitleTrack(), 1);
         QTest::keyClick(&window, Qt::Key_H);
         QCOMPARE(tracks.subtitleDelay(), 50);
+        QTest::keyClick(&window, Qt::Key_X);
+        QVERIFY(picture.isChanged());
+        QTest::keyClick(&window, Qt::Key_P);
+        QTest::keyClick(&window, Qt::Key_Period);
+        QCOMPARE(engine.steps(), 1);
+        auto *menu = shell->findChild<QObject *>(QStringLiteral("pictureMenu"));
+        QVERIFY(menu);
+        QMetaObject::invokeMethod(menu, "open");
         QTest::qWait(300); // Let animations and bindings settle.
+        QVERIFY(menu->property("visible").toBool());
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
     }
 };
 

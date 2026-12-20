@@ -4,6 +4,7 @@
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/LyricsController.h"
+#include "Controllers/PictureController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
@@ -124,6 +125,10 @@ int main(int argc, char *argv[])
     TrackController tracks(playback, player);
     StreamController streams(playback, player);
     ChapterController chapters(playback, player);
+    PictureController picture(playback, player, settings,
+                              arguments.isSet(dataFolder)
+                                  ? localData.filePath(QStringLiteral("screenshots"))
+                                  : QDir(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).filePath(QStringLiteral("TempestPlayer")));
     const DisplayKeeper displayKeeper(player, [](bool on) {
         SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS);
     });
@@ -209,6 +214,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+                                 {QStringLiteral("picture"), QVariant::fromValue(&picture)},
                                  {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
                                  {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
