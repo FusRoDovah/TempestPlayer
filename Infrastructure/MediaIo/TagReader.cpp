@@ -145,4 +145,26 @@ std::optional<TrackMetadata> readTags(const QString &path)
     return track;
 }
 
+QString readLyrics(const QString &path)
+{
+    const std::wstring native = nativePath(path);
+    const TagLib::FileRef file(native.c_str(), false);
+    if (file.isNull() || !file.file()->isValid())
+        return {};
+    QString longest;
+    for (const auto &[key, texts] : file.properties()) {
+        // Some taggers add a description: "LYRICS:XXX".
+        const TagLib::String name = key.upper();
+        if (!name.startsWith("LYRICS") && name != "UNSYNCEDLYRICS" && name != "SYNCEDLYRICS")
+            continue;
+        for (const TagLib::String &text : texts) {
+            // Some taggers leave a field with nothing but zeros.
+            const QString words = toQt(text).remove(QChar::Null).trimmed();
+            if (words.size() > longest.size())
+                longest = words;
+        }
+    }
+    return longest;
+}
+
 } // namespace tempest

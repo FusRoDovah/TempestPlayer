@@ -3,6 +3,7 @@
 #include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
+#include "Controllers/LyricsController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
@@ -16,6 +17,7 @@
 #include "DiscordIpc.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
+#include "LrclibLyrics.h"
 #include "MangayomiExtensions.h"
 #include "MediaFiles.h"
 #include "MpvPlaybackEngine.h"
@@ -28,6 +30,7 @@
 #include "Services/StoreRunner.h"
 #include "Services/VideoProgressKeeper.h"
 #include "SqliteStore.h"
+#include "TagReader.h"
 #include "VideoProbe.h"
 #include "WindowsFolderWatcher.h"
 #include "WindowsMediaControls.h"
@@ -151,6 +154,8 @@ int main(int argc, char *argv[])
     CoverArtArchive coverArchive;
     DeezerCovers covers(coverArchive);
     PresenceController presence(player, discord, settings, [&discord](bool enabled) { discord.setEnabled(enabled); }, {}, &covers);
+    LrclibLyrics lyricsFinder({.folder = localData.filePath(QStringLiteral("lyrics"))});
+    LyricsController lyrics(player, settings, &readLyrics, lyricsFinder);
     HistoryRecorder recorder(player, stores);
     const VideoProgressKeeper videoProgress(player, stores);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
@@ -204,6 +209,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+                                 {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
                                  {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)},

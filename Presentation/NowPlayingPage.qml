@@ -10,12 +10,16 @@ Item {
     required property PlaybackController player
     required property ChapterController chapters
     required property PlaylistController playlists
+    required property LyricsController lyrics
     required property url artwork
     readonly property bool isFavorite: playlists.favoritesRevision >= 0 && playlists.isFavorite(player.trackId)
-    readonly property bool showsQueue: width >= 900
+    readonly property bool hasSidePanel: width >= 900
+    property bool showsLyrics: false
     signal backRequested()
     signal queueRequested()
     signal menuRequested(var trackIds, point position)
+
+    Binding { target: root.lyrics; property: "watching"; value: root.visible && root.hasSidePanel && root.showsLyrics }
 
     PageHeader {
         id: header
@@ -190,7 +194,7 @@ Item {
         }
 
         Rectangle {
-            visible: root.showsQueue
+            visible: root.hasSidePanel
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredWidth: 5
@@ -202,15 +206,26 @@ Item {
                 id: queueTitle
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.lg }
                 spacing: Theme.sm
-                Icon { name: "queue_music"; size: 24; color: Theme.accent }
+                TabStrip {
+                    options: [{ value: false, text: qsTr("Up Next") }, { value: true, text: qsTr("Lyrics") }]
+                    current: root.showsLyrics
+                    onSelected: value => root.showsLyrics = value
+                }
+                Item { Layout.fillWidth: true }
                 Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Up Next")
-                    font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
-                    color: Theme.text
+                    visible: root.showsLyrics && root.lyrics.found
+                    text: "lrclib.net"
+                    font { family: Theme.mono; pixelSize: 11 }
+                    color: Theme.textMuted
+                }
+                ActionButton {
+                    visible: root.showsLyrics && root.lyrics.hasReadings
+                    active: root.lyrics.showReadings
+                    text: qsTr("Latin letters")
+                    onClicked: root.lyrics.showReadings = !root.lyrics.showReadings
                 }
                 Text {
-                    visible: root.player.queue.count > 0
+                    visible: !root.showsLyrics && root.player.queue.count > 0
                     text: qsTr("%1 of %2").arg(root.player.queue.currentIndex + 1).arg(root.player.queue.count)
                     font { family: Theme.mono; pixelSize: 11 }
                     color: Theme.textMuted
@@ -222,8 +237,16 @@ Item {
                 height: 1
                 color: Theme.outlineVariant
             }
+            LyricsView {
+                objectName: "lyricsView"
+                anchors { left: parent.left; right: parent.right; top: line.bottom; bottom: parent.bottom; margins: Theme.lg; topMargin: Theme.sm; rightMargin: Theme.md }
+                visible: root.showsLyrics
+                lyrics: root.lyrics
+                hasSong: root.player.hasMedia
+            }
             ListView {
                 id: list
+                visible: !root.showsLyrics
                 anchors { left: parent.left; right: parent.right; top: line.bottom; bottom: parent.bottom; margins: Theme.md; topMargin: Theme.sm }
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -248,7 +271,7 @@ Item {
             }
             Text {
                 anchors.centerIn: parent
-                visible: root.player.queue.count === 0
+                visible: !root.showsLyrics && root.player.queue.count === 0
                 width: parent.width - 2 * Theme.lg
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap

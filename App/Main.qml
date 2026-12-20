@@ -16,6 +16,7 @@ Window {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property LyricsController lyrics
     required property ExtensionController extensions
     required property PresenceController presence
     required property YouTubeEngine youtube
@@ -46,6 +47,7 @@ Window {
         videos: window.videos
         streams: window.streams
         chapters: window.chapters
+        lyrics: window.lyrics
         extensions: window.extensions
         presence: window.presence
         website: window.youtube.website

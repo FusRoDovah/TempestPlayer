@@ -86,6 +86,7 @@ The folder tree follows section 14 of the spec, plus `App/` (executable and wiri
 | `tempest_network` | `Infrastructure/Networking` | core, Qt Network |
 | `tempest_platform_win` | `Infrastructure/Secrets` | core, Windows SDK |
 | `tempest_media_controls_win` | `Infrastructure/Platform` | core, Windows SDK |
+| `tempest_lyrics` | `Infrastructure/Lyrics` | core, Qt Network |
 | `tempest_extensions` | `Infrastructure/Extensions` | core, Qt Network, QuickJS-ng, lexbor, Windows SDK |
 | `tempest_backend_mpv` | `Backends/Mpv` | core, libmpv |
 | `tempest_backend_mpv_quick` | `Backends/Mpv/Quick` | backend_mpv, Qt Quick, D3D11 |
@@ -409,7 +410,7 @@ Where the designs and the spec disagree:
 
 - **nepu.to scraper, and sending its streams to TempestDL.** Not part of this plan. The site offers films and series through unlicensed mirrors, so the screen, its plugin card and the bridge are excluded.
 - **"Add Repo URL" and "Install .tplug".** Included. The spec now calls for runtime plugins; see section 4.1.
-- **Lyrics (LRC).** In the designs but not in the spec. Agreed as a post-MVP addition: local `.lrc` files first, online lookup only after checking a provider's terms. Japanese, Korean and Chinese lyrics must display with proper fonts, and a switch adds a reading in Latin letters under each line: Korean by the Revised Romanization rules (no dictionary needed), Japanese kana directly, and kanji through Windows' own Japanese input method (`IFELanguage`), which returns readings without a new dependency. To be checked with real songs.
+- **Lyrics (LRC).** In the designs but not in the spec. Built in December 2026: `.lrc` files, then tags, then lrclib.net. The lookup is off until the user switches it on, and only asks while the lyrics are visible. LRCLIB needs no key and states no terms against use in apps, but it also does not say who holds the rights to the lyrics. It asks programs to name themselves with a link; add the link once the project has a public page. Korean gets a reading by the Revised Romanization rules and kana by Hepburn. **Open:** readings for kanji, through Windows' `JapanesePhoneticAnalyzer` or `IFELanguage`. Both return nothing unless Windows' Japanese language pack is installed, so this needs a PC that has it.
 - **Name.** The designs say "TempestPlay v3.0". The app will use "TempestPlayer" and its real version.
 
 ## 7. MVP steps
@@ -454,7 +455,6 @@ Status: done, including the full-window "now playing" screen.
 - Equalizer bands are changed inside the running filter, because replacing mpv's filter clicks. New files start with the current values, and the volume is lowered by the curve's peak so that raised bands do not distort.
 - If the chosen output device is unplugged, the Windows default is used until it is back.
 - Keyboard shortcuts are listed in `Presentation/Shortcuts.qml` and shown with F1. They cannot be changed by the user yet.
-- The space for lyrics on the "now playing" screen shows the upcoming tracks until lyrics exist.
 
 1. Queue, shuffle, repeat, restore on restart, queue screen.
 2. Playlists with M3U/M3U8 import and export.

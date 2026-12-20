@@ -9,6 +9,8 @@ tempest_add_layer(tempest_application
     Controllers/HistoryController.h
     Controllers/LibraryController.cpp
     Controllers/LibraryController.h
+    Controllers/LyricsController.cpp
+    Controllers/LyricsController.h
     Controllers/PlaybackController.cpp
     Controllers/PlaybackController.h
     Controllers/PlaylistController.cpp

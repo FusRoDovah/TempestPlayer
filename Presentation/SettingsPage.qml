@@ -10,6 +10,7 @@ Item {
     required property PlaybackController player
     required property AudioController audio
     required property PresenceController presence
+    required property LyricsController lyrics
     signal addFolderRequested()
     signal shortcutsRequested()
 
@@ -280,6 +281,46 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: qsTr("Uses the Discord app on this computer; no login needed. File names, folders and your own pictures are never sent. To find a cover, the names of the artist, album and song are sent to Deezer and, if it does not know the song, to MusicBrainz.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: lyricsCard.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: lyricsCard
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.md
+
+                    Text {
+                        text: qsTr("Lyrics")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        text: qsTr("Look up missing lyrics online")
+                        checked: root.lyrics.online
+                        onToggled: root.lyrics.online = checked
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        text: qsTr("Show Korean and Japanese kana in Latin letters as well")
+                        checked: root.lyrics.showReadings
+                        onToggled: root.lyrics.showReadings = checked
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Lyrics are on the Now Playing screen. An .lrc file next to the song and lyrics inside the music file come first. To find others, the names of the artist, album and song and the song's length are sent to lrclib.net, only while you look at the lyrics.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

@@ -11,6 +11,11 @@ tempest_add_layer(tempest_core
     Library/LibraryTypes.h
     Library/StatsTypes.h
     Library/UserTypes.h
+    Lyrics/ILyricsFinder.h
+    Lyrics/LatinReading.cpp
+    Lyrics/LatinReading.h
+    Lyrics/Lyrics.cpp
+    Lyrics/Lyrics.h
     Models/EntityId.cpp
     Models/EntityId.h
     Playback/AudioTypes.h

@@ -5,6 +5,7 @@
 #include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
+#include "Controllers/LyricsController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/PlaylistController.h"
@@ -64,6 +65,13 @@ struct ExtensionControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::ExtensionController)
     QML_NAMED_ELEMENT(ExtensionController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct LyricsControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::LyricsController)
+    QML_NAMED_ELEMENT(LyricsController)
     QML_UNCREATABLE("Provided by the application")
 };
 

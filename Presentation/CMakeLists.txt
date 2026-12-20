@@ -23,6 +23,7 @@ qt_add_qml_module(tempest_presentation
         HomePage.qml
         Icon.qml
         IconButton.qml
+        LyricsView.qml
         MenuEntry.qml
         MiniPlayer.qml
         MusicPage.qml

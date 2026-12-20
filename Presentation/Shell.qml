@@ -16,6 +16,7 @@ Item {
     required property VideoController videos
     required property StreamController streams
     required property ChapterController chapters
+    required property LyricsController lyrics
     required property ExtensionController extensions
     required property PresenceController presence
     /// Set while a player from this website covers the stage.
@@ -272,6 +273,7 @@ Item {
         player: root.player
         audio: root.audio
         presence: root.presence
+        lyrics: root.lyrics
         onAddFolderRequested: folderDialog.open()
         onShortcutsRequested: shortcutsDialog.open()
     }
@@ -281,6 +283,7 @@ Item {
         player: root.player
         chapters: root.chapters
         playlists: root.playlists
+        lyrics: root.lyrics
         artwork: miniPlayer.artwork
         onBackRequested: root.page = root.pageBeforeNowPlaying
         onQueueRequested: root.page = "queue"

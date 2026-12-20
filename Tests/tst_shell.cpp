@@ -3,6 +3,7 @@
 #include "Controllers/PresenceController.h"
 #include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
+#include "Controllers/LyricsController.h"
 #include "Controllers/PlaybackController.h"
 #include "Controllers/PlaylistController.h"
 #include "Controllers/ArtistController.h"
@@ -71,6 +72,14 @@ private slots:
         connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
         connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
 
+        class Finder final : public ILyricsFinder {
+        public:
+            void find(const Song &, Done done) override { done(QStringLiteral("[00:00]\u4e8b\u4ef6\n[00:01]\uc0ac\ub791\n[00:02]")); }
+            void cancel() override {}
+        } lyricsFinder;
+        LyricsController lyrics(player, settings, {}, lyricsFinder);
+        lyrics.setOnline(true);
+
         QQmlEngine qml;
         QQmlComponent component(&qml, "Tempest.Ui", "Shell");
         QQuickWindow window;
@@ -87,6 +96,7 @@ private slots:
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
+             {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
              {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
              {QStringLiteral("presence"), QVariant::fromValue(&presence)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
@@ -111,6 +121,11 @@ private slots:
                 store.user().saveHistory(item);
             }
         });
+        const auto nowPlaying = [](QQuickItem *item) {
+            while (item && !item->property("showsLyrics").isValid())
+                item = item->parentItem();
+            return item;
+        };
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
             for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "url", "extensions", "catalog", "home", "music"}) {
@@ -212,6 +227,19 @@ private slots:
             QCOMPARE(shell->property("page").toString(), QLatin1String(page));
         }
         playlists.close();
+
+        // The lyrics of the song, and a click on a line plays from there.
+        shell->setProperty("page", QStringLiteral("nowplaying"));
+        auto *lyricsView = shell->findChild<QQuickItem *>(QStringLiteral("lyricsView"));
+        QVERIFY(lyricsView);
+        QCOMPARE(lyrics.state(), LyricsController::Idle);
+        nowPlaying(lyricsView)->setProperty("showsLyrics", true);
+        QTRY_COMPARE(lyrics.state(), LyricsController::Ready);
+        QVERIFY(lyrics.hasReadings());
+        QTest::qWait(50);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, lyricsView->mapToScene({60, 60}).toPoint());
+        QCOMPARE(engine.positionMs(), 1000);
+        QCOMPARE(lyrics.current(), 1);
         shell->setProperty("page", QStringLiteral("home"));
 
         player.open(QUrl::fromLocalFile(QCoreApplication::applicationFilePath()));
