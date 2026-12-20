@@ -2,12 +2,16 @@
 
 #include "Anime/EpisodeLabel.h"
 #include "Controllers/VideoController.h"
+#include "Library/VideoName.h"
+
+#include <QJsonArray>
 
 namespace tempest {
 namespace {
 
 const QString kOnlineKey = QStringLiteral("anime.online");
 const QString kChoicesKey = QStringLiteral("anime.choices");
+const QString kStreamedKey = QStringLiteral("anime.streamed");
 const QString kTitlesKey = QStringLiteral("anime.titles");
 const QString kNone = QStringLiteral("none");
 constexpr int kSecondsUntilRetry = 60;
@@ -82,12 +86,18 @@ QString AnimeController::titleFor(const SeriesItem &series)
         anime = match(series, series.episodes.constFirst().name.season);
     if (!anime)
         return {};
-    const AnimeEntry &entry = anime->entry;
+    const QString title = titleOf(anime->entry);
+    return isFirst ? title : withoutSeason(title);
+}
+
+QString AnimeController::titleOf(const AnimeEntry &entry) const
+{
+    if (m_titles == FileTitles)
+        return {};
     const QStringList best = m_titles == EnglishTitles ? QStringList{entry.english, entry.romaji}
                            : m_titles == RomajiTitles  ? QStringList{entry.romaji, entry.english}
                                                        : QStringList{entry.native, entry.romaji};
-    const QString title = best.constFirst().isEmpty() ? best.constLast() : best.constFirst();
-    return isFirst ? title : withoutSeason(title);
+    return best.constFirst().isEmpty() ? best.constLast() : best.constFirst();
 }
 
 int AnimeController::waiting() const
@@ -311,13 +321,51 @@ void AnimeController::search(const QString &title)
     work();
 }
 
-void AnimeController::lookUp(const QString &title, std::function<void(const QList<AnimeEntry> &)> done)
+void AnimeController::identify(const StreamedEpisode &episode, std::function<void(const std::optional<Identified> &)> done)
 {
     if (!m_online)
         return;
-    m_jobs.insert(m_isBusy ? 1 : 0, {.kind = Job::Title, .query = {.title = title.simplified()}, .done = std::move(done)});
+    m_jobs.insert(m_isBusy ? 1 : 0, {.kind = Job::Title,
+                                     .query = {.title = withoutDubNote(episode.series).simplified()},
+                                     .done = [this, episode, done = std::move(done)](const QList<AnimeEntry> &entries) {
+                                         done(identifyFrom(episode, entries));
+                                     }});
     m_failed = false;
     work();
+}
+
+std::optional<AnimeController::Identified> AnimeController::identifyFrom(const StreamedEpisode &episode, const QList<AnimeEntry> &entries) const
+{
+    const QString title = withoutDubNote(episode.series);
+    // "Name Season 2" with "S2 E5" is not the second season of that.
+    const int season = episode.season > 0 && withoutSeason(title) == title ? episode.season : 1;
+    AnimeMatch match = matchAnime(title, season, episode.last, entries).value_or(AnimeMatch{});
+    if (match.parts.isEmpty()) {
+        const QJsonArray chosen = m_settings.value(kStreamedKey).toObject().value(videoTitleKey(title)).toArray();
+        if (chosen.isEmpty())
+            return std::nullopt;
+        AnimeEntry entry;
+        entry.id = chosen.at(0).toInt();
+        entry.title = title;
+        entry.episodes = chosen.at(1).toInt();
+        match = {.entry = entry, .episodes = entry.episodes, .parts = {entry}};
+    }
+    int number = episode.number;
+    for (const AnimeEntry &part : std::as_const(match.parts)) {
+        if (number < 1)
+            break;
+        if (part.episodes == 0 || number <= part.episodes)
+            return Identified{part, number, match.episodes};
+        number -= part.episodes;
+    }
+    return std::nullopt;
+}
+
+void AnimeController::rememberStreamed(const QString &series, int id, int episodes)
+{
+    QJsonObject all = m_settings.value(kStreamedKey).toObject();
+    all.insert(videoTitleKey(withoutDubNote(series)), QJsonArray{id, episodes});
+    m_settings.setValue(kStreamedKey, all);
 }
 
 QString AnimeController::plainTitle(const QString &title) const

@@ -46,6 +46,8 @@ tempest_add_layer(tempest_application
     Controllers/StatsController.cpp
     Controllers/StatsController.h
     Services/DisplayKeeper.cpp
+    Services/EpisodePresence.cpp
+    Services/EpisodePresence.h
     Services/FolderPlaylists.cpp
     Services/FolderPlaylists.h
     Services/DisplayKeeper.h

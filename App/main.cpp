@@ -36,6 +36,7 @@
 #include "Services/MediaControlsLink.h"
 #include "Services/PlaybackSwitch.h"
 #include "Services/QueueKeeper.h"
+#include "Services/EpisodePresence.h"
 #include "Services/StoreRunner.h"
 #include "Services/StreamedEpisodeKeeper.h"
 #include "Services/VideoProgressKeeper.h"
@@ -203,11 +204,13 @@ int main(int argc, char *argv[])
     MangayomiExtensions extensionHost(localData.filePath(QStringLiteral("extensions")));
     ExtensionController extensions(extensionHost, settings);
     StreamedEpisodeKeeper streamedEpisodes(player);
+    EpisodePresence episodePresence(player, videos, anime, presence);
     QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &animeSync,
                      [&animeSync](const StreamedEpisode &episode) { animeSync.addStreamed(episode); });
     QObject::connect(&extensions, &ExtensionController::playRequested, &videos, [&](const StreamRequest &stream) {
         mpvEngine.prepare(stream);
         streamedEpisodes.expect(stream);
+        episodePresence.expect(stream);
         videos.open(stream.source, stream.title);
     });
     QObject::connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);

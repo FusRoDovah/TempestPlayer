@@ -3,7 +3,6 @@
 #include "Anime/EpisodeLabel.h"
 #include "Controllers/AnimeController.h"
 #include "Controllers/VideoController.h"
-#include "Library/VideoName.h"
 
 #include <QJsonArray>
 
@@ -13,7 +12,6 @@ namespace tempest {
 namespace {
 
 const QString kAgreedKey = QStringLiteral("anime.agreed");
-const QString kStreamedKey = QStringLiteral("anime.streamed");
 const QString kUserKey = QStringLiteral("anime.user");
 constexpr qint64 kListLifetimeMs = 10 * 60 * 1000;
 constexpr qint64 kFailurePauseMs = 60 * 1000;
@@ -222,52 +220,17 @@ IAnimeAccount::Change AnimeSyncController::progressChange(int watched, int episo
 
 void AnimeSyncController::addStreamed(const StreamedEpisode &episode)
 {
-    if (!m_account.isSignedIn() || !m_anime.isOnline() || episode.series.isEmpty())
+    if (!m_account.isSignedIn() || episode.series.isEmpty())
         return;
-    m_anime.lookUp(withoutDubNote(episode.series), [this, episode, session = m_session](const QList<AnimeEntry> &entries) {
-        if (session == m_session)
-            addStreamed(episode, entries);
-    });
-}
-
-void AnimeSyncController::addStreamed(const StreamedEpisode &episode, const QList<AnimeEntry> &entries)
-{
-    const QString title = withoutDubNote(episode.series);
-    // "Name Season 2" with "S2 E5" is not the second season of that.
-    const int season = episode.season > 0 && withoutSeason(title) == title ? episode.season : 1;
-    QList<AnimeEntry> parts;
-    if (const std::optional<AnimeMatch> match = matchAnime(title, season, episode.last, entries))
-        parts = match->parts;
-    if (parts.isEmpty()) {
-        const QJsonArray chosen = m_settings.value(kStreamedKey).toObject().value(videoTitleKey(title)).toArray();
-        if (!chosen.isEmpty()) {
-            AnimeEntry entry;
-            entry.id = chosen.at(0).toInt();
-            entry.title = title;
-            entry.episodes = chosen.at(1).toInt();
-            parts.append(entry);
-        }
-    }
-    int number = episode.number;
-    for (const AnimeEntry &part : std::as_const(parts)) {
-        if (number < 1)
-            break;
-        if (part.episodes == 0 || number <= part.episodes) {
-            Streamed &streamed = m_streamed[part.id];
-            streamed = {part.title, std::max(streamed.number, number), part.episodes};
-            m_sync.start();
+    m_anime.identify(episode, [this, episode, session = m_session](const std::optional<AnimeController::Identified> &found) {
+        if (session != m_session)
             return;
-        }
-        number -= part.episodes;
-    }
-    emit notice(tr("This episode of %1 could not be matched, so AniList does not count it.").arg(title));
-}
-
-void AnimeSyncController::rememberStreamed(const QString &series, int id, int episodes)
-{
-    QJsonObject all = m_settings.value(kStreamedKey).toObject();
-    all.insert(videoTitleKey(withoutDubNote(series)), QJsonArray{id, episodes});
-    m_settings.setValue(kStreamedKey, all);
+        if (!found)
+            return emit notice(tr("This episode of %1 could not be matched, so AniList does not count it.").arg(withoutDubNote(episode.series)));
+        Streamed &streamed = m_streamed[found->entry.id];
+        streamed = {found->entry.title, std::max(streamed.number, found->number), found->entry.episodes};
+        m_sync.start();
+    });
 }
 
 bool AnimeSyncController::saveStreamed()

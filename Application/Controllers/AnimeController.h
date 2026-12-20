@@ -2,6 +2,7 @@
 
 #include "Anime/IAnimeFinder.h"
 #include "Models/AnimeList.h"
+#include "Playback/StreamRequest.h"
 #include "Settings/ISettingsStore.h"
 
 #include <QDeadlineTimer>
@@ -65,9 +66,21 @@ public:
 
     /// What a season of a series in the library is.
     std::optional<AnimeMatch> match(const SeriesItem &series, int season);
-    /// Asks for something that is not in the library. Not answered until the
-    /// service can be reached, and not at all while looking up is switched off.
-    void lookUp(const QString &title, std::function<void(const QList<AnimeEntry> &entries)> done);
+    /// An episode as the service counts it.
+    struct Identified {
+        AnimeEntry entry;
+        int number = 0;         ///< In this entry, which can be a part of a season.
+        int seasonEpisodes = 0; ///< With all parts; 0 if not known.
+    };
+    /// Finds out what an episode is that is not in the library; nothing if that
+    /// is unclear. Not answered until the service can be reached, and not at
+    /// all while looking up is switched off.
+    void identify(const StreamedEpisode &episode, std::function<void(const std::optional<Identified> &found)> done);
+    /// The user said what this title of a website is. Used if the title alone
+    /// does not tell.
+    Q_INVOKABLE void rememberStreamed(const QString &series, int id, int episodes);
+    /// The title in the language that the user wants; empty for that of the files.
+    QString titleOf(const AnimeEntry &entry) const;
     /// "Name" for "Name (Dub)".
     Q_INVOKABLE QString plainTitle(const QString &title) const;
 
@@ -105,6 +118,7 @@ private:
     void store();
     QJsonObject choiceFor(const QString &seriesId) const;
     const std::optional<AnimeMatch> &foundFor(const SeriesItem &series, int season);
+    std::optional<Identified> identifyFrom(const StreamedEpisode &episode, const QList<AnimeEntry> &entries) const;
     QString titleFor(const SeriesItem &series);
     QUrl coverOf(const AnimeEntry &entry);
     void setResults(const QVariantList &results, SearchState state);

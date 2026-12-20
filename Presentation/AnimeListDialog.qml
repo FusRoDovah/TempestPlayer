@@ -142,7 +142,7 @@ Panel {
                         wanted: result.wanted
                         onChosen: status => {
                             if (root.streamed !== "" && status !== AnimeSyncController.NotListed)
-                                root.animeSync.rememberStreamed(root.streamed, result.modelData.id, result.modelData.episodes);
+                                root.anime.rememberStreamed(root.streamed, result.modelData.id, result.modelData.episodes);
                             root.animeSync.setStatusOf(result.modelData.id, status, result.modelData.episodes);
                         }
                     }

@@ -72,9 +72,6 @@ public:
 
     /// Counts an episode that is not in the library.
     void addStreamed(const tempest::StreamedEpisode &episode);
-    /// The user said what this title of a website is. Used if the title alone
-    /// does not tell.
-    Q_INVOKABLE void rememberStreamed(const QString &series, int id, int episodes);
 
     /// Also allows to look up anime, without which there is nothing to sync.
     Q_INVOKABLE void signIn();
@@ -105,7 +102,6 @@ private:
         int number = 0;
         int episodes = 0;
     };
-    void addStreamed(const StreamedEpisode &episode, const QList<AnimeEntry> &entries);
     bool saveStreamed();
     void retryLater();
     static IAnimeAccount::Change progressChange(int watched, int episodes, const IAnimeAccount::Entry *there);

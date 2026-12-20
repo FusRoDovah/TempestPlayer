@@ -42,6 +42,15 @@ public:
     void setHideTitles(bool hide);
     void setFindCovers(bool find);
 
+    /// What is playing, if it is an episode of a series.
+    struct Episode {
+        QString series;
+        QString text;     ///< For example "Episode 5 of 24".
+        QString imageUrl; ///< Must be public; empty for none.
+        bool operator==(const Episode &) const = default;
+    };
+    void setEpisode(const std::optional<Episode> &episode);
+
     /// What would be shown now.
     std::optional<PresenceActivity> activity() const;
 
@@ -65,6 +74,7 @@ private:
     bool m_enabled = false;
     bool m_hideTitles = false;
     bool m_findCovers = true;
+    std::optional<Episode> m_episode;
     QHash<QString, QString> m_found; ///< Addresses by song; empty if there is none.
     QString m_searching;
     std::optional<PresenceActivity> m_sent;

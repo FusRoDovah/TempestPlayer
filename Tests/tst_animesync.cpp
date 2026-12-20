@@ -5,6 +5,8 @@
 #include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
 #include "Controllers/PlaybackController.h"
+#include "Controllers/PresenceController.h"
+#include "Services/EpisodePresence.h"
 #include "Services/StoreRunner.h"
 #include "Services/StreamedEpisodeKeeper.h"
 #include "SqliteStore.h"
@@ -32,6 +34,8 @@ AnimeEntry entry(int id, const QString &name, int episodes)
     result.names = {name};
     result.episodes = episodes;
     result.format = AnimeEntry::Format::Series;
+    result.english = name + QStringLiteral(" in English");
+    result.coverAddress = QStringLiteral("https:") + QStringLiteral("//a.example/%1.jpg").arg(id);
     return result;
 }
 
@@ -45,6 +49,12 @@ public:
     }
     void cancel() override {}
     void loadCover(const AnimeEntry &, CoverDone done) override { done({}); }
+};
+
+class FakePresence final : public IPresence {
+public:
+    void setActivity(const std::optional<PresenceActivity> &) override {}
+    bool isConnected() const override { return true; }
 };
 
 class FakeAccount final : public IAnimeAccount {
@@ -264,13 +274,73 @@ private slots:
         QCOMPARE(add("Show", 0, 0, 3), QString());
         QCOMPARE(add("Odd Name", 0, 4, 12), QString());
         QCOMPARE(notices.size(), 3);
-        sync.rememberStreamed(QStringLiteral("Odd Name (Dub)"), 8, 12);
+        anime.rememberStreamed(QStringLiteral("Odd Name (Dub)"), 8, 12);
         QCOMPARE(add("Odd Name", 0, 4, 12), QStringLiteral("8:0:4"));
         account.broken = true;
         add("Odd Name", 0, 5, 12);
         account.broken = false;
         sync.syncNow(); // Not lost.
         QTRY_COMPARE(account.saved.constLast(), QStringLiteral("8:0:5"));
+    }
+
+    void showsEpisodesOnDiscord()
+    {
+        QTemporaryDir dir;
+        const auto pathOf = [&](const char *name) { return dir.filePath(QLatin1String(name)); };
+        StoreRunner runner([path = dir.filePath(QStringLiteral("library.db"))] { return std::make_unique<SqliteStore>(path); });
+        for (const char *name : {"Show S02E03.mkv", "Other S01E01.mkv", "web.mkv"}) {
+            QFile file(pathOf(name));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            if (qstrcmp(name, "web.mkv") != 0)
+                runner.write([path = pathOf(name), name](IStore &store) { store.library().saveVideo({path, 1, 1}, name, QLatin1String(name), {.durationMs = 1000, .width = 0, .height = 0, .codec = {}, .picture = {}}, {}, {}); });
+        }
+        JsonSettingsStore settings{QString()};
+        settings.setValue(QStringLiteral("discord.enabled"), true);
+        VideoController videos(runner);
+        FakeFinder finder;
+        AnimeController anime(videos, settings, finder);
+        FakePlaybackEngine engine;
+        PlaybackController player(engine, settings);
+        FakePresence discord;
+        PresenceController presence(player, discord, settings, [](bool) {});
+        EpisodePresence episodes(player, videos, anime, presence);
+        QTRY_COMPARE(videos.seriesTotal(), 2);
+        const auto shown = [&] {
+            const PresenceActivity activity = presence.activity().value_or(PresenceActivity{});
+            return QStringList{activity.details, activity.state, activity.imageUrl.section(u'/', -1)}.join(u'|');
+        };
+        const auto open = [&](const char *name) {
+            player.open(QUrl::fromLocalFile(pathOf(name)), 0, QStringLiteral("Web"));
+            QTest::qWait(100);
+            engine.setHasVideo(true);
+        };
+        open("Show S02E03.mkv");
+        QCOMPARE(shown(), QStringLiteral("Show|Season 2 · Episode 3|")); // Not looked up.
+        anime.setOnline(true);
+        QTRY_COMPARE(shown(), QStringLiteral("Show|Season 2 · Episode 3 of 4|2.jpg"));
+        player.togglePlay();
+        QCOMPARE(presence.activity()->state, QStringLiteral("Season 2 · Episode 3 of 4 · Paused"));
+        presence.setHideTitles(true);
+        QVERIFY(!shown().contains(u"Show") && !shown().contains(u"jpg"));
+        presence.setHideTitles(false);
+        open("Other S01E01.mkv");
+        QCOMPARE(shown(), QStringLiteral("Other|Episode 1|"));
+
+        // The engine only plays files, so one stands for a stream.
+        const auto stream = [&](const StreamedEpisode &episode) {
+            StreamRequest request;
+            request.source = QUrl::fromLocalFile(pathOf("web.mkv"));
+            request.episode = episode;
+            episodes.expect(request);
+            open("web.mkv");
+            return shown();
+        };
+        QCOMPARE(stream({QStringLiteral("Show (Dub)"), 0, 2, 3}), QStringLiteral("Show|Episode 2 of 3|1.jpg"));
+        QCOMPARE(stream({QStringLiteral("Show"), 2, 3, 4}), QStringLiteral("Show|Season 2 · Episode 3 of 4|3.jpg"));
+        anime.setTitles(AnimeController::EnglishTitles);
+        QCOMPARE(shown(), QStringLiteral("Show Season 2 Part 2 in English|Episode 1 of 2|3.jpg"));
+        QCOMPARE(stream({QStringLiteral("Odd"), 0, 2, 3}), QStringLiteral("Odd|Episode 2|"));
+        QCOMPARE(stream({QStringLiteral("A film"), 0, 1, 0}), QStringLiteral("Web||"));
     }
 
     void noticesWatchedStreams()

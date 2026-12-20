@@ -72,6 +72,14 @@ void PresenceController::setFindCovers(bool find)
     update();
 }
 
+void PresenceController::setEpisode(const std::optional<Episode> &episode)
+{
+    if (episode == m_episode)
+        return;
+    m_episode = episode;
+    update();
+}
+
 // Empty if nothing should be searched for.
 QString PresenceController::coverKey() const
 {
@@ -114,6 +122,10 @@ std::optional<PresenceActivity> PresenceController::activity() const
     if (m_hideTitles) {
         activity.details = video ? tr("Watching a video") : tr("Listening to music");
         activity.state = paused ? tr("Paused") : QString();
+    } else if (m_episode) {
+        activity.details = m_episode->series;
+        activity.state = paused ? tr("%1 · Paused").arg(m_episode->text) : m_episode->text;
+        activity.imageUrl = m_episode->imageUrl;
     } else {
         activity.details = m_player.title();
         activity.state = paused ? tr("Paused") : m_player.artist();
