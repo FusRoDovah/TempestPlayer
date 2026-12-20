@@ -17,17 +17,11 @@ constexpr qint64 kFailurePauseMs = 60 * 1000;
 
 using Remote = IAnimeAccount::Status;
 
-AnimeSyncController::Status statusOf(Remote status)
-{
-    return AnimeSyncController::Status(int(status) + 1);
-}
-
 } // namespace
 
 AnimeSyncController::AnimeSyncController(AnimeController &anime, VideoController &videos, ISettingsStore &settings,
                                          IAnimeAccount &account, QObject *parent)
     : QObject(parent), m_anime(anime), m_videos(videos), m_settings(settings), m_account(account),
-      m_needsClientId(account.clientId().isEmpty() || settings.value(QStringLiteral("anime.ownClient")).toBool()),
       m_agreed(settings.value(kAgreedKey).toObject())
 {
     m_sync.setSingleShot(true);
@@ -40,6 +34,7 @@ AnimeSyncController::AnimeSyncController(AnimeController &anime, VideoController
     });
     connect(&account, &IAnimeAccount::signingInChanged, this, &AnimeSyncController::changed);
     connect(&account, &IAnimeAccount::problem, this, [this](const QString &text) {
+        qWarning().noquote() << "AniList:" << text;
         m_problem = text;
         emit changed();
     });
@@ -55,8 +50,6 @@ void AnimeSyncController::setClientId(const QString &clientId)
     if (clientId.trimmed() == m_account.clientId())
         return;
     m_account.setClientId(clientId);
-    // Kept in mind, because the field has to stay once an ID is known.
-    m_settings.setValue(QStringLiteral("anime.ownClient"), true);
     emit changed();
 }
 
@@ -271,8 +264,19 @@ const AnimeEntry *AnimeSyncController::currentPart() const
 AnimeSyncController::Status AnimeSyncController::status() const
 {
     const AnimeEntry *part = currentPart();
-    const auto entry = part ? m_list->entries.constFind(part->id) : QHash<int, IAnimeAccount::Entry>::const_iterator();
-    return part && entry != m_list->entries.cend() ? statusOf(entry->status) : NotListed;
+    return part ? statusOf(part->id) : NotListed;
+}
+
+AnimeSyncController::Status AnimeSyncController::statusOf(int id) const
+{
+    if (!m_list || !m_list->entries.contains(id))
+        return NotListed;
+    return Status(int(m_list->entries.value(id).status) + 1); // The same order.
+}
+
+int AnimeSyncController::progressOf(int id) const
+{
+    return m_list ? m_list->entries.value(id).progress : 0;
 }
 
 int AnimeSyncController::progress() const
@@ -287,13 +291,18 @@ int AnimeSyncController::progress() const
 
 void AnimeSyncController::setStatus(Status status)
 {
-    const AnimeEntry *part = currentPart();
-    if (!part || status == NotListed || status == this->status())
+    if (const AnimeEntry *part = currentPart())
+        setStatusOf(part->id, status, part->episodes);
+}
+
+void AnimeSyncController::setStatusOf(int id, Status status, int episodes)
+{
+    if (!m_list || status == NotListed || status == statusOf(id))
         return emit seasonChanged();
     IAnimeAccount::Change change{.status = Remote(int(status) - 1), .progress = {}};
-    if (status == Completed && part->episodes > 0)
-        change.progress = part->episodes;
-    save(part->id, change, -1);
+    if (status == Completed && episodes > 0)
+        change.progress = episodes;
+    save(id, change, -1);
 }
 
 } // namespace tempest

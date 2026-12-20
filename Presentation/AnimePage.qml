@@ -53,6 +53,19 @@ Item {
                 danger: root.animeSync.signedIn && root.animeSync.problem !== ""
                 onClicked: root.accountRequested()
             }
+            ActionButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.animeSync.signedIn
+                text: qsTr("Set a Status...")
+                icon.name: "search"
+                onClicked: listDialog.ask("")
+            }
+        }
+        AnimeListDialog {
+            id: listDialog
+            anime: root.anime
+            animeSync: root.animeSync
+            onAccountRequested: root.accountRequested()
         }
         VideoGrid {
             id: grid

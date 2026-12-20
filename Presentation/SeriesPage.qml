@@ -171,19 +171,9 @@ Item {
                     font { family: Theme.body; pixelSize: 13 }
                     color: Theme.textMuted
                 }
-                SelectBox {
-                    id: status
-                    readonly property int wanted: root.animeSync.status
-                    Accessible.name: qsTr("Status on AniList")
-                    textRole: "text"
-                    // In the order of AnimeSyncController.Status.
-                    model: [qsTr("Not on the list"), qsTr("Watching"), qsTr("Planned"), qsTr("Paused"), qsTr("Dropped"), qsTr("Completed"),
-                            qsTr("Rewatching")].map(text => ({ text }))
-                    currentIndex: wanted
-                    onActivated: index => {
-                        root.animeSync.status = index;
-                        currentIndex = Qt.binding(() => wanted); // Shows what the service has.
-                    }
+                StatusBox {
+                    wanted: root.animeSync.status
+                    onChosen: status => root.animeSync.status = status
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter

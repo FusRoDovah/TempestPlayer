@@ -46,6 +46,7 @@ public:
 
 class FakeAccount final : public IAnimeAccount {
 public:
+    bool needsClientId() const override { return false; }
     QString clientId() const override { return QStringLiteral("1"); }
     void setClientId(const QString &) override {}
     bool isSignedIn() const override { return signedIn; }
@@ -192,6 +193,17 @@ private slots:
         settle();
         QCOMPARE(account.saved.size(), 6);
 
+        // An anime that is not in the library.
+        QCOMPARE(sync->statusOf(9), AnimeSyncController::NotListed);
+        sync->setStatusOf(9, AnimeSyncController::Planned, 24);
+        QCOMPARE(sync->statusOf(9), AnimeSyncController::Planned);
+        QCOMPARE(sync->progressOf(9), 0);
+        sync->setStatusOf(9, AnimeSyncController::Completed, 24);
+        QCOMPARE(sync->progressOf(9), 24);
+        QCOMPARE(account.saved.mid(6), (QStringList{QStringLiteral("9:1:0"), QStringLiteral("9:4:24")}));
+        settle();
+        account.saved.resize(6);
+
         // What was watched without a connection follows after it is back.
         account.list.entries.remove(1);
         account.broken = true;
@@ -208,6 +220,8 @@ private slots:
 
         sync->signOut();
         QVERIFY(!sync->canTrack());
+        QVERIFY(!sync->hasList());
+        sync->setStatusOf(9, AnimeSyncController::Watching, 24); // Does nothing.
         videos.setWatched(id(QStringLiteral("Show S1 E3")), true);
         settle();
         QCOMPARE(account.saved.size(), 7);
@@ -246,6 +260,8 @@ private slots:
         QSignalSpy problems(&account, &IAnimeAccount::problem);
         account.signIn();
         QCOMPARE(problems.size(), 1); // No ID yet.
+        QVERIFY(account.needsClientId());
+        QVERIFY(!AniListAccount(client, secrets, QStringLiteral("1")).needsClientId());
         account.setClientId(QStringLiteral(" 42 "));
         account.signIn();
         QCOMPARE(browser.size(), 1);

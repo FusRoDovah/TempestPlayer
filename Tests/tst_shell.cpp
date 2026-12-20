@@ -111,6 +111,7 @@ private slots:
         AnimeController anime(videos, settings, animeFinder);
         class Account final : public IAnimeAccount {
         public:
+            bool needsClientId() const override { return true; }
             QString clientId() const override { return {}; }
             void setClientId(const QString &) override {}
             bool isSignedIn() const override { return signedIn; }
@@ -304,6 +305,17 @@ private slots:
         extensionHost.flush();
         QCOMPARE(extensions.streams().size(), 1);
         QTest::qWait(50);
+        // Its status at AniList, also for what is not in the library.
+        for (QObject *dialog : shell->findChildren<QObject *>(QStringLiteral("animeListDialog"))) {
+            QMetaObject::invokeMethod(dialog, "ask", Q_ARG(QString, QStringLiteral("Show (Dub)")));
+            QTRY_COMPARE(anime.results().size(), 1);
+            QTest::qWait(50);
+            animeSync.setStatusOf(1, AnimeSyncController::Dropped, 0);
+            QTest::qWait(50);
+            QMetaObject::invokeMethod(dialog, "close");
+            QTRY_VERIFY(!dialog->property("visible").toBool());
+        }
+        QCOMPARE(animeSync.statusOf(1), AnimeSyncController::Dropped);
         QTest::keyClick(&window, Qt::Key_Escape);
         QVERIFY(extensions.item().isNull());
 

@@ -51,7 +51,7 @@ The *Anime* page can show which of your series are anime, with covers, descripti
 
 Only titles that are the same count as a match. If one is wrong or missing, open the series and choose *Wrong Anime?* or *Find Anime...*.
 
-The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. The sign-in stays in Windows Credential Manager.
+The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. You can also set the status of any anime, such as *Watching* or *Planned*: use *Set a Status...* on the *Anime* page, or *AniList Status...* at a title in the *Catalog*. Episodes streamed from a plugin are not counted. The sign-in stays in Windows Credential Manager.
 
 ## Spotify
 

@@ -35,7 +35,9 @@ public:
 
     using QObject::QObject;
 
-    /// Identifies this application to the service; empty if it must be entered.
+    /// Whether the user has to enter the ID that identifies this application
+    /// to the service.
+    virtual bool needsClientId() const = 0;
     virtual QString clientId() const = 0;
     virtual void setClientId(const QString &clientId) = 0;
     virtual bool isSignedIn() const = 0;

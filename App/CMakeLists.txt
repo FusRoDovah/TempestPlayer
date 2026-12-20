@@ -21,7 +21,7 @@ set_target_properties(tempest_player PROPERTIES
 # Public; it only names the application to Discord.
 set(TEMPEST_DISCORD_APPLICATION_ID "1582917569340506174" CACHE STRING "Discord application for Rich Presence")
 # Public as well. Without one, users have to create an app at AniList to sync.
-set(TEMPEST_ANILIST_CLIENT_ID "" CACHE STRING "AniList application for syncing watch lists")
+set(TEMPEST_ANILIST_CLIENT_ID "60868" CACHE STRING "AniList application for syncing watch lists")
 target_compile_definitions(tempest_player PRIVATE
     TEMPEST_VERSION="${PROJECT_VERSION}"
     TEMPEST_DISCORD_APPLICATION_ID="${TEMPEST_DISCORD_APPLICATION_ID}"

@@ -7,6 +7,7 @@ qt_add_qml_module(tempest_presentation
     QML_FILES
         ActionButton.qml
         AnimeDialog.qml
+        AnimeListDialog.qml
         AnimePage.qml
         ArtistPage.qml
         ArtistText.qml
@@ -57,6 +58,7 @@ qt_add_qml_module(tempest_presentation
         SquareButton.qml
         StatsChart.qml
         StatsPage.qml
+        StatusBox.qml
         TabStrip.qml
         TagEditor.qml
         Theme.qml

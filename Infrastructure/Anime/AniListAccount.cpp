@@ -52,7 +52,7 @@ QString randomText(int length)
 } // namespace
 
 AniListAccount::AniListAccount(AniListClient &client, ISecretStore &secrets, QString clientId, QObject *parent)
-    : IAnimeAccount(parent), m_client(client), m_secrets(secrets), m_clientId(std::move(clientId)), m_server(new QTcpServer(this))
+    : IAnimeAccount(parent), m_client(client), m_secrets(secrets), m_needsClientId(clientId.isEmpty()), m_clientId(std::move(clientId)), m_server(new QTcpServer(this))
 {
     if (m_clientId.isEmpty())
         m_clientId = secrets.read(kClientIdKey).value;

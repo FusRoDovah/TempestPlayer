@@ -57,6 +57,10 @@ Item {
             pageBeforeNowPlaying = page;
         page = "nowplaying";
     }
+    function showAnimeSettings(): void {
+        page = "settings";
+        settingsPage.showAnime();
+    }
     function leaveArtist(): void {
         if (!artist.back())
             page = pageBeforeArtist === "nowplaying" && !player.hasMedia ? "music" : pageBeforeArtist;
@@ -262,10 +266,7 @@ Item {
         anime: root.anime
         animeSync: root.animeSync
         library: root.library
-        onAccountRequested: {
-            root.page = "settings";
-            settingsPage.showAnime();
-        }
+        onAccountRequested: root.showAnimeSettings()
     }
     Item {
         id: spotifyArea
@@ -286,7 +287,10 @@ Item {
         visible: root.page === "catalog"
         anchors.fill: pageArea
         extensions: root.extensions
+        anime: root.anime
+        animeSync: root.animeSync
         onExtensionsRequested: root.page = "extensions"
+        onAccountRequested: root.showAnimeSettings()
     }
     UrlPage {
         id: urlPage

@@ -9,7 +9,10 @@ Item {
     id: root
 
     required property ExtensionController extensions
+    required property AnimeController anime
+    required property AnimeSyncController animeSync
     signal extensionsRequested()
+    signal accountRequested()
 
     readonly property var item: extensions.item ?? null
 
@@ -41,6 +44,12 @@ Item {
             icon.name: "tune"
             onClicked: optionsDialog.open()
         }
+    }
+    AnimeListDialog {
+        id: listDialog
+        anime: root.anime
+        animeSync: root.animeSync
+        onAccountRequested: root.accountRequested()
     }
     ExtensionOptions { id: optionsDialog; objectName: "extensionOptions"; extensions: root.extensions }
 
@@ -207,6 +216,11 @@ Item {
                         font { family: Theme.body; pixelSize: 14 }
                         color: root.item?.error ? Theme.danger : Theme.textMuted
                     }
+                }
+                ActionButton {
+                    text: qsTr("AniList Status...")
+                    icon.name: "playlist_add_check"
+                    onClicked: listDialog.ask(root.item?.title ?? "")
                 }
             }
         }

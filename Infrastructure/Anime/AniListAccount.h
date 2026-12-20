@@ -27,6 +27,7 @@ public:
     /// has to enter one.
     AniListAccount(AniListClient &client, ISecretStore &secrets, QString clientId, QObject *parent = nullptr);
 
+    bool needsClientId() const override { return m_needsClientId; }
     QString clientId() const override { return m_clientId; }
     void setClientId(const QString &clientId) override;
     bool isSignedIn() const override { return !m_token.isEmpty(); }
@@ -47,6 +48,7 @@ private:
 
     AniListClient &m_client;
     ISecretStore &m_secrets;
+    const bool m_needsClientId;
     QString m_clientId;
     QString m_token;
     int m_userId = 0;

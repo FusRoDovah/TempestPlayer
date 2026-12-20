@@ -30,6 +30,8 @@ class AnimeSyncController : public QObject {
     /// Whether the user has to enter the ID of an application.
     Q_PROPERTY(bool needsClientId READ needsClientId CONSTANT)
     Q_PROPERTY(QString clientId READ clientId WRITE setClientId NOTIFY changed)
+    /// The user's list is known, so it can be changed.
+    Q_PROPERTY(bool hasList READ hasList NOTIFY changed)
     /// Whether the open season can be on the list.
     Q_PROPERTY(bool canTrack READ canTrack NOTIFY seasonChanged)
     /// Of the open season.
@@ -48,9 +50,10 @@ public:
     bool isSignedIn() const { return m_account.isSignedIn(); }
     bool isSigningIn() const { return m_account.isSigningIn(); }
     bool isBusy() const { return m_isLoading || m_saving > 0; }
+    bool hasList() const { return m_list.has_value(); }
     QString userName() const { return m_list ? m_list->userName : QString(); }
     QString problem() const { return m_problem; }
-    bool needsClientId() const { return m_needsClientId; }
+    bool needsClientId() const { return m_account.needsClientId(); }
     QString clientId() const { return m_account.clientId(); }
     void setClientId(const QString &clientId);
     bool canTrack() const { return m_list && !m_parts.isEmpty(); }
@@ -58,6 +61,13 @@ public:
     void setStatus(Status status);
     int progress() const;
     int episodes() const { return m_episodes; }
+
+    /// Of any anime, by its number at the service. seasonChanged() tells when
+    /// these can have changed.
+    Q_INVOKABLE tempest::AnimeSyncController::Status statusOf(int id) const;
+    Q_INVOKABLE int progressOf(int id) const;
+    /// The episodes (0 if not known) are all watched if it is completed.
+    Q_INVOKABLE void setStatusOf(int id, tempest::AnimeSyncController::Status status, int episodes);
 
     /// Also allows to look up anime, without which there is nothing to sync.
     Q_INVOKABLE void signIn();
@@ -97,7 +107,6 @@ private:
     VideoController &m_videos;
     ISettingsStore &m_settings;
     IAnimeAccount &m_account;
-    const bool m_needsClientId;
     std::optional<IAnimeAccount::List> m_list;
     QElapsedTimer m_listAge;
     QElapsedTimer m_lastFailure;
