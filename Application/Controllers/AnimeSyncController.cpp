@@ -1,7 +1,9 @@
 #include "Controllers/AnimeSyncController.h"
 
+#include "Anime/EpisodeLabel.h"
 #include "Controllers/AnimeController.h"
 #include "Controllers/VideoController.h"
+#include "Library/VideoName.h"
 
 #include <QJsonArray>
 
@@ -11,6 +13,7 @@ namespace tempest {
 namespace {
 
 const QString kAgreedKey = QStringLiteral("anime.agreed");
+const QString kStreamedKey = QStringLiteral("anime.streamed");
 const QString kUserKey = QStringLiteral("anime.user");
 constexpr qint64 kListLifetimeMs = 10 * 60 * 1000;
 constexpr qint64 kFailurePauseMs = 60 * 1000;
@@ -71,6 +74,7 @@ void AnimeSyncController::resetSession()
 {
     ++m_session;
     m_list.reset();
+    m_streamed.clear();
     m_isLoading = false;
     m_saving = 0;
     m_lastFailure.invalidate();
@@ -109,6 +113,7 @@ void AnimeSyncController::load()
         m_isLoading = false;
         if (!list) {
             m_lastFailure.start();
+            retryLater();
             return emit changed();
         }
         m_problem.clear();
@@ -178,7 +183,7 @@ void AnimeSyncController::agree(int id, Agreed now)
 
 void AnimeSyncController::apply()
 {
-    if (!m_list || m_saving > 0)
+    if (!m_list || m_saving > 0 || saveStreamed())
         return;
     const QHash<int, Local> all = localEntries();
     QStringList watchedThere;
@@ -195,13 +200,8 @@ void AnimeSyncController::apply()
             }
         }
         if (local->watched > before.here && local->watched > there && !(isListed && remote->status == Remote::Completed)) {
-            IAnimeAccount::Change change{.status = {}, .progress = local->watched};
-            if (local->entry.episodes > 0 && local->watched >= local->entry.episodes)
-                change.status = Remote::Completed;
-            else if (!isListed || remote->status != Remote::Rewatching)
-                change.status = Remote::Watching;
             agree(id, {before.here, there});
-            save(id, change, local->watched);
+            save(id, progressChange(local->watched, local->entry.episodes, isListed ? &*remote : nullptr), local->watched);
             break; // The others follow when this is done.
         }
         agree(id, {local->watched, there});
@@ -210,16 +210,98 @@ void AnimeSyncController::apply()
         m_videos.setAllWatched(watchedThere);
 }
 
+IAnimeAccount::Change AnimeSyncController::progressChange(int watched, int episodes, const IAnimeAccount::Entry *there)
+{
+    IAnimeAccount::Change change{.status = {}, .progress = watched};
+    if (episodes > 0 && watched >= episodes)
+        change.status = Remote::Completed;
+    else if (!there || there->status != Remote::Rewatching)
+        change.status = Remote::Watching;
+    return change;
+}
+
+void AnimeSyncController::addStreamed(const StreamedEpisode &episode)
+{
+    if (!m_account.isSignedIn() || !m_anime.isOnline() || episode.series.isEmpty())
+        return;
+    m_anime.lookUp(withoutDubNote(episode.series), [this, episode, session = m_session](const QList<AnimeEntry> &entries) {
+        if (session == m_session)
+            addStreamed(episode, entries);
+    });
+}
+
+void AnimeSyncController::addStreamed(const StreamedEpisode &episode, const QList<AnimeEntry> &entries)
+{
+    const QString title = withoutDubNote(episode.series);
+    // "Name Season 2" with "S2 E5" is not the second season of that.
+    const int season = episode.season > 0 && withoutSeason(title) == title ? episode.season : 1;
+    QList<AnimeEntry> parts;
+    if (const std::optional<AnimeMatch> match = matchAnime(title, season, episode.last, entries))
+        parts = match->parts;
+    if (parts.isEmpty()) {
+        const QJsonArray chosen = m_settings.value(kStreamedKey).toObject().value(videoTitleKey(title)).toArray();
+        if (!chosen.isEmpty()) {
+            AnimeEntry entry;
+            entry.id = chosen.at(0).toInt();
+            entry.title = title;
+            entry.episodes = chosen.at(1).toInt();
+            parts.append(entry);
+        }
+    }
+    int number = episode.number;
+    for (const AnimeEntry &part : std::as_const(parts)) {
+        if (number < 1)
+            break;
+        if (part.episodes == 0 || number <= part.episodes) {
+            Streamed &streamed = m_streamed[part.id];
+            streamed = {part.title, std::max(streamed.number, number), part.episodes};
+            m_sync.start();
+            return;
+        }
+        number -= part.episodes;
+    }
+    emit notice(tr("This episode of %1 could not be matched, so AniList does not count it.").arg(title));
+}
+
+void AnimeSyncController::rememberStreamed(const QString &series, int id, int episodes)
+{
+    QJsonObject all = m_settings.value(kStreamedKey).toObject();
+    all.insert(videoTitleKey(withoutDubNote(series)), QJsonArray{id, episodes});
+    m_settings.setValue(kStreamedKey, all);
+}
+
+bool AnimeSyncController::saveStreamed()
+{
+    for (auto streamed = m_streamed.begin(); streamed != m_streamed.end();) {
+        const auto remote = m_list->entries.constFind(streamed.key());
+        const IAnimeAccount::Entry *there = remote != m_list->entries.cend() ? &*remote : nullptr;
+        if (there && (there->status == Remote::Completed || there->progress >= streamed->number)) {
+            streamed = m_streamed.erase(streamed); // Watched again.
+            continue;
+        }
+        save(streamed.key(), progressChange(streamed->number, streamed->episodes, there), -1);
+        return true;
+    }
+    return false;
+}
+
+void AnimeSyncController::retryLater()
+{
+    if (!m_streamed.isEmpty())
+        QTimer::singleShot(kFailurePauseMs + 1000, this, &AnimeSyncController::sync);
+}
+
 void AnimeSyncController::save(int id, const IAnimeAccount::Change &change, int here)
 {
     ++m_saving;
     emit changed();
-    m_account.save(id, change, [this, id, here, session = m_session](const std::optional<IAnimeAccount::Entry> &entry) {
+    m_account.save(id, change, [this, id, change, here, session = m_session](const std::optional<IAnimeAccount::Entry> &entry) {
         if (session != m_session)
             return;
         --m_saving;
         if (!entry) {
             m_lastFailure.start();
+            retryLater();
             return emit changed();
         }
         m_problem.clear();
@@ -227,6 +309,11 @@ void AnimeSyncController::save(int id, const IAnimeAccount::Change &change, int 
             m_list->entries.insert(id, *entry);
         if (here >= 0)
             agree(id, {here, entry->progress});
+        if (const auto streamed = m_streamed.constFind(id); streamed != m_streamed.cend() && streamed->number <= change.progress.value_or(0)) {
+            emit notice(streamed->episodes > 0 ? tr("AniList: %1, %2 of %3 episodes watched").arg(streamed->title).arg(entry->progress).arg(streamed->episodes)
+                                               : tr("AniList: %1, %2 episodes watched").arg(streamed->title).arg(entry->progress));
+            m_streamed.erase(streamed);
+        }
         emit changed();
         emit seasonChanged();
         m_sync.start();

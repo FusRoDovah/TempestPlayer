@@ -37,6 +37,7 @@
 #include "Services/PlaybackSwitch.h"
 #include "Services/QueueKeeper.h"
 #include "Services/StoreRunner.h"
+#include "Services/StreamedEpisodeKeeper.h"
 #include "Services/VideoProgressKeeper.h"
 #include "SqliteStore.h"
 #include "TagReader.h"
@@ -201,8 +202,12 @@ int main(int argc, char *argv[])
     QObject::connect(&player, &PlaybackController::mediaChanged, &videos, [&] { videos.setCurrent(player.source()); });
     MangayomiExtensions extensionHost(localData.filePath(QStringLiteral("extensions")));
     ExtensionController extensions(extensionHost, settings);
+    StreamedEpisodeKeeper streamedEpisodes(player);
+    QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &animeSync,
+                     [&animeSync](const StreamedEpisode &episode) { animeSync.addStreamed(episode); });
     QObject::connect(&extensions, &ExtensionController::playRequested, &videos, [&](const StreamRequest &stream) {
         mpvEngine.prepare(stream);
+        streamedEpisodes.expect(stream);
         videos.open(stream.source, stream.title);
     });
     QObject::connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);

@@ -127,6 +127,7 @@ private slots:
         QCOMPARE(stream.title, QStringLiteral("Show - Episode 2"));
         QCOMPARE(stream.headers.value(QStringLiteral("Referer")), QStringLiteral("https://a.example/"));
         QCOMPARE(stream.subtitles.size(), 1);
+        QCOMPARE(stream.episode, (StreamedEpisode{QStringLiteral("Show"), 0, 2, 2}));
 
         host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'magnet:?xt=1', 'quality': 'Torrent'}]");
         extensions.openEpisode(0);
@@ -148,6 +149,7 @@ private slots:
         host.flush();
         extensions.play(0);
         QCOMPARE(played[1][0].value<StreamRequest>().title, QStringLiteral("Film"));
+        QCOMPARE(played[1][0].value<StreamRequest>().episode.number, 1);
 
         host.answers[QStringLiteral("search")] = json("{'list': [], 'hasNextPage': false}");
         extensions.show(ExtensionController::Search, QStringLiteral(" slime "));

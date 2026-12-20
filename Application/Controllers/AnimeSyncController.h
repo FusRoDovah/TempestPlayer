@@ -2,6 +2,7 @@
 
 #include "Anime/AnimeMatch.h"
 #include "Anime/IAnimeAccount.h"
+#include "Playback/StreamRequest.h"
 #include "Settings/ISettingsStore.h"
 
 #include <QElapsedTimer>
@@ -69,6 +70,12 @@ public:
     /// The episodes (0 if not known) are all watched if it is completed.
     Q_INVOKABLE void setStatusOf(int id, tempest::AnimeSyncController::Status status, int episodes);
 
+    /// Counts an episode that is not in the library.
+    void addStreamed(const tempest::StreamedEpisode &episode);
+    /// The user said what this title of a website is. Used if the title alone
+    /// does not tell.
+    Q_INVOKABLE void rememberStreamed(const QString &series, int id, int episodes);
+
     /// Also allows to look up anime, without which there is nothing to sync.
     Q_INVOKABLE void signIn();
     Q_INVOKABLE void cancelSignIn() { m_account.cancelSignIn(); }
@@ -78,6 +85,7 @@ public:
 signals:
     void changed();
     void seasonChanged();
+    void notice(const QString &text);
 
 private:
     /// Progress of an anime here and at the service when they last agreed.
@@ -91,6 +99,16 @@ private:
         int watched = 0; ///< The last of them, counted as the entry does.
         QList<std::pair<int, QString>> open; ///< Numbers and videos not started.
     };
+    /// Streamed episodes on their way to the list.
+    struct Streamed {
+        QString title;
+        int number = 0;
+        int episodes = 0;
+    };
+    void addStreamed(const StreamedEpisode &episode, const QList<AnimeEntry> &entries);
+    bool saveStreamed();
+    void retryLater();
+    static IAnimeAccount::Change progressChange(int watched, int episodes, const IAnimeAccount::Entry *there);
     void resetSession();
     void sync();
     void load();
@@ -110,6 +128,7 @@ private:
     std::optional<IAnimeAccount::List> m_list;
     QElapsedTimer m_listAge;
     QElapsedTimer m_lastFailure;
+    QHash<int, Streamed> m_streamed; ///< By the number of the anime.
     QJsonObject m_agreed; ///< By the number of the anime: [here, there].
     bool m_isLoading = false;
     int m_saving = 0; ///< Changes on their way.

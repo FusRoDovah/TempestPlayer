@@ -31,6 +31,7 @@ tempest_add_test(tst_anime
     LIBRARIES tempest_application tempest_anime tempest_database tempest_settings Qt6::Network
 )
 tempest_add_test(tst_animesync
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_anime tempest_database tempest_settings Qt6::Network
 )
 tempest_add_test(tst_videoname LIBRARIES tempest_core)

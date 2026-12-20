@@ -1,6 +1,8 @@
 tempest_add_layer(tempest_core
     Anime/AnimeMatch.cpp
     Anime/AnimeMatch.h
+    Anime/EpisodeLabel.cpp
+    Anime/EpisodeLabel.h
     Anime/IAnimeAccount.h
     Anime/IAnimeFinder.h
     Extensions/IExtensionHost.h

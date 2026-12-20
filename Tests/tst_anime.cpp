@@ -1,4 +1,5 @@
 #include "AniList.h"
+#include "Anime/EpisodeLabel.h"
 #include "AniListClient.h"
 #include "Anime/AnimeMatch.h"
 #include "Controllers/AnimeController.h"
@@ -149,6 +150,27 @@ private slots:
             QCOMPARE(withoutSeason(QLatin1String(title)), QStringLiteral("Name"));
         QCOMPARE(withoutSeason(QStringLiteral("Kaiju No. 8")), QStringLiteral("Kaiju No. 8"));
         QCOMPARE(withoutSeason(QStringLiteral("Season 2")), QStringLiteral("Season 2"));
+    }
+
+    void readsEpisodesOfWebsites()
+    {
+        const struct {
+            const char *text;
+            EpisodeLabel label;
+        } cases[] = {
+            {"Episode 5", {0, 5}}, {"Episode 12: The 3 Sisters", {0, 12}}, {"Ep. 7", {0, 7}}, {"EP7 - Title", {0, 7}}, {"E1000", {0, 1000}},
+            {"S02E12", {2, 12}}, {"S2 E5 - Title", {2, 5}}, {"Season 2 Episode 3", {2, 3}}, {"Folge 4", {0, 4}}, {"5", {0, 5}},
+            {"#5", {0, 5}}, {"5 - Title", {0, 5}}, {"5. Title", {0, 5}}, {"\u7b2c5\u8a71", {0, 5}}, {"The Apothecary Diaries Episode 9 (Sub)", {0, 9}},
+            {"Episode 12.5", {}}, {"Episode 1-2", {}}, {"12.5", {}}, {"Special 1", {}}, {"OVA Episode 1", {}}, {"Watch", {}}, {"3 Sisters", {}}, {"", {}},
+            {"Series 4", {}},
+        };
+        for (const auto &[text, label] : cases) {
+            const EpisodeLabel read = readEpisodeLabel(QString::fromUtf8(text));
+            QVERIFY2(read == label, qPrintable(QStringLiteral("%1: %2 %3").arg(QString::fromUtf8(text)).arg(read.season).arg(read.number)));
+        }
+        QCOMPARE(withoutDubNote(QStringLiteral("Name (Dub)")), QStringLiteral("Name"));
+        QCOMPARE(withoutDubNote(QStringLiteral("Name [English Dub] ")), QStringLiteral("Name"));
+        QCOMPARE(withoutDubNote(QStringLiteral("Name (2019)")), QStringLiteral("Name (2019)"));
     }
 
     void cleansDescriptions()

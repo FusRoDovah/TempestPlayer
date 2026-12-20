@@ -65,6 +65,11 @@ public:
 
     /// What a season of a series in the library is.
     std::optional<AnimeMatch> match(const SeriesItem &series, int season);
+    /// Asks for something that is not in the library. Not answered until the
+    /// service can be reached, and not at all while looking up is switched off.
+    void lookUp(const QString &title, std::function<void(const QList<AnimeEntry> &entries)> done);
+    /// "Name" for "Name (Dub)".
+    Q_INVOKABLE QString plainTitle(const QString &title) const;
 
     Q_INVOKABLE void retry();
     /// Looks for what the open season could be.
@@ -86,10 +91,11 @@ signals:
 
 private:
     struct Job {
-        enum Kind { Series, Entry, Search };
+        enum Kind { Series, Entry, Search, Title };
         Kind kind;
         IAnimeFinder::Query query;
         QString seriesId = {};
+        std::function<void(const QList<AnimeEntry> &)> done = {};
     };
     void refresh();
     void work();

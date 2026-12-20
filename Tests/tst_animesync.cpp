@@ -4,8 +4,11 @@
 #include "Controllers/AnimeSyncController.h"
 #include "Controllers/VideoController.h"
 #include "JsonSettingsStore.h"
+#include "Controllers/PlaybackController.h"
 #include "Services/StoreRunner.h"
+#include "Services/StreamedEpisodeKeeper.h"
 #include "SqliteStore.h"
+#include "Support/FakePlaybackEngine.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -36,7 +39,7 @@ class FakeFinder final : public IAnimeFinder {
 public:
     void find(const Query &query, Done done) override
     {
-        done(query.title == u"Show" ? QList{entry(1, QStringLiteral("Show"), 3), entry(2, QStringLiteral("Show Season 2"), 2),
+        done(query.title.startsWith(u"Show") ? QList{entry(1, QStringLiteral("Show"), 3), entry(2, QStringLiteral("Show Season 2"), 2),
                                             entry(3, QStringLiteral("Show Season 2 Part 2"), 2)}
                                     : QList<AnimeEntry>());
     }
@@ -225,6 +228,77 @@ private slots:
         videos.setWatched(id(QStringLiteral("Show S1 E3")), true);
         settle();
         QCOMPARE(account.saved.size(), 7);
+    }
+
+    void countsStreamedEpisodes()
+    {
+        StoreRunner runner([] { return std::make_unique<SqliteStore>(QStringLiteral(":memory:")); });
+        JsonSettingsStore settings{QString()};
+        VideoController videos(runner);
+        FakeFinder finder;
+        AnimeController anime(videos, settings, finder);
+        FakeAccount account;
+        AnimeSyncController sync(anime, videos, settings, account);
+        QSignalSpy notices(&sync, &AnimeSyncController::notice);
+        const auto add = [&](const char *series, int season, int number, int last) {
+            sync.addStreamed({QLatin1String(series), season, number, last});
+            QTest::qWait(700);
+            return account.saved.join(u' ');
+        };
+        QCOMPARE(add("Show", 0, 1, 3), QString()); // Not signed in.
+        account.list.entries.insert(1, {Remote::Planned, 0});
+        sync.signIn();
+        QCOMPARE(add("Show (Dub)", 0, 2, 3), QStringLiteral("1:0:2"));
+        QCOMPARE(notices.size(), 1);
+        QCOMPARE(add("Show", 0, 1, 3), QStringLiteral("1:0:2")); // Watched again.
+        QCOMPARE(add("Show", 0, 3, 3), QStringLiteral("1:0:2 1:4:3")); // The last.
+        account.saved.clear();
+        // Seasons by label and by title, and the second part of one.
+        QCOMPARE(add("Show", 2, 1, 4), QStringLiteral("2:0:1"));
+        QCOMPARE(add("Show Season 2", 2, 3, 4), QStringLiteral("2:0:1 3:0:1"));
+        account.saved.clear();
+
+        // Unclear ones are left alone, and the user can help.
+        notices.clear();
+        QCOMPARE(add("Show", 0, 9, 9), QString());
+        QCOMPARE(add("Show", 0, 0, 3), QString());
+        QCOMPARE(add("Odd Name", 0, 4, 12), QString());
+        QCOMPARE(notices.size(), 3);
+        sync.rememberStreamed(QStringLiteral("Odd Name (Dub)"), 8, 12);
+        QCOMPARE(add("Odd Name", 0, 4, 12), QStringLiteral("8:0:4"));
+        account.broken = true;
+        add("Odd Name", 0, 5, 12);
+        account.broken = false;
+        sync.syncNow(); // Not lost.
+        QTRY_COMPARE(account.saved.constLast(), QStringLiteral("8:0:5"));
+    }
+
+    void noticesWatchedStreams()
+    {
+        FakePlaybackEngine engine;
+        JsonSettingsStore settings{QString()};
+        PlaybackController player(engine, settings);
+        StreamedEpisodeKeeper keeper(player);
+        QSignalSpy watched(&keeper, &StreamedEpisodeKeeper::watched);
+        engine.setFileDuration(100'000);
+        // The engine only plays what exists.
+        const QUrl source = QUrl::fromLocalFile(QCoreApplication::applicationFilePath());
+        const auto play = [&](int seconds) {
+            player.open(source);
+            QTRY_COMPARE(engine.state(), PlaybackState::Playing);
+            engine.setHasVideo(true);
+            for (int i = 0; i < seconds; ++i)
+                engine.advance(1000);
+        };
+        play(95); // Something else.
+        QCOMPARE(watched.size(), 0);
+        keeper.expect({.source = source, .title = {}, .headers = {}, .subtitles = {}, .audio = {}, .episode = {QStringLiteral("Show"), 0, 4, 12}});
+        play(85);
+        QCOMPARE(watched.size(), 0);
+        for (int i = 0; i < 9; ++i)
+            engine.advance(1000);
+        QCOMPARE(watched.size(), 1);
+        QCOMPARE(watched.at(0).at(0).value<StreamedEpisode>().number, 4);
     }
 
     void signsInAndUsesTheList()

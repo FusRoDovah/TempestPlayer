@@ -1,5 +1,6 @@
 #include "Controllers/AnimeController.h"
 
+#include "Anime/EpisodeLabel.h"
 #include "Controllers/VideoController.h"
 
 namespace tempest {
@@ -176,6 +177,8 @@ void AnimeController::finish(const Job &job, const std::optional<QList<AnimeEntr
     } else if (!entries) {
         m_failed = true;
         m_retryFrom.setRemainingTime(std::chrono::seconds(kSecondsUntilRetry));
+    } else if (job.kind == Job::Title) {
+        job.done(*entries);
     } else if (job.kind == Job::Entry) {
         // One that was deleted is remembered as empty, not asked for again.
         m_entries.insert(job.query.id, entries->value(0));
@@ -306,6 +309,20 @@ void AnimeController::search(const QString &title)
     setResults({}, Searching);
     emit stateChanged();
     work();
+}
+
+void AnimeController::lookUp(const QString &title, std::function<void(const QList<AnimeEntry> &)> done)
+{
+    if (!m_online)
+        return;
+    m_jobs.insert(m_isBusy ? 1 : 0, {.kind = Job::Title, .query = {.title = title.simplified()}, .done = std::move(done)});
+    m_failed = false;
+    work();
+}
+
+QString AnimeController::plainTitle(const QString &title) const
+{
+    return withoutDubNote(title);
 }
 
 void AnimeController::clearSearch()

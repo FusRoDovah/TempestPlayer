@@ -411,6 +411,10 @@ Item {
         function onNotice(text) { toast.show(text); }
     }
     Connections {
+        target: root.animeSync
+        function onNotice(text) { toast.show(text); }
+    }
+    Connections {
         target: root.playlists
         function onNotice(text) { toast.show(text); }
     }

@@ -11,6 +11,9 @@ Panel {
     required property AnimeController anime
     required property AnimeSyncController animeSync
 
+    /// What a website calls the anime that is looked for, if there is one.
+    property string streamed
+
     signal accountRequested()
 
     objectName: "animeListDialog"
@@ -19,8 +22,8 @@ Panel {
     onClosed: anime.clearSearch()
 
     function ask(text: string): void {
-        // Websites name versions that are one anime at AniList.
-        field.text = text.replace(/\s*[(\[]\s*(dub|dubbed|sub|subbed|uncensored)\s*[)\]]\s*$/i, "");
+        streamed = text;
+        field.text = anime.plainTitle(text);
         open();
         anime.search(field.text);
         field.forceActiveFocus();
@@ -137,7 +140,11 @@ Panel {
                         enabled: root.animeSync.hasList
                         opacity: enabled ? 1 : 0.4
                         wanted: result.wanted
-                        onChosen: status => root.animeSync.setStatusOf(result.modelData.id, status, result.modelData.episodes)
+                        onChosen: status => {
+                            if (root.streamed !== "" && status !== AnimeSyncController.NotListed)
+                                root.animeSync.rememberStreamed(root.streamed, result.modelData.id, result.modelData.episodes);
+                            root.animeSync.setStatusOf(result.modelData.id, status, result.modelData.episodes);
+                        }
                     }
                 }
             }

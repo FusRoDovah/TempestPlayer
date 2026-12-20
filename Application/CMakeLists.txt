@@ -63,6 +63,8 @@ tempest_add_layer(tempest_application
     Services/QueueKeeper.h
     Services/StoreRunner.cpp
     Services/StoreRunner.h
+    Services/StreamedEpisodeKeeper.cpp
+    Services/StreamedEpisodeKeeper.h
     Services/VideoProgressKeeper.cpp
     Services/VideoProgressKeeper.h
 )

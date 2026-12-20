@@ -1,5 +1,6 @@
 #include "Controllers/ExtensionController.h"
 
+#include "Anime/EpisodeLabel.h"
 #include "Settings/ISettingsStore.h"
 
 #include <QDateTime>
@@ -549,8 +550,18 @@ QVariantList ExtensionController::streams() const
 
 void ExtensionController::play(int stream)
 {
-    if (stream >= 0 && stream < m_streams.size())
-        emit playRequested(m_streams.at(stream).request);
+    if (stream < 0 || stream >= m_streams.size())
+        return;
+    StreamRequest request = m_streams.at(stream).request;
+    EpisodeLabel label = readEpisodeLabel(m_episodes.at(m_episode).title);
+    if (m_episodes.size() == 1 && label.number == 0)
+        label.number = 1; // A film, or the first of a new series.
+    request.episode = {.series = m_item->value(QStringLiteral("title")).toString(), .season = label.season, .number = label.number};
+    for (const Episode &episode : std::as_const(m_episodes)) {
+        if (const EpisodeLabel other = readEpisodeLabel(episode.title); other.season == label.season)
+            request.episode.last = std::max(request.episode.last, other.number);
+    }
+    emit playRequested(request);
 }
 
 // --- Settings of an extension ---
