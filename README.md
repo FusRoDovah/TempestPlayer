@@ -63,7 +63,7 @@ With your own app from [developer.spotify.com](https://developer.spotify.com/das
 
 ## Plugins
 
-TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). On the *Plugins* page, add the address of a repository (its anime index, a `.json` file) or choose such a file on your computer, and install what you need. The *Repositories* tab lists them with how many plugins each offers; *Show Plugins* there, or the box next to the filter, shows only the plugins of one of them. *Write Your Own* opens an editor for a plugin of your own, with a working example to start from. The *Catalog* page then shows the films and series of an installed extension.
+TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). On the *Plugins* page, add the address of a repository (its anime index, a `.json` file) or choose such a file on your computer, and install what you need. The *Repositories* tab lists them with how many plugins each offers; *Show Plugins* there, or the box next to the filter, shows only the plugins of one of them. *Write Your Own* opens an editor for a plugin of your own. It starts from a short example; *Full template* in the box above the script shows every function, with series, subtitles and settings, explained in comments. Both work as they are. The *Catalog* page then shows the films and series of an installed extension.
 
 No repository is included, and the ones you add are made by other people. Use only those that you trust, and whose videos you are allowed to watch.
 

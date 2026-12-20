@@ -141,8 +141,10 @@ public:
     Q_INVOKABLE void remove(const QString &id);
 
     /// What the user can write: {id, name, language, website, script}. Without
-    /// an ID it is a new one, with an example to start from.
+    /// an ID it is a new one, with the first example to start from.
     Q_INVOKABLE QVariantMap draft(const QString &id) const;
+    /// What new plugins can start from: {name, description, website, script}.
+    Q_INVOKABLE static QVariantList examples();
     /// Saves it, also if it does not work yet, then asks it for its titles.
     /// Returns its ID, or nothing if it was not saved.
     Q_INVOKABLE QString saveDraft(const QVariantMap &draft);

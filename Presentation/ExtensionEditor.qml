@@ -12,6 +12,7 @@ Item {
     property bool isOpen: false
     property string extensionId
     property var saved: ({})
+    property int exampleIndex: 0
     readonly property bool changed: isOpen && (saved.name !== name.text || saved.language !== language.text
                                                || saved.website !== website.text || saved.script !== script.text)
     signal catalogRequested(string id)
@@ -23,6 +24,7 @@ Item {
         language.text = saved.language;
         website.text = saved.website;
         script.text = saved.script;
+        exampleIndex = 0;
         extensions.closeDraft();
         isOpen = true;
         name.forceActiveFocus();
@@ -34,6 +36,24 @@ Item {
             extensionId = id;
             saved = draft;
         }
+    }
+    // Replaces the script of a new plugin with another example.
+    function startFrom(index: int): void {
+        const all = extensions.examples();
+        const chosen = all[index];
+        const apply = () => {
+            exampleIndex = index;
+            script.text = chosen.script;
+            if (all.some(example => example.website === website.text.trim()))
+                website.text = chosen.website;
+            // Nothing written yet, so nothing to lose when leaving.
+            saved = Object.assign({}, saved, { script: chosen.script, website: website.text });
+        };
+        if (all.some(example => example.script === script.text))
+            apply();
+        else
+            confirmDialog.ask(qsTr("Start again from the %1?").arg(chosen.name.toLowerCase()),
+                              qsTr("What you wrote is replaced."), qsTr("Replace"), apply);
     }
     function close(): void {
         const leave = () => {
@@ -99,6 +119,21 @@ Item {
                 iconName: "link"
                 inputMethodHints: Qt.ImhUrlCharactersOnly
                 placeholderText: qsTr("Address of your server (this.source.baseUrl)")
+            }
+            SelectBox {
+                id: exampleBox
+                objectName: "exampleBox"
+                visible: root.extensionId === ""
+                Accessible.name: qsTr("Start from")
+                implicitWidth: 180
+                implicitHeight: 36
+                textRole: "name"
+                model: root.extensions.examples()
+                currentIndex: root.exampleIndex
+                onActivated: index => {
+                    currentIndex = Qt.binding(() => root.exampleIndex);
+                    root.startFrom(index);
+                }
             }
             SearchField {
                 id: language
@@ -180,7 +215,7 @@ Item {
             maximumLineCount: 4
             elide: Text.ElideRight
             text: root.extensions.draftResult !== "" ? root.extensions.draftResult
-                : qsTr("Plugins are written in JavaScript, in the format of Mangayomi. The example works as it is: save it, then open it in the catalog.")
+                : (root.extensionId === "" ? root.extensions.examples()[root.exampleIndex].description + " " : "") + qsTr("Plugins are written in JavaScript, in the format of Mangayomi. The examples work as they are: save one, then open it in the catalog.")
             font { family: Theme.body; pixelSize: 13 }
             color: root.extensions.draftState === ExtensionController.DraftFails ? Theme.danger
                  : root.extensions.draftState === ExtensionController.DraftWorks ? Theme.accent : Theme.textMuted

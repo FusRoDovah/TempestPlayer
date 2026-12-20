@@ -64,8 +64,10 @@ private slots:
                     socket->write("HTTP/1.1 302 Found\r\nLocation: http://192.168.255.1/\r\nContent-Length: 0\r\n\r\n");
                     return;
                 }
-                const bool known = m_pages.contains(path);
-                const QByteArray body = known ? m_pages.value(path) : QByteArrayLiteral("Nothing here");
+                // Pages without a query answer every query.
+                const QByteArray page = m_pages.contains(path) ? path : path.split('?').constFirst();
+                const bool known = m_pages.contains(page);
+                const QByteArray body = known ? m_pages.value(page) : QByteArrayLiteral("Nothing here");
                 socket->write((known ? "HTTP/1.1 200 OK\r\nX-Test: Yes\r\n" : "HTTP/1.1 404 Not Found\r\n")
                               + QByteArray("Content-Type: text/html\r\nContent-Length: ") + QByteArray::number(body.size())
                               + "\r\n\r\n" + body);
@@ -315,6 +317,45 @@ private slots:
         QCOMPARE(host.installed().size(), 1);
         QVERIFY(host.installed().constFirst().own);
         QCOMPARE(host.script(id), QStringLiteral("class {"));
+    }
+
+    void runsTheFullTemplate()
+    {
+        m_pages["/advancedsearch.php"] = R"({"response": {"numFound": 1, "docs": [{"identifier": "show", "title": "Show"}]}})";
+        m_pages["/metadata/show"] = R"({"metadata": {"title": "Show", "description": "<b>Old</b> show", "subject": "TV; Comedy"},
+            "files": [{"name": "e2.mp4", "source": "original"}, {"name": "e1.mp4", "source": "original", "height": "480"},
+                      {"name": "e1.ogv", "source": "derivative", "original": "e1.mp4", "height": "300"},
+                      {"name": "e1.srt", "source": "original"}, {"name": "e1.avi", "source": "original"}]})";
+        QTemporaryDir folder;
+        MangayomiExtensions host(folder.path());
+        JsonSettingsStore settings{QString()};
+        ExtensionController extensions(host, settings);
+        const QVariantList examples = ExtensionController::examples();
+        QCOMPARE(examples.size(), 2);
+        QVariantMap draft = examples.at(1).toMap();
+        QVERIFY(draft[QStringLiteral("script")].toString().contains(u"getSourcePreferences"));
+        QCOMPARE(draft[QStringLiteral("website")].toString(), QStringLiteral("https://archive.org"));
+        draft[QStringLiteral("name")] = QStringLiteral("Full");
+        draft[QStringLiteral("website")] = site();
+        const QString id = extensions.saveDraft(draft);
+        QTRY_VERIFY(extensions.draftState() != ExtensionController::DraftTesting);
+        QCOMPARE(extensions.draftResult(), QStringLiteral("Saved. It lists 1 title."));
+        QVERIFY(m_requests.constLast().contains("collection%3Aprelinger")); // The setting's default.
+
+        extensions.openSource(id);
+        QTRY_COMPARE(extensions.results()->rowCount(), 1);
+        extensions.openItem(0);
+        // One format only, in order.
+        QTRY_COMPARE(extensions.episodes().size(), 2);
+        QCOMPARE(extensions.episodes().at(0).toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Episode 1"));
+        QCOMPARE(extensions.item().toMap().value(QStringLiteral("description")).toString(), QStringLiteral("Old show"));
+        extensions.openEpisode(0);
+        QTRY_COMPARE(extensions.streams().size(), 2);
+        const QVariantMap best = extensions.streams().at(0).toMap();
+        QCOMPARE(best.value(QStringLiteral("title")).toString(), QStringLiteral("480p"));
+        QVERIFY(best.value(QStringLiteral("details")).toString().contains(u"1 subtitle"));
+        m_pages.remove("/advancedsearch.php");
+        m_pages.remove("/metadata/show");
     }
 
     void installsAndRuns()

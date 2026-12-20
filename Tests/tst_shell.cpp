@@ -315,8 +315,15 @@ private slots:
         QMetaObject::invokeMethod(pluginEditor, "edit", Q_ARG(QString, QString()));
         QTest::qWait(50);
         QVERIFY(pluginEditor->property("visible").toBool());
-        QMetaObject::invokeMethod(pluginEditor, "save"); // Without a name.
         auto *script = shell->findChild<QQuickItem *>(QStringLiteral("extensionScript"));
+        // Another example replaces an untouched one without asking.
+        auto *exampleBox = shell->findChild<QQuickItem *>(QStringLiteral("exampleBox"));
+        QVERIFY(exampleBox && exampleBox->isVisible());
+        QMetaObject::invokeMethod(pluginEditor, "startFrom", Q_ARG(int, 1));
+        QVERIFY(script->property("text").toString().contains(u"getSourcePreferences"));
+        QCOMPARE(exampleBox->property("currentIndex").toInt(), 1);
+        QVERIFY(!pluginEditor->property("changed").toBool());
+        QMetaObject::invokeMethod(pluginEditor, "save"); // Without a name.
         script->forceActiveFocus();
         const int length = script->property("length").toInt();
         QTest::keyClick(&window, Qt::Key_Space); // Not for the player.

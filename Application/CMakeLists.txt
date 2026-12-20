@@ -72,5 +72,12 @@ tempest_add_layer(tempest_application
     Services/VideoProgressKeeper.cpp
     Services/VideoProgressKeeper.h
 )
+qt_add_resources(tempest_application "examples"
+    PREFIX "/tempest/examples"
+    BASE Examples
+    FILES
+        Examples/Short.js
+        Examples/Full.js
+)
 set_target_properties(tempest_application PROPERTIES AUTOMOC ON)
 target_link_libraries(tempest_application PUBLIC tempest_core)
