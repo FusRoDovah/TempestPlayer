@@ -41,6 +41,7 @@ public:
 private:
     QJsonObject config() const;
     std::optional<TempestTheme> load(const QString &folder, const QString &id) const;
+    void addMotif(TempestTheme &theme, const QString &folder) const;
     bool ensure();
     bool locked(const std::function<bool()> &work);
     bool writeConfig(QJsonObject config);

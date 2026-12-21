@@ -28,6 +28,14 @@ class LookController : public QObject {
     Q_PROPERTY(QString globalName READ globalName NOTIFY changed)
     /// TempestHome is set to give every app the same theme, so a choice here waits.
     Q_PROPERTY(bool fixed READ isFixed NOTIFY changed)
+    /// Show the theme's background art, when it has one (otherwise the player's ornaments).
+    Q_PROPERTY(bool art READ showsArt WRITE setArt NOTIFY changed)
+    /// The parts of the theme's background art: [{x, y, width, height, originX, originY, unit, animations}],
+    /// in art coordinates (1280 x 900), the still part first. Empty without art.
+    Q_PROPERTY(QVariantList motifParts READ motifParts NOTIFY changed)
+    Q_PROPERTY(double motifOpacity READ motifOpacity NOTIFY changed)
+    /// Changes whenever the art does, for image://motif/<key>/<part>.
+    Q_PROPERTY(QString motifKey READ motifKey NOTIFY changed)
 
 public:
     /// Both must outlive the controller.
@@ -44,6 +52,13 @@ public:
     QString own() const { return m_source.own(); }
     QString globalName() const;
     bool isFixed() const { return m_source.mode() == QStringLiteral("global"); }
+    bool showsArt() const { return m_art; }
+    void setArt(bool art);
+    QVariantList motifParts() const;
+    double motifOpacity() const { return m_theme.motifOpacity; }
+    QString motifKey() const { return QStringLiteral("%1-%2").arg(m_theme.id).arg(m_generation); }
+    /// The parts themselves, for drawing them.
+    QList<MotifPart> motif() const { return m_theme.motif; }
 
     /// A theme for the player, or an empty id to follow the global theme.
     Q_INVOKABLE bool choose(const QString &id);
@@ -53,6 +68,9 @@ public:
 
 signals:
     void changed();
+    /// New art (motifKey and motif()), sent just before changed(): QML asks for the pictures of the
+    /// new key at once, so whatever draws them has to have them before.
+    void motifReplaced();
 
 private:
     void reload();
@@ -60,6 +78,8 @@ private:
     IThemeSource &m_source;
     ISettingsStore &m_settings;
     bool m_tempest;
+    bool m_art;
+    int m_generation = 0;
     TempestTheme m_theme;
     QVariantMap m_colors;
 };

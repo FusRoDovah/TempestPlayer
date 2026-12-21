@@ -16,6 +16,7 @@
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "Controllers/LookController.h"
+#include "MotifImageProvider.h"
 #include "Controllers/HomeShareController.h"
 #include "Controllers/WatchSyncController.h"
 #include "ControllersQml.h"
@@ -142,6 +143,10 @@ private slots:
         LookControllerQml::instance = &look;
 
         QQmlEngine qml;
+        auto *motifImages = new MotifImageProvider; // as in the app: the theme's background art
+        motifImages->setParts(look.motifKey(), look.motif());
+        QObject::connect(&look, &LookController::motifReplaced, &qml, [&look, motifImages] { motifImages->setParts(look.motifKey(), look.motif()); });
+        qml.addImageProvider(QStringLiteral("motif"), motifImages);
         QQmlComponent component(&qml, "Tempest.Ui", "Shell");
         QQuickWindow window;
         window.resize(1280, 800);

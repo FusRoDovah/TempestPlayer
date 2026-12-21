@@ -5,6 +5,7 @@ namespace tempest {
 namespace {
 
 const QString kTempestKey = QStringLiteral("look.tempest");
+const QString kArtKey = QStringLiteral("look.art");
 
 QString text(quint32 argb)
 {
@@ -30,7 +31,8 @@ quint32 alpha(quint32 argb, quint32 value)
 } // namespace
 
 LookController::LookController(IThemeSource &source, ISettingsStore &settings, QObject *parent)
-    : QObject(parent), m_source(source), m_settings(settings), m_tempest(settings.value(kTempestKey, false).toBool())
+    : QObject(parent), m_source(source), m_settings(settings), m_tempest(settings.value(kTempestKey, false).toBool()),
+      m_art(settings.value(kArtKey, true).toBool())
 {
     connect(&m_source, &IThemeSource::changed, this, &LookController::reload);
     reload();
@@ -43,6 +45,28 @@ void LookController::setTempest(bool tempest)
     m_tempest = tempest;
     m_settings.setValue(kTempestKey, tempest);
     emit changed();
+}
+
+void LookController::setArt(bool art)
+{
+    if (art == m_art)
+        return;
+    m_art = art;
+    m_settings.setValue(kArtKey, art);
+    emit changed();
+}
+
+QVariantList LookController::motifParts() const
+{
+    QVariantList list;
+    for (const MotifPart &part : m_theme.motif)
+        list.append(QVariantMap{
+            {QStringLiteral("x"), part.box.x()}, {QStringLiteral("y"), part.box.y()},
+            {QStringLiteral("width"), part.box.width()}, {QStringLiteral("height"), part.box.height()},
+            {QStringLiteral("originX"), part.origin.x()}, {QStringLiteral("originY"), part.origin.y()},
+            {QStringLiteral("unit"), part.unit}, {QStringLiteral("animations"), part.animations},
+        });
+    return list;
 }
 
 QVariantMap LookController::playerColors(const TempestTheme &theme)
@@ -97,6 +121,8 @@ void LookController::reload()
 {
     m_theme = m_source.current();
     m_colors = playerColors(m_theme);
+    ++m_generation;
+    emit motifReplaced();
     emit changed();
 }
 

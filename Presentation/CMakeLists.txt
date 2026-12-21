@@ -64,6 +64,7 @@ qt_add_qml_module(tempest_presentation
         TabStrip.qml
         TagEditor.qml
         Theme.qml
+        ThemeArt.qml
         Toast.qml
         Toggle.qml
         TrackMenu.qml

@@ -1,4 +1,4 @@
-qt_add_executable(tempest_player main.cpp)
+qt_add_executable(tempest_player main.cpp MotifImageProvider.h)
 if(WIN32)
     enable_language(RC)
     target_sources(tempest_player PRIVATE Icon/TempestPlayer.rc)

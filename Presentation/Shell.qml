@@ -163,9 +163,16 @@ Item {
 
     Item { id: hiddenHost; anchors.fill: parent }
     Rectangle { anchors.fill: parent; color: Theme.background }
+    // The theme's background art, if it has one and it is switched on; otherwise the player's ornaments.
+    ThemeArt {
+        id: themeArt
+        anchors.fill: parent
+        visible: root.page !== "video" && Theme.tempest && TempestLook.art && parts.length > 0
+        running: visible && Qt.application.state === Qt.ApplicationActive
+    }
     Ornaments {
         anchors.fill: parent
-        visible: root.page !== "video"
+        visible: root.page !== "video" && !themeArt.visible
         animated: visible && Qt.application.state === Qt.ApplicationActive
     }
 

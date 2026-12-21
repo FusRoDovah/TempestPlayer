@@ -1,14 +1,28 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPointF>
+#include <QRectF>
 #include <QString>
+#include <QStringList>
 
 namespace tempest {
 
+/// One piece of a theme's background art (motif.svg): the still part, or one part that moves.
+/// Coordinates are those of the art, 1280 x 900, which covers the window like the other apps do.
+struct MotifPart {
+    QByteArray svg;          ///< A whole, checked SVG document that draws only this part.
+    QRectF box;              ///< The area to draw, a little larger than the part.
+    QPointF origin;          ///< What it turns and grows around (transform-origin of the animation).
+    double unit = 1.0;       ///< Art units per unit of the part, for how far it moves.
+    QStringList animations;  ///< Animation classes of the motif library (tm-spin, tm-slime, ...); empty: still.
+};
+
 /// One Tempest theme: the shared look of all Tempest apps (github.com/FusRoDovah/TempestThemes).
-/// Themes are data only: colours, a roundness and two fonts by name.
+/// Themes are data only: colours, a roundness, two fonts by name and optional background art.
 struct TempestTheme {
     QString id;
     QString name;
@@ -17,6 +31,9 @@ struct TempestTheme {
     QString headingFamily;         ///< A bundled font; empty if unknown.
     QString bodyFamily;
     int roundness = 8;             ///< Pixels.
+    /// The background art in parts, the still part first; empty without art. Only current() fills it.
+    QList<MotifPart> motif;
+    double motifOpacity = 0.65;
 };
 
 /// Where the themes come from. The shared folder belongs to no app; TempestHome

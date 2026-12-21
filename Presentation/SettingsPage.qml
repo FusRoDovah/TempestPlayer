@@ -369,6 +369,13 @@ Item {
                         checked: TempestLook.tempest
                         onToggled: TempestLook.tempest = checked
                     }
+                    Toggle {
+                        Layout.fillWidth: true
+                        visible: TempestLook.tempest
+                        text: qsTr("Show the theme's background art")
+                        checked: TempestLook.art
+                        onToggled: TempestLook.art = checked
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         visible: TempestLook.tempest
@@ -396,7 +403,7 @@ Item {
                         wrapMode: Text.Wrap
                         text: TempestLook.fixed && TempestLook.tempest
                             ? qsTr("TempestHome is set to give every Tempest app the same theme, so a choice here waits until that changes.")
-                            : qsTr("Colours, fonts and roundness of the theme that all Tempest apps share. TempestHome can manage the themes, but is not needed.")
+                            : qsTr("Colours, fonts, roundness and background art of the theme that all Tempest apps share. TempestHome can manage the themes, but is not needed.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

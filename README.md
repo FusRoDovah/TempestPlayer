@@ -63,6 +63,13 @@ For TempestHome, Player keeps `%APPDATA%\Tempest\activity\tempestplayer.json` up
 which Home shows on its dashboard. Web addresses are left out. The file stays on this computer; *Share with TempestHome* in the
 settings switches it off and removes it, and clearing the history empties it. Player works the same without TempestHome.
 
+## Tempest themes
+
+*Use the Tempest theme* in the settings gives Player the colours, fonts and roundness of the theme that all Tempest apps
+share, and its animated background art in place of the slimes (*Show the theme's background art* switches that off). The art
+is rebuilt from the theme's checked drawing parts only and moves like in the other apps; it hides on the video page and
+stands still while Player is not the active window. Themes come with Player; TempestHome can manage them, but is not needed.
+
 ## Spotify
 
 With your own app from [developer.spotify.com](https://developer.spotify.com/dashboard) and Spotify Premium, the *Spotify* page shows your library and controls an open Spotify app. Spotify's rules do not allow players that also play other services, so Spotify could block your app's ID. To build without it, set `TEMPEST_WITH_SPOTIFY` to `OFF`.

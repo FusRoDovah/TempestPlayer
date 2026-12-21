@@ -20,6 +20,7 @@
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "Controllers/LookController.h"
+#include "MotifImageProvider.h"
 #include "Controllers/HomeShareController.h"
 #include "Controllers/WatchSyncController.h"
 #include "ControllersQml.h"
@@ -263,6 +264,10 @@ int main(int argc, char *argv[])
     qmlRegisterType<MpvVideoItem>("Tempest.Video", 1, 0, "VideoSurface");
     qmlRegisterUncreatableType<YouTubeEngine>("Tempest.Video", 1, 0, "YouTubeEngine", QStringLiteral("Provided by the application"));
     QQmlApplicationEngine engine;
+    auto *motifImages = new MotifImageProvider; // the engine owns it
+    motifImages->setParts(look.motifKey(), look.motif());
+    QObject::connect(&look, &LookController::motifReplaced, &engine, [&look, motifImages] { motifImages->setParts(look.motifKey(), look.motif()); });
+    engine.addImageProvider(QStringLiteral("motif"), motifImages);
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

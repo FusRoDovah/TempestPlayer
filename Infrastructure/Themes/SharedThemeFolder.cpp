@@ -1,5 +1,7 @@
 #include "SharedThemeFolder.h"
 
+#include "MotifArt.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -154,6 +156,18 @@ std::optional<TempestTheme> SharedThemeFolder::load(const QString &folder, const
     return theme;
 }
 
+void SharedThemeFolder::addMotif(TempestTheme &theme, const QString &folder) const
+{
+    const QJsonObject motif = readObject(QDir(folder).filePath(QStringLiteral("theme.json"))).value(QStringLiteral("motif")).toObject();
+    if (motif.value(QStringLiteral("file")).toString() != QStringLiteral("motif.svg"))
+        return;
+    const double opacity = motif.value(QStringLiteral("opacity")).toDouble(0.65);
+    theme.motifOpacity = opacity >= 0 && opacity <= 1 ? opacity : 0.65;
+    QFile file(QDir(folder).filePath(QStringLiteral("motif.svg")));
+    if (file.size() <= 262144 && file.open(QIODevice::ReadOnly))
+        theme.motif = motif::split(file.readAll()); // empty if the art is not allowed
+}
+
 TempestTheme SharedThemeFolder::current() const
 {
     const QJsonObject cfg = config();
@@ -164,8 +178,10 @@ TempestTheme SharedThemeFolder::current() const
     else if (mode() == QStringLiteral("individual"))
         wanted = kDefault;
     for (const QString &base : {QDir(m_root).filePath(QStringLiteral("themes")), QDir(m_bundled).filePath(QStringLiteral("themes"))})
-        if (const auto theme = load(QDir(base).filePath(wanted), wanted))
+        if (auto theme = load(QDir(base).filePath(wanted), wanted)) {
+            addMotif(*theme, QDir(base).filePath(wanted));
             return *theme;
+        }
     return load(QDir(m_bundled).filePath(QStringLiteral("themes/default")), kDefault).value_or(TempestTheme{.id = kDefault, .name = QStringLiteral("Default"), .colors = m_defaults});
 }
 

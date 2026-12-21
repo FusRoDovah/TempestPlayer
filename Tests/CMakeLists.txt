@@ -92,6 +92,7 @@ tempest_add_test(tst_shell
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_presentation tempest_presentationplugin tempest_settings tempest_database tempest_media_io tempest_watch tempest_themes
 )
+target_include_directories(tst_shell PRIVATE "${PROJECT_SOURCE_DIR}/App") # MotifImageProvider.h, as main.cpp uses it
 target_compile_definitions(tst_shell PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures" TEMPEST_THEMES_DIR="${TEMPEST_THEMES_DIR}")
 set_property(TEST tst_shell APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts")
 if(WIN32)
@@ -116,6 +117,10 @@ tempest_add_test(tst_themes
     LIBRARIES tempest_application tempest_themes tempest_settings
 )
 target_compile_definitions(tst_themes PRIVATE TEMPEST_THEMES_DIR="${TEMPEST_THEMES_DIR}")
+tempest_add_test(tst_motif
+    LIBRARIES tempest_application tempest_themes tempest_settings Qt6::Gui
+)
+target_compile_definitions(tst_motif PRIVATE TEMPEST_THEMES_DIR="${TEMPEST_THEMES_DIR}")
 tempest_add_test(tst_homeshare
     LIBRARIES tempest_application tempest_settings
 )
