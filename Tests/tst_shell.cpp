@@ -358,10 +358,10 @@ private slots:
             }
             return nullptr;
         };
-        auto *favoritesSwitch = itemNamed(window.contentItem(), QStringLiteral("pluginSwitch_favorites"));
-        QVERIFY(favoritesSwitch);
-        QVERIFY(favoritesSwitch->isVisible());
+        // Looked up for each click: switching rebuilds the cards.
         const auto clickSwitch = [&] {
+            QQuickItem *favoritesSwitch = itemNamed(window.contentItem(), QStringLiteral("pluginSwitch_favorites"));
+            QVERIFY(favoritesSwitch && favoritesSwitch->isVisible());
             QTest::mouseClick(&window, Qt::LeftButton, {}, favoritesSwitch->mapToScene({favoritesSwitch->width() / 2, favoritesSwitch->height() / 2}).toPoint());
         };
         clickSwitch();
