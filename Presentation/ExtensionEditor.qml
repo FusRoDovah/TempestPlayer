@@ -76,7 +76,7 @@ Item {
     PageHeader {
         id: header
         width: parent.width
-        title: root.extensionId === "" ? qsTr("New Plugin") : qsTr("Edit Plugin")
+        title: root.extensionId === "" ? qsTr("New Extension") : qsTr("Edit Extension")
         canGoBack: true
         onBackRequested: root.close()
         ActionButton {
@@ -193,7 +193,7 @@ Item {
                     color: Theme.text
                     selectionColor: Theme.selected
                     selectedTextColor: Theme.textOnSelected
-                    Accessible.name: qsTr("Script of the plugin")
+                    Accessible.name: qsTr("Script of the extension")
                     onCursorRectangleChanged: if (activeFocus) view.follow(cursorRectangle)
                     Keys.onEscapePressed: focus = false
                     Keys.onTabPressed: insert(cursorPosition, "    ")
@@ -215,7 +215,7 @@ Item {
             maximumLineCount: 4
             elide: Text.ElideRight
             text: root.extensions.draftResult !== "" ? root.extensions.draftResult
-                : (root.extensionId === "" ? root.extensions.examples()[root.exampleIndex].description + " " : "") + qsTr("Plugins are written in JavaScript, in the format of Mangayomi. The examples work as they are: save one, then open it in the catalog.")
+                : (root.extensionId === "" ? root.extensions.examples()[root.exampleIndex].description + " " : "") + qsTr("Extensions are written in JavaScript, in the format of Mangayomi. The examples work as they are: save one, then open it in the catalog.")
             font { family: Theme.body; pixelSize: 13 }
             color: root.extensions.draftState === ExtensionController.DraftFails ? Theme.danger
                  : root.extensions.draftState === ExtensionController.DraftWorks ? Theme.accent : Theme.textMuted

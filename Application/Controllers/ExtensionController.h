@@ -91,6 +91,11 @@ class ExtensionController : public QObject {
     Q_PROPERTY(QVariantList favorites READ favorites NOTIFY savedChanged)
     /// Whether the open title is one of the favorites.
     Q_PROPERTY(bool favorite READ isFavorite NOTIFY savedChanged)
+    /// The built-in plugins Continue Watching and Favorites. Switched off,
+    /// their lists are empty and nothing is added, but what they kept stays
+    /// for when they are switched on again.
+    Q_PROPERTY(bool continueWatchingOn READ isContinueWatchingOn WRITE setContinueWatchingOn NOTIFY savedChanged)
+    Q_PROPERTY(bool favoritesOn READ isFavoritesOn WRITE setFavoritesOn NOTIFY savedChanged)
 
     /// A list of {key, kind, title, summary, choices, value}. The kind is
     /// "choice", "choices", "switch" or "text".
@@ -120,6 +125,10 @@ public:
     /// A short name, such as "owner/project" for one on GitHub.
     static QString repositoryTitle(const QUrl &address);
     void setRepositoryFilter(const QString &address);
+    bool isContinueWatchingOn() const { return m_continueWatchingOn; }
+    void setContinueWatchingOn(bool on);
+    bool isFavoritesOn() const { return m_favoritesOn; }
+    void setFavoritesOn(bool on);
 
     QVariantList sources() const;
     QString sourceId() const { return m_source.id; }
@@ -262,6 +271,8 @@ private:
     QStringList m_installing;
     QString m_searchText;
     QString m_repositoryFilter;
+    bool m_continueWatchingOn = true;
+    bool m_favoritesOn = true;
     QStringList m_subtitleLabels; ///< Of the stream played last.
     int m_fetching = 0;
 

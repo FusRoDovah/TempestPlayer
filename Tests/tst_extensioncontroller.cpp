@@ -332,6 +332,58 @@ private slots:
         QVERIFY(extensions.watching().isEmpty());
     }
 
+    void pluginsCanBeSwitchedOff()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Show', 'link': '/s'}, {'name': 'Other', 'link': '/o'}]}");
+        host.answers[QStringLiteral("getDetail")] = json("{'episodes': [{'name': 'Episode 1', 'url': '/s/1'}, {'name': 'Episode 2', 'url': '/s/2'}]}");
+        host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'https://cdn.example/s.m3u8', 'quality': '1080p'}]");
+        {
+            ExtensionController extensions(host, settings);
+            QVERIFY(extensions.isContinueWatchingOn());
+            QVERIFY(extensions.isFavoritesOn());
+            extensions.openSource(QStringLiteral("1"));
+            host.flush();
+            extensions.openItem(0);
+            host.flush();
+            extensions.toggleFavorite();
+            extensions.openEpisode(0);
+            host.flush();
+            extensions.play(0);
+            QCOMPARE(extensions.watching().size(), 1);
+            QCOMPARE(extensions.favorites().size(), 1);
+
+            // Off: nothing shown or added, and the favorite button does nothing.
+            QSignalSpy changes(&extensions, &ExtensionController::savedChanged);
+            extensions.setContinueWatchingOn(false);
+            extensions.setFavoritesOn(false);
+            QCOMPARE(changes.size(), 2);
+            QVERIFY(extensions.watching().isEmpty());
+            QVERIFY(extensions.favorites().isEmpty());
+            QVERIFY(!extensions.isFavorite());
+            extensions.closeItem();
+            extensions.openItem(1);
+            host.flush();
+            extensions.toggleFavorite();
+            extensions.openEpisode(1);
+            host.flush();
+            extensions.play(0);
+            extensions.episodeWatched({QStringLiteral("Other"), 0, 2, 2});
+        }
+        // Remembered, and what was kept before is still there.
+        ExtensionController again(host, settings);
+        QVERIFY(!again.isContinueWatchingOn());
+        QVERIFY(!again.isFavoritesOn());
+        again.setContinueWatchingOn(true);
+        again.setFavoritesOn(true);
+        QCOMPARE(again.watching().size(), 1);
+        QCOMPARE(again.favorites().size(), 1);
+        QCOMPARE(row(again.watching(), 0)[QStringLiteral("title")].toString(), QStringLiteral("Show"));
+        QVERIFY(!row(again.watching(), 0)[QStringLiteral("watched")].toBool());
+    }
+
     void showsSettings()
     {
         JsonSettingsStore settings{QString()};

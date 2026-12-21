@@ -19,12 +19,15 @@ Item {
     /// "browse" or "saved".
     property string view: "browse"
     readonly property bool hasSaved: extensions.watching.length > 0 || extensions.favorites.length > 0
+    /// Whether a plugin keeps titles here; see the Plugins page.
+    readonly property bool canSave: extensions.continueWatchingOn || extensions.favoritesOn
+    onCanSaveChanged: if (!canSave) view = "browse"
 
     onVisibleChanged: {
         if (visible && extensions.sourceId === "" && extensions.sources.length > 0)
             extensions.openSource(extensions.sources[0].value);
     }
-    Component.onCompleted: if (hasSaved) view = "saved"
+    Component.onCompleted: if (hasSaved || !canSave) view = hasSaved ? "saved" : "browse"
 
     PageHeader {
         id: header
@@ -35,7 +38,7 @@ Item {
         onBackRequested: root.extensions.closeItem()
         TabStrip {
             objectName: "catalogView"
-            visible: root.item === null
+            visible: root.item === null && root.canSave
             implicitHeight: 36
             options: [{ value: "saved", text: qsTr("My Titles") }, { value: "browse", text: qsTr("Browse") }]
             current: root.view
@@ -47,13 +50,13 @@ Item {
             height: 36
             options: root.extensions.sources
             current: root.extensions.sourceId
-            Accessible.name: qsTr("Plugin")
+            Accessible.name: qsTr("Extension")
             onSelected: value => root.extensions.openSource(value)
         }
         SquareButton {
             visible: root.extensions.sourceId !== "" && root.item === null && root.view === "browse"
             implicitWidth: 36; implicitHeight: 36
-            label: qsTr("Settings of this plugin")
+            label: qsTr("Settings of this extension")
             icon.name: "tune"
             onClicked: optionsDialog.open()
         }
@@ -162,7 +165,7 @@ Item {
             anchors.centerIn: grid
             visible: grid.count === 0
             icon: root.extensions.resultsError !== "" ? "error" : root.extensions.loading ? "hourglass_top" : "search_off"
-            title: root.extensions.resultsError !== "" ? qsTr("The plugin reported a problem") : root.extensions.loading ? qsTr("Loading...") : qsTr("Nothing found")
+            title: root.extensions.resultsError !== "" ? qsTr("The extension reported a problem") : root.extensions.loading ? qsTr("Loading...") : qsTr("Nothing found")
             text: root.extensions.resultsError
         }
         ActionButton {
@@ -234,6 +237,7 @@ Item {
                     spacing: Theme.sm
                     ActionButton {
                         objectName: "favoriteButton"
+                        visible: root.extensions.favoritesOn
                         text: root.extensions.favorite ? qsTr("In Favorites") : qsTr("Add to Favorites")
                         icon.name: "favorite"
                         active: root.extensions.favorite
@@ -386,7 +390,8 @@ Item {
             visible: !root.hasSaved
             icon: "bookmarks"
             title: qsTr("Nothing kept yet")
-            text: qsTr("Series you watch through a plugin appear here, so you can go on with the next episode. Add any title to your favorites on its page.")
+            text: [root.extensions.continueWatchingOn ? qsTr("Series you watch through an extension appear here, so you can go on with the next episode.") : "",
+                   root.extensions.favoritesOn ? qsTr("Add any title to your favorites on its page.") : ""].filter(part => part !== "").join(" ")
         }
     }
 
@@ -395,16 +400,16 @@ Item {
         anchors.centerIn: parent
         visible: root.extensions.sourceId === "" && root.view === "browse"
         icon: "travel_explore"
-        title: qsTr("No plugin to look into")
-        text: qsTr("Install a plugin first. What it lists then appears here.")
+        title: qsTr("No extension to look into")
+        text: qsTr("Install a Mangayomi extension first. What it lists then appears here.")
     }
     ActionButton {
         anchors { horizontalCenter: parent.horizontalCenter; top: noSource.bottom; topMargin: Theme.md }
         visible: noSource.visible
         large: true
         highlighted: true
-        text: qsTr("Open Plugins")
-        icon.name: "extension"
+        text: qsTr("Open Mangayomi")
+        icon.name: "hub"
         onClicked: root.extensionsRequested()
     }
 
@@ -465,7 +470,7 @@ Item {
             Text {
                 width: parent.width
                 text: savedCard.modelData.available ? savedCard.modelData.sourceName
-                    : savedCard.modelData.sourceName ? qsTr("Not installed: %1").arg(savedCard.modelData.sourceName) : qsTr("Plugin not installed")
+                    : savedCard.modelData.sourceName ? qsTr("Not installed: %1").arg(savedCard.modelData.sourceName) : qsTr("Extension not installed")
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font { family: Theme.mono; pixelSize: 11 }

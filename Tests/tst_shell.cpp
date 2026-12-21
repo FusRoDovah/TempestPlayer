@@ -28,6 +28,7 @@
 #include "TempestWatchFolder.h"
 
 #include <QDir>
+#include <functional>
 #include <QJsonDocument>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -194,7 +195,7 @@ private slots:
         };
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "anime", "url", "extensions", "catalog", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "anime", "url", "plugins", "extensions", "catalog", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -344,6 +345,29 @@ private slots:
         QMetaObject::invokeMethod(pluginEditor, "close");
         QVERIFY(!pluginEditor->property("visible").toBool());
         QTest::qWait(50);
+        // The app's own plugins are switched on and off on their page.
+        shell->setProperty("page", QStringLiteral("plugins"));
+        QTest::qWait(50);
+        // Made by a Repeater, so only found through the items.
+        const std::function<QQuickItem *(QQuickItem *, const QString &)> itemNamed = [&](QQuickItem *in, const QString &name) -> QQuickItem * {
+            for (QQuickItem *child : in->childItems()) {
+                if (child->objectName() == name)
+                    return child;
+                if (QQuickItem *found = itemNamed(child, name))
+                    return found;
+            }
+            return nullptr;
+        };
+        auto *favoritesSwitch = itemNamed(window.contentItem(), QStringLiteral("pluginSwitch_favorites"));
+        QVERIFY(favoritesSwitch);
+        QVERIFY(favoritesSwitch->isVisible());
+        const auto clickSwitch = [&] {
+            QTest::mouseClick(&window, Qt::LeftButton, {}, favoritesSwitch->mapToScene({favoritesSwitch->width() / 2, favoritesSwitch->height() / 2}).toPoint());
+        };
+        clickSwitch();
+        QTRY_VERIFY(!extensions.isFavoritesOn());
+        clickSwitch();
+        QTRY_VERIFY(extensions.isFavoritesOn());
         shell->setProperty("page", QStringLiteral("catalog"));
         extensionHost.flush();
         QCOMPARE(extensions.sourceId(), QStringLiteral("1"));

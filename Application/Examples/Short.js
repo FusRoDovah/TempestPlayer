@@ -1,5 +1,5 @@
-// A short plugin without a website: one film that is free to share.
-const mangayomiSources = [{ "name": "My plugin" }];
+// A short extension without a website: one film that is free to share.
+const mangayomiSources = [{ "name": "My extension" }];
 
 class DefaultExtension extends MProvider {
     // For loading pages:

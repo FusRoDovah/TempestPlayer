@@ -31,14 +31,14 @@ Item {
         id: header
         visible: !editor.isOpen
         width: parent.width
-        icon: "extension"
-        title: qsTr("Plugins")
+        icon: "hub"
+        title: qsTr("Mangayomi")
         details: root.extensions.refreshing ? qsTr("Loading...") : qsTr("%1 installed").arg(root.extensions.installedCount)
         TabStrip {
             objectName: "pluginTabs"
             anchors.verticalCenter: parent.verticalCenter
             options: [
-                { value: ExtensionsPage.Plugins, text: qsTr("Plugins") },
+                { value: ExtensionsPage.Plugins, text: qsTr("Extensions") },
                 { value: ExtensionsPage.Repositories, text: qsTr("Repositories (%1)").arg(root.extensions.repositories.length) }
             ]
             current: root.tab
@@ -77,7 +77,7 @@ Item {
             id: filter
             objectName: "pluginFilter"
             Layout.preferredWidth: 320
-            placeholderText: qsTr("Filter plugins...")
+            placeholderText: qsTr("Filter extensions...")
             onTextChanged: root.extensions.searchText = text
         }
         SelectBox {
@@ -177,7 +177,7 @@ Item {
                     danger: true
                     label: qsTr("Remove %1").arg(row.modelData.name)
                     icon.name: "delete"
-                    onClicked: root.confirmDialog.ask(qsTr("Remove this plugin?"), qsTr("%1 and its settings are deleted.").arg(row.modelData.name),
+                    onClicked: root.confirmDialog.ask(qsTr("Remove this extension?"), qsTr("%1 and its settings are deleted.").arg(row.modelData.name),
                                                       qsTr("Remove"), () => root.extensions.remove(row.modelData.id))
                 }
             }
@@ -221,7 +221,7 @@ Item {
                     Text {
                         width: parent.width
                         text: repository.modelData.error !== "" ? repository.modelData.error
-                            : [qsTr("%1 plugins, %2 installed").arg(repository.modelData.count).arg(repository.modelData.installed),
+                            : [qsTr("%1 extensions, %2 installed").arg(repository.modelData.count).arg(repository.modelData.installed),
                                repository.modelData.unsupported > 0 ? qsTr("%1 more for manga, novels or Dart").arg(repository.modelData.unsupported) : ""]
                               .filter(part => part !== "").join(" · ")
                         textFormat: Text.PlainText
@@ -240,7 +240,7 @@ Item {
                 }
                 ActionButton {
                     visible: repository.modelData.count > 0
-                    text: qsTr("Show Plugins")
+                    text: qsTr("Show Extensions")
                     icon.name: "filter_list"
                     onClicked: {
                         root.extensions.repositoryFilter = repository.modelData.address;
@@ -252,7 +252,7 @@ Item {
                     label: qsTr("Remove %1").arg(repository.modelData.title)
                     icon.name: "delete"
                     onClicked: root.confirmDialog.ask(qsTr("Remove this repository?"),
-                                                      qsTr("Its plugins are no longer offered. Installed ones stay."),
+                                                      qsTr("Its extensions are no longer offered. Installed ones stay."),
                                                       qsTr("Remove"), () => root.extensions.removeRepository(repository.modelData.address))
                 }
             }
@@ -264,13 +264,13 @@ Item {
         visible: !editor.isOpen && root.tab === ExtensionsPage.Repositories && repositoryList.count === 0
         icon: "link"
         title: qsTr("No repositories")
-        text: qsTr("Add the address of a Mangayomi anime index to find plugins. Only add those you trust.")
+        text: qsTr("Add the address of a Mangayomi anime index to find extensions. Only add those you trust.")
     }
     EmptyHint {
         anchors.centerIn: parent
         visible: !editor.isOpen && root.tab === ExtensionsPage.Plugins && list.count === 0 && !root.extensions.refreshing
-        icon: "extension"
-        title: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0 ? qsTr("No plugins yet") : qsTr("Nothing found")
+        icon: "hub"
+        title: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0 ? qsTr("No extensions yet") : qsTr("Nothing found")
         text: root.extensions.repositories.length === 0 && root.extensions.installedCount === 0
             ? qsTr("Add a repository of Mangayomi extensions to find video sources. TempestPlayer brings none of its own. Extensions are made by other people; only add those you trust and may use.") : ""
     }

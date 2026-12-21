@@ -1,13 +1,13 @@
-// A complete plugin to start from. It shows every function TempestPlayer
+// A complete extension to start from. It shows every function TempestPlayer
 // calls, and it works as it is: it lists public domain videos from the
 // Internet Archive (archive.org), which allows this through its public API.
 //
-// Plugins are written in Mangayomi's format, so they also work there.
+// Extensions are written in Mangayomi's format, so they also work there.
 // TempestPlayer takes the name and the address of the site from the fields
 // above the script; the script reads the address as this.source.baseUrl.
 
 const mangayomiSources = [{
-    "name": "My plugin",
+    "name": "My extension",
     "lang": "en",
     "baseUrl": "https://archive.org",
     "itemType": 1, // 1 = videos
@@ -44,7 +44,7 @@ class DefaultExtension extends MProvider {
     //       imageUrl: item.selectFirst("img").attr("src"),
     //   }));
 
-    // What the user chose in the plugin's settings, see getSourcePreferences.
+    // What the user chose in the extension's settings, see getSourcePreferences.
     setting(key) {
         return new SharedPreferences().get(key);
     }
@@ -152,7 +152,7 @@ class DefaultExtension extends MProvider {
     // Unused by TempestPlayer, but Mangayomi asks for it.
     getFilterList() { return []; }
 
-    // The settings of the plugin. TempestPlayer shows them at the plugin.
+    // The settings of the extension. TempestPlayer shows them at the extension.
     getSourcePreferences() {
         return [
             {

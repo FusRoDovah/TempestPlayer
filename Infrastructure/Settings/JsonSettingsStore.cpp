@@ -65,7 +65,8 @@ void JsonSettingsStore::remove(const QString &key)
 
 bool JsonSettingsStore::save()
 {
-    if (!m_canSave || !QDir().mkpath(QFileInfo(m_filePath).absolutePath()))
+    // Without a file the values only live in memory, as tests use them.
+    if (!m_canSave || m_filePath.isEmpty() || !QDir().mkpath(QFileInfo(m_filePath).absolutePath()))
         return false;
 
     QSaveFile file(m_filePath);

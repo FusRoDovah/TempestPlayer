@@ -40,6 +40,7 @@ qt_add_qml_module(tempest_presentation
         Panel.qml
         PictureMenu.qml
         PlaylistsPage.qml
+        PluginsPage.qml
         ProgressLine.qml
         QueuePage.qml
         RankedList.qml

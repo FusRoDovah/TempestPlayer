@@ -275,6 +275,16 @@ Item {
         visible: root.page === "spotify"
         anchors.fill: pageArea
     }
+    PluginsPage {
+        visible: root.page === "plugins"
+        anchors.fill: pageArea
+        extensions: root.extensions
+        onOpenRequested: where => {
+            catalogPage.view = where;
+            root.page = "catalog";
+        }
+        onMangayomiRequested: root.page = "extensions"
+    }
     ExtensionsPage {
         visible: root.page === "extensions"
         anchors.fill: pageArea
@@ -286,6 +296,7 @@ Item {
         }
     }
     CatalogPage {
+        id: catalogPage
         visible: root.page === "catalog"
         anchors.fill: pageArea
         extensions: root.extensions

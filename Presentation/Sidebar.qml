@@ -130,6 +130,11 @@ Rectangle {
                 }
                 NavItem {
                     compact: true; text: qsTr("Plugins"); icon.name: "extension"
+                    current: root.page === "plugins"
+                    onClicked: root.pageRequested("plugins")
+                }
+                NavItem {
+                    compact: true; text: qsTr("Mangayomi"); icon.name: "hub"
                     current: root.page === "extensions"
                     onClicked: root.pageRequested("extensions")
                 }

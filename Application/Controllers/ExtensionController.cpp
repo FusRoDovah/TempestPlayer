@@ -23,6 +23,8 @@ const QString kRepositoriesKey = QStringLiteral("extensions.repositories");
 const QString kSubtitleKey = QStringLiteral("extensions.subtitles"); ///< The label chosen last, or "off".
 const QString kWatchingKey = QStringLiteral("extensions.watching");
 const QString kFavoritesKey = QStringLiteral("extensions.favorites");
+const QString kContinueWatchingOnKey = QStringLiteral("plugins.continueWatching");
+const QString kFavoritesOnKey = QStringLiteral("plugins.favorites");
 constexpr qsizetype kMostWatching = 30;
 constexpr qsizetype kMostFavorites = 500;
 
@@ -144,6 +146,8 @@ ExtensionController::ExtensionController(IExtensionHost &host, ISettingsStore &s
         m_installed.insert(extension.id, extension);
     m_watching = readSaved(settings.value(kWatchingKey));
     m_favorites = readSaved(settings.value(kFavoritesKey));
+    m_continueWatchingOn = settings.value(kContinueWatchingOnKey, true).toBool();
+    m_favoritesOn = settings.value(kFavoritesOnKey, true).toBool();
     // Whether a saved title's plugin is installed.
     connect(this, &ExtensionController::catalogChanged, this, &ExtensionController::savedChanged);
 }
@@ -387,7 +391,7 @@ QVariantList ExtensionController::examples()
         return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
     };
     return {QVariantMap{{QStringLiteral("name"), tr("Short example")},
-                        {QStringLiteral("description"), tr("One film and the least a plugin needs.")},
+                        {QStringLiteral("description"), tr("One film and the least an extension needs.")},
                         {QStringLiteral("website"), QString()},
                         {QStringLiteral("script"), read(QStringLiteral("Short.js"))}},
             QVariantMap{{QStringLiteral("name"), tr("Full template")},
@@ -758,6 +762,13 @@ void ExtensionController::play(int stream)
 
     // For "Continue watching".
     const Episode &episode = m_episodes.at(m_episode);
+    m_playingSource = m_source.id;
+    m_playingLink = m_itemLink;
+    m_playingEpisode = episode.link;
+    if (!m_continueWatchingOn) {
+        m_playingEpisode.clear();
+        return;
+    }
     m_watching.removeIf([&](const Saved &entry) { return entry.source == m_source.id && entry.link == m_itemLink; });
     m_watching.prepend({.source = m_source.id,
                         .sourceName = m_source.name,
@@ -769,9 +780,6 @@ void ExtensionController::play(int stream)
                         .watched = false,
                         .at = QDateTime::currentMSecsSinceEpoch()});
     m_watching.resize(std::min(m_watching.size(), kMostWatching));
-    m_playingSource = m_source.id;
-    m_playingLink = m_itemLink;
-    m_playingEpisode = episode.link;
     saveSaved();
 
     m_subtitleLabels.clear();
@@ -871,8 +879,30 @@ QVariantMap ExtensionController::savedRow(const Saved &entry) const
             {QStringLiteral("available"), available}};
 }
 
+void ExtensionController::setContinueWatchingOn(bool on)
+{
+    if (on == m_continueWatchingOn)
+        return;
+    m_continueWatchingOn = on;
+    m_settings.setValue(kContinueWatchingOnKey, on);
+    m_settings.save();
+    emit savedChanged();
+}
+
+void ExtensionController::setFavoritesOn(bool on)
+{
+    if (on == m_favoritesOn)
+        return;
+    m_favoritesOn = on;
+    m_settings.setValue(kFavoritesOnKey, on);
+    m_settings.save();
+    emit savedChanged();
+}
+
 QVariantList ExtensionController::watching() const
 {
+    if (!m_continueWatchingOn)
+        return {};
     QVariantList result;
     for (const Saved &entry : m_watching)
         result.append(savedRow(entry));
@@ -881,6 +911,8 @@ QVariantList ExtensionController::watching() const
 
 QVariantList ExtensionController::favorites() const
 {
+    if (!m_favoritesOn)
+        return {};
     QVariantList result;
     for (const Saved &entry : m_favorites)
         result.append(savedRow(entry));
@@ -889,7 +921,7 @@ QVariantList ExtensionController::favorites() const
 
 bool ExtensionController::isFavorite() const
 {
-    return m_item && std::ranges::any_of(m_favorites, [this](const Saved &entry) {
+    return m_favoritesOn && m_item && std::ranges::any_of(m_favorites, [this](const Saved &entry) {
         return entry.source == m_source.id && entry.link == m_itemLink;
     });
 }
@@ -897,14 +929,14 @@ bool ExtensionController::isFavorite() const
 void ExtensionController::openSaved(const QString &source, const QString &link)
 {
     const auto same = [&](const Saved &entry) { return entry.source == source && entry.link == link; };
-    const auto watched = std::ranges::find_if(m_watching, same);
-    const auto favorite = std::ranges::find_if(m_favorites, same);
+    const auto watched = m_continueWatchingOn ? std::ranges::find_if(m_watching, same) : m_watching.cend();
+    const auto favorite = m_favoritesOn ? std::ranges::find_if(m_favorites, same) : m_favorites.cend();
     if (watched == m_watching.cend() && favorite == m_favorites.cend())
         return;
     const Saved &entry = watched != m_watching.cend() ? *watched : *favorite;
     if (!m_installed.contains(source)) {
-        emit notice(tr("%1 is not installed any more. Install it again under Plugins to open this title.")
-                        .arg(entry.sourceName.isEmpty() ? tr("Its plugin") : entry.sourceName));
+        emit notice(tr("%1 is not installed any more. Install it again under Mangayomi to open this title.")
+                        .arg(entry.sourceName.isEmpty() ? tr("Its extension") : entry.sourceName));
         return;
     }
     const CatalogItem chosen{entry.title, entry.link, entry.cover};
@@ -949,7 +981,7 @@ int ExtensionController::resumeAt(const Saved &entry) const
 
 void ExtensionController::toggleFavorite()
 {
-    if (!m_item || m_itemLink.isEmpty())
+    if (!m_favoritesOn || !m_item || m_itemLink.isEmpty())
         return;
     const auto same = [this](const Saved &entry) { return entry.source == m_source.id && entry.link == m_itemLink; };
     if (m_favorites.removeIf(same) == 0) {

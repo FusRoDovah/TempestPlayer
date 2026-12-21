@@ -69,9 +69,18 @@ With your own app from [developer.spotify.com](https://developer.spotify.com/das
 
 ## Plugins
 
-TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). On the *Plugins* page, add the address of a repository (its anime index, a `.json` file) or choose such a file on your computer, and install what you need. The *Repositories* tab lists them with how many plugins each offers; *Show Plugins* there, or the box next to the filter, shows only the plugins of one of them. *Write Your Own* opens an editor for a plugin of your own. It starts from a short example; *Full template* in the box above the script shows every function, with series, subtitles and settings, explained in comments. Both work as they are. The *Catalog* page then shows the films and series of an installed extension, under *Browse*. Covers in the AVIF format are shown as well.
+The *Plugins* page lists the plugins that come with TempestPlayer, and switches each on or off:
 
-*My Titles* on the *Catalog* page keeps what you found across all plugins. *Continue Watching* lists the series you played, newest first: open one to get the episode after the one you saw to the end, or the one you stopped in. A film leaves the list once seen. *Add to Favorites* on the page of a title keeps it under *Favorites*. Titles stay when their plugin is removed and open again once it is installed.
+- **Continue Watching** keeps the series you stream through Mangayomi extensions, so you can go on with the next episode.
+- **Favorites** keeps any title of any extension in one list.
+
+Both show their titles in the *Catalog* under *My Titles*. Switched off, a plugin adds nothing and hides its list, but keeps it for when you switch it on again.
+
+## Mangayomi extensions
+
+TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). They have their own page, *Mangayomi*. There, add the address of a repository (its anime index, a `.json` file) or choose such a file on your computer, and install what you need. The *Repositories* tab lists them with how many extensions each offers; *Show Extensions* there, or the box next to the filter, shows only the extensions of one of them. *Write Your Own* opens an editor for an extension of your own. It starts from a short example; *Full template* in the box above the script shows every function, with series, subtitles and settings, explained in comments. Both work as they are. The *Catalog* page then shows the films and series of an installed extension, under *Browse*. Covers in the AVIF format are shown as well.
+
+*My Titles* on the *Catalog* page keeps what you found across all extensions. *Continue Watching* lists the series you played, newest first: open one to get the episode after the one you saw to the end, or the one you stopped in. A film leaves the list once seen. *Add to Favorites* on the page of a title keeps it under *Favorites*. Titles stay when their extension is removed and open again once it is installed.
 
 No repository is included, and the ones you add are made by other people. Use only those that you trust, and whose videos you are allowed to watch.
 
