@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 Rectangle {
     id: root
@@ -44,6 +45,8 @@ Rectangle {
                         width: 20; height: 20
                         sourceSize: Qt.size(40, 40)
                         source: "Images/logo.svg"
+                        layer.enabled: Theme.tempest
+                        layer.effect: MultiEffect { colorization: 1.0; colorizationColor: Theme.accent }
                     }
                 }
                 Column {

@@ -60,7 +60,7 @@ Item {
         width: Math.min(420, stage.width - 2 * Theme.lg)
         height: upNext.height + 2 * Theme.md
         radius: Theme.radiusLarge
-        color: "#E6192122"
+        color: Qt.alpha(Theme.surface, 0.9)
         border.color: Theme.accent
         Column {
             id: upNext
@@ -110,7 +110,7 @@ Item {
         id: header
         width: parent.width
         height: 56
-        color: root.fullscreen ? "#CC080F11" : Theme.surfaceLowest
+        color: root.fullscreen ? Qt.alpha(Theme.surfaceLowest, 0.8) : Theme.surfaceLowest
         opacity: root.controlsVisible ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.surfaceEnter } }
@@ -167,7 +167,7 @@ Item {
         x: (root.width - width) / 2
         y: root.height - height - Theme.lg
         radius: Theme.radiusLarge
-        color: root.fullscreen ? "#CC192122" : Theme.surface
+        color: root.fullscreen ? Qt.alpha(Theme.surface, 0.8) : Theme.surface
         border.color: Theme.outlineVariant
         opacity: root.controlsVisible && !(root.embedded && root.fullscreen) ? 1 : 0
         visible: opacity > 0

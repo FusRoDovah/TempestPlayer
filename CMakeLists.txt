@@ -27,6 +27,20 @@ option(TEMPEST_WITH_SPOTIFY "Build the Spotify integration" ON)
 include(cmake/Layers.cmake)
 include(CTest)
 
+# The Tempest themes that every Tempest app shares, at a fixed version (github.com/FusRoDovah/TempestThemes).
+# Only data: themes as JSON with their background art, and the fonts they name.
+include(FetchContent)
+FetchContent_Declare(tempest_themes_data
+    URL https://github.com/FusRoDovah/TempestThemes/archive/refs/tags/v0.2.2.zip
+    URL_HASH SHA256=242f52121b35ca94de74db132d7da2ec3feb8546501cac44f972b8cd174a87b0
+    SOURCE_SUBDIR no-cmake-here
+)
+FetchContent_MakeAvailable(tempest_themes_data)
+set(TEMPEST_THEMES_DIR "${tempest_themes_data_SOURCE_DIR}")
+file(GLOB_RECURSE TEMPEST_THEME_FILES
+    "${TEMPEST_THEMES_DIR}/themes/*/theme.json" "${TEMPEST_THEMES_DIR}/themes/*/motif.svg"
+    "${TEMPEST_THEMES_DIR}/fonts/fonts.json" "${TEMPEST_THEMES_DIR}/fonts/*.ttf" "${TEMPEST_THEMES_DIR}/fonts/*.txt")
+
 add_subdirectory(third_party/mpv)
 add_subdirectory(Core)
 add_subdirectory(Application)

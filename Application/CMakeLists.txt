@@ -13,6 +13,8 @@ tempest_add_layer(tempest_application
     Controllers/HistoryController.h
     Controllers/LibraryController.cpp
     Controllers/LibraryController.h
+    Controllers/LookController.cpp
+    Controllers/LookController.h
     Controllers/LyricsController.cpp
     Controllers/LyricsController.h
     Controllers/PictureController.cpp

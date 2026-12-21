@@ -1,27 +1,31 @@
 pragma Singleton
 import QtQuick
 
-// Design tokens from the Stitch screens (dark theme).
+// Design tokens from the Stitch screens (dark theme). With the Tempest theme switched on, colours,
+// roundness and fonts come from the theme that every Tempest app shares (see TempestLook).
 QtObject {
-    readonly property color background: "#080F11"
-    readonly property color surfaceLowest: "#080F11"
-    readonly property color surface: "#192122"
-    readonly property color surfaceHigh: "#242B2D"
-    readonly property color outline: "#849396"
-    readonly property color outlineVariant: "#3B494C"
-    readonly property color text: "#DCE4E5"
-    readonly property color textMuted: "#BAC9CC"
-    readonly property color accent: "#00E5FF"
-    readonly property color textOnAccent: "#00363D"
-    readonly property color selected: "#11505A"
-    readonly property color textOnSelected: "#D2F7FF"
-    readonly property color success: "#34D399"
-    readonly property color warning: "#FEC931"
-    readonly property color danger: "#F87171"
-    readonly property color dangerSurface: "#3D93000A"
-    readonly property color dangerOutline: "#80F87171"
-    readonly property color errorContainer: "#93000A"
-    readonly property color textOnError: "#FFDAD6"
+    readonly property bool tempest: TempestLook.tempest
+    readonly property var look: TempestLook.colors
+
+    readonly property color background: tempest ? look.background : "#080F11"
+    readonly property color surfaceLowest: tempest ? look.surfaceLowest : "#080F11"
+    readonly property color surface: tempest ? look.surface : "#192122"
+    readonly property color surfaceHigh: tempest ? look.surfaceHigh : "#242B2D"
+    readonly property color outline: tempest ? look.outline : "#849396"
+    readonly property color outlineVariant: tempest ? look.outlineVariant : "#3B494C"
+    readonly property color text: tempest ? look.text : "#DCE4E5"
+    readonly property color textMuted: tempest ? look.textMuted : "#BAC9CC"
+    readonly property color accent: tempest ? look.accent : "#00E5FF"
+    readonly property color textOnAccent: tempest ? look.textOnAccent : "#00363D"
+    readonly property color selected: tempest ? look.selected : "#11505A"
+    readonly property color textOnSelected: tempest ? look.textOnSelected : "#D2F7FF"
+    readonly property color success: tempest ? look.success : "#34D399"
+    readonly property color warning: tempest ? look.warning : "#FEC931"
+    readonly property color danger: tempest ? look.danger : "#F87171"
+    readonly property color dangerSurface: tempest ? look.dangerSurface : "#3D93000A"
+    readonly property color dangerOutline: tempest ? look.dangerOutline : "#80F87171"
+    readonly property color errorContainer: tempest ? look.errorContainer : "#93000A"
+    readonly property color textOnError: tempest ? look.textOnError : "#FFDAD6"
 
     readonly property int xs: 4
     readonly property int sm: 8
@@ -29,14 +33,14 @@ QtObject {
     readonly property int lg: 24
     readonly property int xl: 32
 
-    readonly property int radius: 8
-    readonly property int radiusLarge: 12
+    readonly property int radius: tempest ? TempestLook.roundness : 8
+    readonly property int radiusLarge: tempest ? Math.round(TempestLook.roundness * 1.5) : 12
 
     readonly property int stateChange: 120
     readonly property int surfaceEnter: 240
 
-    readonly property string headline: headlineFont.name
-    readonly property string body: bodyFont.name
+    readonly property string headline: tempest && TempestLook.headingFamily ? TempestLook.headingFamily : headlineFont.name
+    readonly property string body: tempest && TempestLook.bodyFamily ? TempestLook.bodyFamily : bodyFont.name
     readonly property string mono: monoFont.name
     readonly property string icons: iconFont.name
 

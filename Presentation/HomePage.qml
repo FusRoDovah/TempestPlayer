@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Templates as T
 
 Item {
@@ -211,6 +212,8 @@ Item {
             width: 150; height: 110
             source: "Images/slime.svg"
             sourceSize: Qt.size(300, 220)
+            layer.enabled: Theme.tempest
+            layer.effect: MultiEffect { colorization: 1.0; colorizationColor: Theme.accent }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter

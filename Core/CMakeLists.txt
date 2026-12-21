@@ -39,6 +39,7 @@ tempest_add_layer(tempest_core
     Presence/IPresence.h
     Secrets/ISecretStore.h
     Settings/ISettingsStore.h
+    Themes/IThemeSource.h
     Watch/IWatchTracker.h
 )
 set_target_properties(tempest_core PROPERTIES AUTOMOC ON)

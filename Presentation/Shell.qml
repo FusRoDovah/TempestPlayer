@@ -435,7 +435,7 @@ Item {
             anchors { fill: parent; margins: Theme.sm }
             visible: dropArea.containsDrag
             radius: Theme.radiusLarge
-            color: "#3300E5FF"
+            color: Qt.alpha(Theme.accent, 0.2)
             border { width: 2; color: Theme.accent }
         }
     }

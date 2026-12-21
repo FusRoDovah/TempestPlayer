@@ -7,6 +7,7 @@
 #include "Controllers/ExtensionController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
+#include "Controllers/LookController.h"
 #include "Controllers/LyricsController.h"
 #include "Controllers/PictureController.h"
 #include "Controllers/PlaybackController.h"
@@ -22,6 +23,8 @@
 #include "Controllers/WatchSyncController.h"
 
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <QJSEngine>
+#include <QQmlEngine>
 
 // Make the controllers' types known to QML without tying them to QML.
 
@@ -169,4 +172,23 @@ struct HistoryControllerQml {
     QML_FOREIGN(tempest::HistoryController)
     QML_NAMED_ELEMENT(HistoryController)
     QML_UNCREATABLE("Provided by the application")
+};
+
+/// The look (own design or Tempest theme) for every page, as the singleton TempestLook.
+struct LookControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::LookController)
+    QML_NAMED_ELEMENT(TempestLook)
+    QML_SINGLETON
+
+public:
+    /// Set by the application before the first page is loaded.
+    inline static tempest::LookController *instance = nullptr;
+
+    static tempest::LookController *create(QQmlEngine *, QJSEngine *)
+    {
+        Q_ASSERT(instance);
+        QJSEngine::setObjectOwnership(instance, QJSEngine::CppOwnership);
+        return instance;
+    }
 };

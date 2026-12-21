@@ -13,6 +13,12 @@ qt_add_qml_module(tempest_player
     QML_FILES ${TEMPEST_APP_QML}
 )
 
+qt_add_resources(tempest_player tempest_theme_files
+    PREFIX "/tempest"
+    BASE "${TEMPEST_THEMES_DIR}"
+    FILES ${TEMPEST_THEME_FILES}
+)
+
 set_target_properties(tempest_player PROPERTIES
     OUTPUT_NAME TempestPlayer
     WIN32_EXECUTABLE ON
@@ -28,6 +34,7 @@ target_compile_definitions(tempest_player PRIVATE
     TEMPEST_ANILIST_CLIENT_ID="${TEMPEST_ANILIST_CLIENT_ID}"
 )
 target_link_libraries(tempest_player PRIVATE
+    tempest_themes
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick

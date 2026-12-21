@@ -43,7 +43,7 @@ T.AbstractButton {
                 width: badgeText.width + 2 * Theme.sm
                 height: 20
                 radius: 4
-                color: "#D9192122"
+                color: Qt.alpha(Theme.surface, 0.85)
                 Text {
                     id: badgeText
                     anchors.centerIn: parent
@@ -57,7 +57,7 @@ T.AbstractButton {
                 anchors { left: parent.left; top: parent.top; margins: Theme.sm }
                 width: 24; height: 24
                 radius: 12
-                color: "#D9192122"
+                color: Qt.alpha(Theme.surface, 0.85)
                 Icon { anchors.centerIn: parent; name: "check_circle"; size: 18; color: Theme.success }
             }
             ProgressLine {

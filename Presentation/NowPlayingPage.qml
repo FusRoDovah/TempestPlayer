@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
@@ -69,6 +70,8 @@ Item {
                         sourceSize: Qt.size(360, 360)
                         fillMode: Image.PreserveAspectFit
                         source: "Images/slime.svg"
+                        layer.enabled: Theme.tempest
+                        layer.effect: MultiEffect { colorization: 1.0; colorizationColor: Theme.accent }
                     }
                 }
             }

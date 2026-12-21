@@ -15,12 +15,15 @@
 #include "Controllers/TagController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "Controllers/LookController.h"
 #include "Controllers/WatchSyncController.h"
+#include "ControllersQml.h"
 #include "JsonSettingsStore.h"
 #include "Support/FakeExtensionHost.h"
 #include "Support/FakePlaybackEngine.h"
 #include "Support/TestLibraryServices.h"
 #include "TagWriter.h"
+#include "SharedThemeFolder.h"
 #include "TempestWatchFolder.h"
 
 #include <QDir>
@@ -130,6 +133,10 @@ private slots:
         QVERIFY(QFile(QDir(watchHome.path()).filePath(QStringLiteral("library.db"))).open(QIODevice::WriteOnly));
         TempestWatchFolder watchFolder(watchHome.path());
         WatchSyncController watchSync(videos, settings, watchFolder);
+        QTemporaryDir themeHome;
+        SharedThemeFolder themeFolder(QStringLiteral("tempestplayer"), themeHome.path(), QStringLiteral(TEMPEST_THEMES_DIR));
+        LookController look(themeFolder, settings);
+        LookControllerQml::instance = &look;
 
         QQmlEngine qml;
         QQmlComponent component(&qml, "Tempest.Ui", "Shell");

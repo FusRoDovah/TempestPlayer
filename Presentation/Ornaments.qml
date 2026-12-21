@@ -1,6 +1,7 @@
 import QtQuick
+import QtQuick.Effects
 
-// The magic circle and floating slime behind every page.
+// The magic circle and floating slime behind every page. With the Tempest theme they take its accent colour.
 Item {
     id: root
 
@@ -13,6 +14,8 @@ Item {
         width: 420; height: 420
         source: "Images/magic-circle.svg"
         sourceSize: Qt.size(840, 840)
+        layer.enabled: Theme.tempest
+        layer.effect: MultiEffect { colorization: 1.0; colorizationColor: Theme.accent }
         RotationAnimator on rotation {
             from: 0; to: 360; duration: 20000
             loops: Animation.Infinite; running: root.animated
@@ -25,6 +28,8 @@ Item {
         width: 256; height: 188
         source: "Images/slime.svg"
         sourceSize: Qt.size(512, 376)
+        layer.enabled: Theme.tempest
+        layer.effect: MultiEffect { colorization: 1.0; colorizationColor: Theme.accent }
         SequentialAnimation on rise {
             loops: Animation.Infinite; running: root.animated
             NumberAnimation { to: 8; duration: 1500; easing.type: Easing.InOutQuad }

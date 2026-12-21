@@ -19,11 +19,14 @@
 #include "Controllers/StreamController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
+#include "Controllers/LookController.h"
 #include "Controllers/WatchSyncController.h"
+#include "ControllersQml.h"
 #include "CoverArtArchive.h"
 #include "CredentialManagerStore.h"
 #include "DeezerCovers.h"
 #include "DiscordIpc.h"
+#include "SharedThemeFolder.h"
 #include "TempestWatchFolder.h"
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
@@ -194,6 +197,16 @@ int main(int argc, char *argv[])
                                        ? watchHome
                                        : QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("TempestWatch")));
     WatchSyncController watchSync(videos, settings, watchFolder);
+    // The Tempest themes that every Tempest app shares. A test folder of our own never touches the real one.
+    SharedThemeFolder themeFolder(QStringLiteral("tempestplayer"),
+                                  arguments.isSet(dataFolder) && qEnvironmentVariableIsEmpty("TEMPEST_DIR")
+                                      ? QDir(arguments.value(dataFolder)).filePath(QStringLiteral("Tempest"))
+                                      : SharedThemeFolder::defaultRoot(),
+                                  QStringLiteral(":/tempest"));
+    themeFolder.loadFonts();
+    themeFolder.watch();
+    LookController look(themeFolder, settings);
+    LookControllerQml::instance = &look;
     QObject::connect(&videoProgress, &VideoProgressKeeper::finished, &watchSync, &WatchSyncController::addFinished);
     QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
     QObject::connect(&library, &LibraryController::libraryChanged, &playlists, &PlaylistController::reload);

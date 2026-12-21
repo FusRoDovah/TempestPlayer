@@ -344,6 +344,65 @@ Item {
             }
 
             Rectangle {
+                objectName: "lookCard"
+                width: parent.width
+                height: lookCard.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: lookCard
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.sm
+
+                    Text {
+                        text: qsTr("Look")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        text: qsTr("Use the Tempest theme")
+                        checked: TempestLook.tempest
+                        onToggled: TempestLook.tempest = checked
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: TempestLook.tempest
+                        spacing: Theme.md
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Theme for TempestPlayer")
+                            font { family: Theme.body; pixelSize: 14 }
+                            color: Theme.text
+                        }
+                        SelectBox {
+                            Accessible.name: qsTr("Theme for TempestPlayer")
+                            implicitWidth: 260
+                            enabled: !TempestLook.fixed
+                            textRole: "name"
+                            valueRole: "id"
+                            model: [{ id: "", name: qsTr("Global theme (%1)").arg(TempestLook.globalName) }].concat(TempestLook.themes)
+                            currentIndex: Math.max(0, indexOfValue(TempestLook.own))
+                            onActivated: TempestLook.choose(currentValue)
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: TempestLook.fixed && TempestLook.tempest
+                            ? qsTr("TempestHome is set to give every Tempest app the same theme, so a choice here waits until that changes.")
+                            : qsTr("Colours, fonts and roundness of the theme that all Tempest apps share. TempestHome can manage the themes, but is not needed.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
                 objectName: "watchSyncCard"
                 visible: root.watchSync.available || root.watchSync.enabled
                 width: parent.width
@@ -374,7 +433,7 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: root.watchSync.available
-                            ? qsTr("Episodes and films you finish here, also streamed ones, are counted in TempestWatch, and what TempestWatch counts as watched is marked here. The first time, this includes everything you already watched. TempestWatch asks before it adds a title to its library. Progress is never taken back on either side.")
+                            ? qsTr("Episodes and films you finish here, also streamed ones, are counted in TempestWatch, and what TempestWatch counts as watched is marked here. The first time, this includes everything you already watched. TempestWatch adds a title to its library by itself only when exactly one title of that name is found, and asks about the rest. Progress is never taken back on either side.")
                             : qsTr("TempestWatch is not installed on this computer any more.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted

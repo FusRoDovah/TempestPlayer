@@ -35,7 +35,7 @@ T.AbstractButton {
         radius: Theme.radius
         color: "#151D1E"
         border.color: root.hovered || root.visualFocus || root.started ? Theme.accent
-                    : root.watched ? "#6634D399" : Theme.outlineVariant
+                    : root.watched ? Qt.alpha(Theme.success, 0.4) : Theme.outlineVariant
     }
     contentItem: ColumnLayout {
         spacing: Theme.sm
