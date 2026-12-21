@@ -388,7 +388,9 @@ QVariantList ExtensionController::examples()
 {
     const auto read = [](const QString &name) {
         QFile file(QStringLiteral(":/tempest/examples/") + name);
-        return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        // A checkout on Windows may give the files CRLF; the editor only keeps LF.
+        return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).replace(QStringLiteral("\r\n"), QStringLiteral("\n"))
+                                              : QString();
     };
     return {QVariantMap{{QStringLiteral("name"), tr("Short example")},
                         {QStringLiteral("description"), tr("One film and the least an extension needs.")},
