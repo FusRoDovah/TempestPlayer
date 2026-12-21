@@ -20,6 +20,7 @@
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "Controllers/LookController.h"
+#include "Controllers/HomeShareController.h"
 #include "Controllers/WatchSyncController.h"
 #include "ControllersQml.h"
 #include "CoverArtArchive.h"
@@ -198,11 +199,15 @@ int main(int argc, char *argv[])
                                        : QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("TempestWatch")));
     WatchSyncController watchSync(videos, settings, watchFolder);
     // The Tempest themes that every Tempest app shares. A test folder of our own never touches the real one.
-    SharedThemeFolder themeFolder(QStringLiteral("tempestplayer"),
-                                  arguments.isSet(dataFolder) && qEnvironmentVariableIsEmpty("TEMPEST_DIR")
-                                      ? QDir(arguments.value(dataFolder)).filePath(QStringLiteral("Tempest"))
-                                      : SharedThemeFolder::defaultRoot(),
-                                  QStringLiteral(":/tempest"));
+    const QString tempestRoot = arguments.isSet(dataFolder) && qEnvironmentVariableIsEmpty("TEMPEST_DIR")
+                                    ? QDir(arguments.value(dataFolder)).filePath(QStringLiteral("Tempest"))
+                                    : SharedThemeFolder::defaultRoot();
+    SharedThemeFolder themeFolder(QStringLiteral("tempestplayer"), tempestRoot, QStringLiteral(":/tempest"));
+    // What was played last, for TempestHome (only read there). Switched off in the settings.
+    HomeShareController homeShare(stores, settings, tempestRoot);
+    QObject::connect(&recorder, &HistoryRecorder::recorded, &homeShare, &HomeShareController::update);
+    QObject::connect(&history, &HistoryController::historyChanged, &homeShare, &HomeShareController::update);
+    homeShare.update();
     themeFolder.loadFonts();
     themeFolder.watch();
     LookController look(themeFolder, settings);
@@ -268,6 +273,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("anime"), QVariant::fromValue(&anime)},
                                  {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
                                  {QStringLiteral("watchSync"), QVariant::fromValue(&watchSync)},
+                                 {QStringLiteral("homeShare"), QVariant::fromValue(&homeShare)},
                                  {QStringLiteral("streams"), QVariant::fromValue(&streams)},
                                  {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
                                  {QStringLiteral("picture"), QVariant::fromValue(&picture)},

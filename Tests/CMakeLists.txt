@@ -114,6 +114,9 @@ tempest_add_test(tst_themes
     LIBRARIES tempest_application tempest_themes tempest_settings
 )
 target_compile_definitions(tst_themes PRIVATE TEMPEST_THEMES_DIR="${TEMPEST_THEMES_DIR}")
+tempest_add_test(tst_homeshare
+    LIBRARIES tempest_application tempest_settings
+)
 tempest_add_test(tst_watchsync
     LIBRARIES tempest_application tempest_watch tempest_database tempest_settings
 )

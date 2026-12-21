@@ -11,6 +11,8 @@ tempest_add_layer(tempest_application
     Controllers/ExtensionController.h
     Controllers/HistoryController.cpp
     Controllers/HistoryController.h
+    Controllers/HomeShareController.cpp
+    Controllers/HomeShareController.h
     Controllers/LibraryController.cpp
     Controllers/LibraryController.h
     Controllers/LookController.cpp

@@ -50,6 +50,8 @@ public:
 signals:
     void filterChanged();
     void playRequested(const QList<tempest::TrackItem> &tracks, int index);
+    /// Items were removed from the history.
+    void historyChanged();
     void openRequested(const QUrl &file);
 
 private:

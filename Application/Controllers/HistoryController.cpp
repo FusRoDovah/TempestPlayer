@@ -134,7 +134,10 @@ void HistoryController::remove(int row)
             store.user().removeHistory(id);
             return true;
         },
-        [this](bool) { reload(); });
+        [this](bool) {
+            reload();
+            emit historyChanged();
+        });
 }
 
 void HistoryController::clear()
@@ -145,7 +148,10 @@ void HistoryController::clear()
             store.user().clearHistory();
             return true;
         },
-        [this](bool) { reload(); });
+        [this](bool) {
+            reload();
+            emit historyChanged();
+        });
 }
 
 } // namespace tempest

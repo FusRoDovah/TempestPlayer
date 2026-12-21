@@ -17,6 +17,7 @@ Window {
     required property AnimeController anime
     required property AnimeSyncController animeSync
     required property WatchSyncController watchSync
+    required property HomeShareController homeShare
     required property StreamController streams
     required property ChapterController chapters
     required property PictureController picture
@@ -53,6 +54,7 @@ Window {
         anime: window.anime
         animeSync: window.animeSync
         watchSync: window.watchSync
+        homeShare: window.homeShare
         streams: window.streams
         chapters: window.chapters
         picture: window.picture

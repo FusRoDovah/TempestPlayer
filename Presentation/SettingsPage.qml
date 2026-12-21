@@ -14,6 +14,7 @@ Item {
     required property AnimeController anime
     required property AnimeSyncController animeSync
     required property WatchSyncController watchSync
+    required property HomeShareController homeShare
     signal addFolderRequested()
     signal shortcutsRequested()
 
@@ -435,6 +436,41 @@ Item {
                         text: root.watchSync.available
                             ? qsTr("Episodes and films you finish here, also streamed ones, are counted in TempestWatch, and what TempestWatch counts as watched is marked here. The first time, this includes everything you already watched. TempestWatch adds a title to its library by itself only when exactly one title of that name is found, and asks about the rest. Progress is never taken back on either side.")
                             : qsTr("TempestWatch is not installed on this computer any more.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                }
+            }
+
+            Rectangle {
+                objectName: "homeShareCard"
+                width: parent.width
+                height: homeCard.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: homeCard
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.sm
+
+                    Text {
+                        text: qsTr("TempestHome")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Toggle {
+                        Layout.fillWidth: true
+                        text: qsTr("Share with TempestHome")
+                        checked: root.homeShare.enabled
+                        onToggled: root.homeShare.enabled = checked
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("What you played last appears on the dashboard of TempestHome. The list stays on this computer, in the shared Tempest folder, and leaves out web addresses. TempestPlayer works the same without TempestHome.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

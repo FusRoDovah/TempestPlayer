@@ -57,6 +57,12 @@ The titles can be shown in English, also where the files use the Japanese ones. 
 
 If [TempestWatch](https://github.com/FusRoDovah/TempestWatch) 1.5 or newer is installed, *Sync with TempestWatch* in the settings shares what you watch with it. Episodes and films you finish, from your library or streamed from a plugin, are counted there, and what TempestWatch counts as watched is marked in your library. Progress is never taken back on either side. Videos under *Other* are not shared. Both apps only exchange small files in TempestWatch's data folder; nothing goes over the internet.
 
+## TempestHome
+
+For TempestHome, Player keeps `%APPDATA%\Tempest\activity\tempestplayer.json` up to date with what you played last and how far,
+which Home shows on its dashboard. Web addresses are left out. The file stays on this computer; *Share with TempestHome* in the
+settings switches it off and removes it, and clearing the history empties it. Player works the same without TempestHome.
+
 ## Spotify
 
 With your own app from [developer.spotify.com](https://developer.spotify.com/dashboard) and Spotify Premium, the *Spotify* page shows your library and controls an open Spotify app. Spotify's rules do not allow players that also play other services, so Spotify could block your app's ID. To build without it, set `TEMPEST_WITH_SPOTIFY` to `OFF`.

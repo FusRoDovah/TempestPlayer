@@ -16,6 +16,7 @@
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "Controllers/LookController.h"
+#include "Controllers/HomeShareController.h"
 #include "Controllers/WatchSyncController.h"
 #include "ControllersQml.h"
 #include "JsonSettingsStore.h"
@@ -134,6 +135,7 @@ private slots:
         TempestWatchFolder watchFolder(watchHome.path());
         WatchSyncController watchSync(videos, settings, watchFolder);
         QTemporaryDir themeHome;
+        HomeShareController homeShare(services.runner, settings, themeHome.path());
         SharedThemeFolder themeFolder(QStringLiteral("tempestplayer"), themeHome.path(), QStringLiteral(TEMPEST_THEMES_DIR));
         LookController look(themeFolder, settings);
         LookControllerQml::instance = &look;
@@ -155,6 +157,7 @@ private slots:
              {QStringLiteral("anime"), QVariant::fromValue(&anime)},
              {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
              {QStringLiteral("watchSync"), QVariant::fromValue(&watchSync)},
+             {QStringLiteral("homeShare"), QVariant::fromValue(&homeShare)},
              {QStringLiteral("streams"), QVariant::fromValue(&streams)},
              {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
