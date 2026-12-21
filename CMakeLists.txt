@@ -31,8 +31,8 @@ include(CTest)
 # Only data: themes as JSON with their background art, and the fonts they name.
 include(FetchContent)
 FetchContent_Declare(tempest_themes_data
-    URL https://github.com/FusRoDovah/TempestThemes/archive/refs/tags/v0.2.2.zip
-    URL_HASH SHA256=242f52121b35ca94de74db132d7da2ec3feb8546501cac44f972b8cd174a87b0
+    URL https://github.com/FusRoDovah/TempestThemes/archive/refs/tags/v0.2.3.zip
+    URL_HASH SHA256=8d077f45cbc6a7ff1a921ac70357f5d6f2429db2546cf329a319d97635553e66
     SOURCE_SUBDIR no-cmake-here
 )
 FetchContent_MakeAvailable(tempest_themes_data)
