@@ -232,6 +232,106 @@ private slots:
         QCOMPARE(extensions.resultsError(), QStringLiteral("not implemented"));
     }
 
+    void keepsTitlesAcrossPlugins()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.have.insert(QStringLiteral("2"), FakeExtensionHost::extension(QStringLiteral("2")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Show', 'link': '/s', 'imageUrl': 'https://a.example/s.jpg'}]}");
+        // Newest first, as many sites list them.
+        host.answers[QStringLiteral("getDetail")] = json(
+            "{'episodes': [{'name': 'Episode 3', 'url': '/s/3'}, {'name': 'Episode 2', 'url': '/s/2'}, {'name': 'Episode 1', 'url': '/s/1'}]}");
+        host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'https://cdn.example/s.m3u8', 'quality': '1080p'}]");
+        {
+            ExtensionController extensions(host, settings);
+            QSignalSpy notices(&extensions, &ExtensionController::notice);
+            extensions.openSource(QStringLiteral("1"));
+            host.flush();
+            extensions.openItem(0);
+            host.flush();
+            QVERIFY(!extensions.isFavorite());
+            extensions.toggleFavorite();
+            QVERIFY(extensions.isFavorite());
+            QCOMPARE(row(extensions.favorites(), 0)[QStringLiteral("cover")].toString(), QStringLiteral("https://a.example/s.jpg"));
+
+            // Playing an episode keeps the series; seeing it to the end marks it.
+            extensions.openEpisode(2);
+            host.flush();
+            extensions.play(0);
+            QCOMPARE(extensions.watching().size(), 1);
+            QVariantMap watching = row(extensions.watching(), 0);
+            QCOMPARE(watching[QStringLiteral("episode")].toString(), QStringLiteral("Episode 1"));
+            QCOMPARE(watching[QStringLiteral("sourceName")].toString(), QStringLiteral("Extension 1"));
+            QVERIFY(!watching[QStringLiteral("watched")].toBool());
+            extensions.episodeWatched({QStringLiteral("Other"), 0, 1, 3}); // Not this one.
+            QVERIFY(!row(extensions.watching(), 0)[QStringLiteral("watched")].toBool());
+            extensions.episodeWatched({QStringLiteral("Show"), 0, 1, 3});
+            QVERIFY(row(extensions.watching(), 0)[QStringLiteral("watched")].toBool());
+
+            // From another plugin, opening it again chooses the next episode.
+            extensions.openSource(QStringLiteral("2"));
+            host.flush();
+            extensions.openSaved(QStringLiteral("1"), QStringLiteral("/s"));
+            QCOMPARE(extensions.sourceId(), QStringLiteral("1"));
+            host.flush();
+            QCOMPARE(extensions.item().toMap()[QStringLiteral("title")].toString(), QStringLiteral("Show"));
+            QCOMPARE(extensions.episode(), 1); // Episode 2
+            QCOMPARE(extensions.streams().size(), 1);
+
+            // Not seen to the end: the same one again.
+            extensions.play(0);
+            extensions.closeItem();
+            extensions.openSaved(QStringLiteral("1"), QStringLiteral("/s"));
+            host.flush();
+            QCOMPARE(extensions.episode(), 1);
+
+            // After the newest one there is nothing yet.
+            extensions.openEpisode(0);
+            host.flush();
+            extensions.play(0);
+            extensions.episodeWatched({QStringLiteral("Show"), 0, 3, 3});
+            extensions.openSaved(QStringLiteral("1"), QStringLiteral("/s"));
+            host.flush();
+            QCOMPARE(extensions.episode(), -1);
+            QVERIFY(notices.last()[0].toString().contains(u"Episode 3"));
+        }
+        // Kept, also when the plugin is gone.
+        host.have.remove(QStringLiteral("1"));
+        ExtensionController again(host, settings);
+        QSignalSpy notices(&again, &ExtensionController::notice);
+        QCOMPARE(again.watching().size(), 1);
+        QCOMPARE(again.favorites().size(), 1);
+        QVERIFY(!row(again.favorites(), 0)[QStringLiteral("available")].toBool());
+        QCOMPARE(row(again.favorites(), 0)[QStringLiteral("sourceName")].toString(), QStringLiteral("Extension 1"));
+        again.openSaved(QStringLiteral("1"), QStringLiteral("/s"));
+        QVERIFY(again.item().isNull());
+        QCOMPARE(notices.size(), 1);
+        again.removeFavorite(QStringLiteral("1"), QStringLiteral("/s"));
+        again.forgetWatching(QStringLiteral("1"), QStringLiteral("/s"));
+        QVERIFY(again.favorites().isEmpty());
+        QVERIFY(again.watching().isEmpty());
+    }
+
+    void filmLeavesWhenSeen()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Film', 'link': '/f'}]}");
+        host.answers[QStringLiteral("getDetail")] = json("{'chapters': [{'name': 'Watch', 'url': '/f/1'}]}");
+        host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'https://cdn.example/f.mp4', 'quality': '720p'}]");
+        ExtensionController extensions(host, settings);
+        extensions.openSource(QStringLiteral("1"));
+        host.flush();
+        extensions.openItem(0);
+        host.flush();
+        extensions.play(0);
+        QCOMPARE(row(extensions.watching(), 0)[QStringLiteral("episode")].toString(), QString());
+        extensions.episodeWatched({QStringLiteral("Film"), 0, 1, 1});
+        QVERIFY(extensions.watching().isEmpty());
+    }
+
     void showsSettings()
     {
         JsonSettingsStore settings{QString()};

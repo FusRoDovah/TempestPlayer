@@ -69,9 +69,13 @@
 #include <QQuickWindow>
 #include <QStandardPaths>
 #include <QtWebView>
+#include <QtPlugin>
 
 #include <windows.h>
 #include <shobjidl_core.h>
+
+// AVIF pictures, which some websites send as covers (Infrastructure/Images).
+Q_IMPORT_PLUGIN(AvifImagePlugin)
 
 using namespace tempest;
 
@@ -235,6 +239,7 @@ int main(int argc, char *argv[])
     QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &animeSync,
                      [&animeSync](const StreamedEpisode &episode) { animeSync.addStreamed(episode); });
     QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &watchSync, &WatchSyncController::addStreamed);
+    QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &extensions, &ExtensionController::episodeWatched);
     QObject::connect(&tracks, &TrackController::subtitleChosen, &extensions, &ExtensionController::rememberSubtitle);
     QObject::connect(&extensions, &ExtensionController::playRequested, &videos, [&](const StreamRequest &stream) {
         mpvEngine.prepare(stream);

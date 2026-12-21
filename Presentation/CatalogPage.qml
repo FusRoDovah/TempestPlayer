@@ -4,7 +4,8 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 
 // What an installed extension lists: first many titles, then one with its
-// episodes and their streams.
+// episodes and their streams. "My Titles" keeps series being watched and
+// favorites across all plugins.
 Item {
     id: root
 
@@ -15,11 +16,15 @@ Item {
     signal accountRequested()
 
     readonly property var item: extensions.item ?? null
+    /// "browse" or "saved".
+    property string view: "browse"
+    readonly property bool hasSaved: extensions.watching.length > 0 || extensions.favorites.length > 0
 
     onVisibleChanged: {
         if (visible && extensions.sourceId === "" && extensions.sources.length > 0)
             extensions.openSource(extensions.sources[0].value);
     }
+    Component.onCompleted: if (hasSaved) view = "saved"
 
     PageHeader {
         id: header
@@ -28,8 +33,16 @@ Item {
         title: root.item ? root.extensions.sourceName : qsTr("Catalog")
         canGoBack: root.item !== null
         onBackRequested: root.extensions.closeItem()
+        TabStrip {
+            objectName: "catalogView"
+            visible: root.item === null
+            implicitHeight: 36
+            options: [{ value: "saved", text: qsTr("My Titles") }, { value: "browse", text: qsTr("Browse") }]
+            current: root.view
+            onSelected: value => root.view = value
+        }
         OptionBox {
-            visible: root.extensions.sources.length > 0 && root.item === null
+            visible: root.extensions.sources.length > 0 && root.item === null && root.view === "browse"
             width: 220
             height: 36
             options: root.extensions.sources
@@ -38,7 +51,7 @@ Item {
             onSelected: value => root.extensions.openSource(value)
         }
         SquareButton {
-            visible: root.extensions.sourceId !== "" && root.item === null
+            visible: root.extensions.sourceId !== "" && root.item === null && root.view === "browse"
             implicitWidth: 36; implicitHeight: 36
             label: qsTr("Settings of this plugin")
             icon.name: "tune"
@@ -57,7 +70,7 @@ Item {
     Item {
         id: overview
         anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
-        visible: root.item === null && root.extensions.sourceId !== ""
+        visible: root.item === null && root.view === "browse" && root.extensions.sourceId !== ""
 
         RowLayout {
             id: tools
@@ -217,10 +230,20 @@ Item {
                         color: root.item?.error ? Theme.danger : Theme.textMuted
                     }
                 }
-                ActionButton {
-                    text: qsTr("AniList Status...")
-                    icon.name: "playlist_add_check"
-                    onClicked: listDialog.ask(root.item?.title ?? "")
+                RowLayout {
+                    spacing: Theme.sm
+                    ActionButton {
+                        objectName: "favoriteButton"
+                        text: root.extensions.favorite ? qsTr("In Favorites") : qsTr("Add to Favorites")
+                        icon.name: "favorite"
+                        active: root.extensions.favorite
+                        onClicked: root.extensions.toggleFavorite()
+                    }
+                    ActionButton {
+                        text: qsTr("AniList Status...")
+                        icon.name: "playlist_add_check"
+                        onClicked: listDialog.ask(root.item?.title ?? "")
+                    }
                 }
             }
         }
@@ -301,10 +324,76 @@ Item {
         }
     }
 
+    // --- My Titles ---
+    Flickable {
+        id: saved
+        objectName: "savedTitles"
+        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom; leftMargin: Theme.lg; rightMargin: Theme.sm; topMargin: Theme.lg }
+        visible: root.item === null && root.view === "saved"
+        contentHeight: savedColumn.height + Theme.lg
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: Scroller {}
+
+        Column {
+            id: savedColumn
+            width: saved.width - Theme.md
+            spacing: Theme.sm
+
+            SectionTitle {
+                visible: root.extensions.watching.length > 0
+                text: qsTr("Continue Watching")
+            }
+            ListView {
+                id: watchingList
+                visible: count > 0
+                width: parent.width
+                height: 320
+                orientation: ListView.Horizontal
+                spacing: Theme.md
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                T.ScrollBar.horizontal: Scroller {}
+                model: root.extensions.watching
+                delegate: SavedCard {
+                    height: watchingList.height - Theme.md
+                    removeLabel: qsTr("Remove from Continue Watching")
+                    line: !modelData.episode ? qsTr("Go on watching") : modelData.watched ? qsTr("Next after %1").arg(modelData.episode) : qsTr("Go on with %1").arg(modelData.episode)
+                    onRemoveRequested: root.extensions.forgetWatching(modelData.source, modelData.link)
+                }
+            }
+
+            SectionTitle {
+                visible: root.extensions.favorites.length > 0
+                topPadding: watchingList.visible ? Theme.lg : 0
+                text: qsTr("Favorites")
+            }
+            Flow {
+                width: parent.width
+                spacing: Theme.md
+                Repeater {
+                    model: root.extensions.favorites
+                    SavedCard {
+                        height: 300
+                        removeLabel: qsTr("Remove from Favorites")
+                        onRemoveRequested: root.extensions.removeFavorite(modelData.source, modelData.link)
+                    }
+                }
+            }
+        }
+        EmptyHint {
+            anchors.centerIn: parent
+            visible: !root.hasSaved
+            icon: "bookmarks"
+            title: qsTr("Nothing kept yet")
+            text: qsTr("Series you watch through a plugin appear here, so you can go on with the next episode. Add any title to your favorites on its page.")
+        }
+    }
+
     EmptyHint {
         id: noSource
         anchors.centerIn: parent
-        visible: root.extensions.sourceId === ""
+        visible: root.extensions.sourceId === "" && root.view === "browse"
         icon: "travel_explore"
         title: qsTr("No plugin to look into")
         text: qsTr("Install a plugin first. What it lists then appears here.")
@@ -317,6 +406,72 @@ Item {
         text: qsTr("Open Plugins")
         icon.name: "extension"
         onClicked: root.extensionsRequested()
+    }
+
+    component SectionTitle: Text {
+        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+        color: Theme.text
+    }
+
+    // A title of My Titles, with the plugin it comes from.
+    component SavedCard: T.AbstractButton {
+        id: savedCard
+        required property var modelData
+        property string line
+        required property string removeLabel
+        signal removeRequested()
+        width: 170
+        focusPolicy: Qt.TabFocus
+        Accessible.name: [modelData.title, line, modelData.sourceName].filter(part => part !== "").join(", ")
+        onClicked: root.extensions.openSaved(modelData.source, modelData.link)
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        CoverArt {
+            id: savedPoster
+            width: parent.width
+            height: parent.height - savedText.height - Theme.xs
+            placeholder: "movie"
+            source: savedCard.modelData.cover
+            opacity: savedCard.modelData.available ? 1 : 0.45
+            border.color: savedCard.hovered || savedCard.visualFocus ? Theme.accent : Theme.outlineVariant
+        }
+        IconButton {
+            anchors { top: savedPoster.top; right: savedPoster.right; margins: Theme.xs }
+            visible: savedCard.hovered || savedCard.visualFocus || hovered || visualFocus
+            primary: true
+            label: savedCard.removeLabel
+            icon.name: "close"
+            onClicked: savedCard.removeRequested()
+        }
+        Column {
+            id: savedText
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            Text {
+                width: parent.width
+                text: savedCard.modelData.title
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font { family: Theme.body; pixelSize: 13; weight: Font.Medium }
+                color: Theme.text
+            }
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: savedCard.line
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font { family: Theme.body; pixelSize: 12 }
+                color: Theme.accent
+            }
+            Text {
+                width: parent.width
+                text: savedCard.modelData.available ? savedCard.modelData.sourceName
+                    : savedCard.modelData.sourceName ? qsTr("Not installed: %1").arg(savedCard.modelData.sourceName) : qsTr("Plugin not installed")
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font { family: Theme.mono; pixelSize: 11 }
+                color: Theme.textMuted
+            }
+        }
     }
 
     component ListEntry: T.AbstractButton {

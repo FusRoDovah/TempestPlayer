@@ -21,6 +21,10 @@ namespace {
 
 const QString kRepositoriesKey = QStringLiteral("extensions.repositories");
 const QString kSubtitleKey = QStringLiteral("extensions.subtitles"); ///< The label chosen last, or "off".
+const QString kWatchingKey = QStringLiteral("extensions.watching");
+const QString kFavoritesKey = QStringLiteral("extensions.favorites");
+constexpr qsizetype kMostWatching = 30;
+constexpr qsizetype kMostFavorites = 500;
 
 enum Role { TitleRole = Qt::UserRole, CoverRole };
 
@@ -138,6 +142,10 @@ ExtensionController::ExtensionController(IExtensionHost &host, ISettingsStore &s
         m_addresses.append(address.toString());
     for (const ExtensionInfo &extension : host.installed())
         m_installed.insert(extension.id, extension);
+    m_watching = readSaved(settings.value(kWatchingKey));
+    m_favorites = readSaved(settings.value(kFavoritesKey));
+    // Whether a saved title's plugin is installed.
+    connect(this, &ExtensionController::catalogChanged, this, &ExtensionController::savedChanged);
 }
 
 // --- Managing ---
@@ -554,8 +562,10 @@ void ExtensionController::clearItem()
 {
     ++m_itemRequest;
     m_item.reset();
+    m_itemLink.clear();
     m_episodes.clear();
     emit itemChanged();
+    emit savedChanged();
     clearStreams();
 }
 
@@ -567,16 +577,22 @@ void ExtensionController::closeItem()
 
 void ExtensionController::openItem(int row)
 {
-    if (row < 0 || row >= m_results.items().size())
-        return;
+    if (row >= 0 && row < m_results.items().size())
+        openLink(m_results.items().at(row));
+}
+
+void ExtensionController::openLink(const CatalogItem &chosen)
+{
     clearItem();
-    const CatalogItem chosen = m_results.items().at(row);
+    m_itemLink = chosen.link;
     m_item = QVariantMap{{QStringLiteral("title"), chosen.title},
                          {QStringLiteral("cover"), chosen.cover},
                          {QStringLiteral("loading"), true}};
     emit itemChanged();
+    emit savedChanged();
     const int request = m_itemRequest;
-    m_host.call(m_source.id, QStringLiteral("getDetail"), {chosen.link}, [this, request, chosen](const QJsonValue &result, const QString &error) {
+    m_host.call(m_source.id, QStringLiteral("getDetail"), {chosen.link},
+                [this, request, chosen, resume = std::exchange(m_resume, std::nullopt)](const QJsonValue &result, const QString &error) {
         if (request != m_itemRequest)
             return;
         const auto either = [](const QString &first, const QString &second) { return first.isEmpty() ? second : first; };
@@ -604,8 +620,12 @@ void ExtensionController::openItem(int row)
             m_episodes.append({either(textOf(entry[u"name"]), tr("Episode %1").arg(m_episodes.size() + 1)), details.join(QStringLiteral(" · ")), link});
         }
         emit itemChanged();
-        if (m_episodes.size() == 1)
+        if (const int at = resume ? resumeAt(*resume) : -1; at >= 0)
+            openEpisode(at);
+        else if (m_episodes.size() == 1)
             openEpisode(0); // A film.
+        else if (resume && resume->watched && error.isEmpty())
+            emit notice(tr("There is no episode after %1 yet.").arg(resume->episode));
     });
 }
 
@@ -735,6 +755,25 @@ void ExtensionController::play(int stream)
             request.episode.last = std::max(request.episode.last, other.number);
     }
     request.subtitle = preferredSubtitle(request.subtitles);
+
+    // For "Continue watching".
+    const Episode &episode = m_episodes.at(m_episode);
+    m_watching.removeIf([&](const Saved &entry) { return entry.source == m_source.id && entry.link == m_itemLink; });
+    m_watching.prepend({.source = m_source.id,
+                        .sourceName = m_source.name,
+                        .link = m_itemLink,
+                        .title = m_item->value(QStringLiteral("title")).toString(),
+                        .cover = m_item->value(QStringLiteral("cover")).toString(),
+                        .episode = m_episodes.size() == 1 ? QString() : episode.title, // Nothing for a film.
+                        .episodeLink = episode.link,
+                        .watched = false,
+                        .at = QDateTime::currentMSecsSinceEpoch()});
+    m_watching.resize(std::min(m_watching.size(), kMostWatching));
+    m_playingSource = m_source.id;
+    m_playingLink = m_itemLink;
+    m_playingEpisode = episode.link;
+    saveSaved();
+
     m_subtitleLabels.clear();
     for (const StreamRequest::Track &track : std::as_const(request.subtitles))
         m_subtitleLabels.append(track.label);
@@ -769,6 +808,194 @@ void ExtensionController::rememberSubtitle(const QString &label)
     if (m_subtitleLabels.isEmpty() || (!label.isEmpty() && !m_subtitleLabels.contains(label)))
         return;
     m_settings.setValue(kSubtitleKey, label.isEmpty() ? QStringLiteral("off") : label);
+}
+
+// --- Kept across plugins ---
+
+QList<ExtensionController::Saved> ExtensionController::readSaved(const QJsonValue &list)
+{
+    QList<Saved> result;
+    for (const QJsonValue &entry : list.toArray()) {
+        Saved saved{.source = textOf(entry[u"source"]),
+                    .sourceName = textOf(entry[u"sourceName"]),
+                    .link = textOf(entry[u"link"]),
+                    .title = textOf(entry[u"title"]),
+                    .cover = pictureFrom(entry[u"cover"]),
+                    .episode = textOf(entry[u"episode"]),
+                    .episodeLink = textOf(entry[u"episodeLink"]),
+                    .watched = entry[u"watched"].toBool(),
+                    .at = qint64(entry[u"at"].toDouble())};
+        if (!saved.source.isEmpty() && !saved.link.isEmpty())
+            result.append(saved);
+    }
+    return result;
+}
+
+void ExtensionController::saveSaved()
+{
+    const auto write = [](const QList<Saved> &list) {
+        QJsonArray result;
+        for (const Saved &entry : list) {
+            QJsonObject object{{QStringLiteral("source"), entry.source},
+                               {QStringLiteral("sourceName"), entry.sourceName},
+                               {QStringLiteral("link"), entry.link},
+                               {QStringLiteral("title"), entry.title},
+                               {QStringLiteral("cover"), entry.cover},
+                               {QStringLiteral("at"), double(entry.at)}};
+            if (!entry.episodeLink.isEmpty()) {
+                object.insert(QStringLiteral("episode"), entry.episode);
+                object.insert(QStringLiteral("episodeLink"), entry.episodeLink);
+                object.insert(QStringLiteral("watched"), entry.watched);
+            }
+            result.append(object);
+        }
+        return result;
+    };
+    m_settings.setValue(kWatchingKey, write(m_watching));
+    m_settings.setValue(kFavoritesKey, write(m_favorites));
+    m_settings.save(); // Not only on closing: a crash must not lose them.
+    emit savedChanged();
+}
+
+QVariantMap ExtensionController::savedRow(const Saved &entry) const
+{
+    const auto installed = m_installed.constFind(entry.source);
+    const bool available = installed != m_installed.cend();
+    return {{QStringLiteral("source"), entry.source},
+            {QStringLiteral("sourceName"), available ? installed->name : entry.sourceName},
+            {QStringLiteral("link"), entry.link},
+            {QStringLiteral("title"), entry.title},
+            {QStringLiteral("cover"), entry.cover},
+            {QStringLiteral("episode"), entry.episode},
+            {QStringLiteral("watched"), entry.watched},
+            {QStringLiteral("available"), available}};
+}
+
+QVariantList ExtensionController::watching() const
+{
+    QVariantList result;
+    for (const Saved &entry : m_watching)
+        result.append(savedRow(entry));
+    return result;
+}
+
+QVariantList ExtensionController::favorites() const
+{
+    QVariantList result;
+    for (const Saved &entry : m_favorites)
+        result.append(savedRow(entry));
+    return result;
+}
+
+bool ExtensionController::isFavorite() const
+{
+    return m_item && std::ranges::any_of(m_favorites, [this](const Saved &entry) {
+        return entry.source == m_source.id && entry.link == m_itemLink;
+    });
+}
+
+void ExtensionController::openSaved(const QString &source, const QString &link)
+{
+    const auto same = [&](const Saved &entry) { return entry.source == source && entry.link == link; };
+    const auto watched = std::ranges::find_if(m_watching, same);
+    const auto favorite = std::ranges::find_if(m_favorites, same);
+    if (watched == m_watching.cend() && favorite == m_favorites.cend())
+        return;
+    const Saved &entry = watched != m_watching.cend() ? *watched : *favorite;
+    if (!m_installed.contains(source)) {
+        emit notice(tr("%1 is not installed any more. Install it again under Plugins to open this title.")
+                        .arg(entry.sourceName.isEmpty() ? tr("Its plugin") : entry.sourceName));
+        return;
+    }
+    const CatalogItem chosen{entry.title, entry.link, entry.cover};
+    std::optional<Saved> resume;
+    if (watched != m_watching.cend())
+        resume = *watched;
+    if (m_source.id != source)
+        openSource(source);
+    m_resume = resume;
+    openLink(chosen);
+}
+
+int ExtensionController::resumeAt(const Saved &entry) const
+{
+    auto found = std::ranges::find_if(m_episodes, [&](const Episode &episode) { return episode.link == entry.episodeLink; });
+    if (found == m_episodes.cend())
+        found = std::ranges::find_if(m_episodes, [&](const Episode &episode) { return episode.title == entry.episode; });
+    if (found == m_episodes.cend())
+        return -1;
+    const int at = int(found - m_episodes.cbegin());
+    if (!entry.watched)
+        return at;
+    // The next number, also the first of the next season.
+    const EpisodeLabel seen = readEpisodeLabel(m_episodes.at(at).title);
+    if (seen.number > 0) {
+        for (int i = 0; i < m_episodes.size(); ++i) {
+            const EpisodeLabel other = readEpisodeLabel(m_episodes.at(i).title);
+            if (other.season == seen.season && other.number == seen.number + 1)
+                return i;
+        }
+        for (int i = 0; seen.season > 0 && i < m_episodes.size(); ++i) {
+            const EpisodeLabel other = readEpisodeLabel(m_episodes.at(i).title);
+            if (other.season == seen.season + 1 && other.number == 1)
+                return i;
+        }
+    }
+    // Otherwise the neighbour in the list. Many sites list the newest first.
+    const bool newestFirst = readEpisodeLabel(m_episodes.first().title).number > readEpisodeLabel(m_episodes.last().title).number;
+    const int next = at + (newestFirst ? -1 : 1);
+    return next >= 0 && next < m_episodes.size() ? next : -1;
+}
+
+void ExtensionController::toggleFavorite()
+{
+    if (!m_item || m_itemLink.isEmpty())
+        return;
+    const auto same = [this](const Saved &entry) { return entry.source == m_source.id && entry.link == m_itemLink; };
+    if (m_favorites.removeIf(same) == 0) {
+        if (m_favorites.size() >= kMostFavorites) {
+            emit notice(tr("The favorites are full. Remove some first."));
+            return;
+        }
+        m_favorites.prepend({.source = m_source.id,
+                             .sourceName = m_source.name,
+                             .link = m_itemLink,
+                             .title = m_item->value(QStringLiteral("title")).toString(),
+                             .cover = m_item->value(QStringLiteral("cover")).toString(),
+                             .at = QDateTime::currentMSecsSinceEpoch()});
+    }
+    saveSaved();
+}
+
+void ExtensionController::removeFavorite(const QString &source, const QString &link)
+{
+    if (m_favorites.removeIf([&](const Saved &entry) { return entry.source == source && entry.link == link; }) > 0)
+        saveSaved();
+}
+
+void ExtensionController::forgetWatching(const QString &source, const QString &link)
+{
+    if (m_watching.removeIf([&](const Saved &entry) { return entry.source == source && entry.link == link; }) > 0)
+        saveSaved();
+}
+
+void ExtensionController::episodeWatched(const StreamedEpisode &episode)
+{
+    for (qsizetype i = 0; i < m_watching.size(); ++i) {
+        Saved &entry = m_watching[i];
+        if (entry.source == m_playingSource && entry.link == m_playingLink && entry.episodeLink == m_playingEpisode
+            && entry.title == episode.series) {
+            if (entry.episode.isEmpty()) {
+                m_watching.removeAt(i); // A film seen to the end has nothing to go on with.
+            } else {
+                entry.watched = true;
+                entry.at = QDateTime::currentMSecsSinceEpoch();
+            }
+            m_playingEpisode.clear();
+            saveSaved();
+            return;
+        }
+    }
 }
 
 // --- Settings of an extension ---

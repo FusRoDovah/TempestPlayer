@@ -88,6 +88,7 @@ The folder tree follows section 14 of the spec, plus `App/` (executable and wiri
 | `tempest_media_controls_win` | `Infrastructure/Platform` | core, Windows SDK |
 | `tempest_lyrics` | `Infrastructure/Lyrics` | core, Qt Network |
 | `tempest_extensions` | `Infrastructure/Extensions` | core, Qt Network, QuickJS-ng, lexbor, Windows SDK |
+| `tempest_images` | `Infrastructure/Images` | Qt Gui, libavif (a static Qt image plugin for AVIF) |
 | `tempest_backend_mpv` | `Backends/Mpv` | core, libmpv |
 | `tempest_backend_mpv_quick` | `Backends/Mpv/Quick` | backend_mpv, Qt Quick, D3D11 |
 | `tempest_presentation` | `Presentation/` | core, application, Qt Quick |
@@ -135,13 +136,13 @@ Collected on 20 December 2026, not scheduled yet.
 1. **Update all:** one button, and a mark at *Plugins* when installed plugins have updates.
 2. **Health check:** try each installed plugin in the background and mark those that stopped working.
 3. **Search all plugins:** one search in the *Catalog* that asks every installed source at once.
-4. **Continue watching:** the next episode of streamed series on the *Catalog* page.
-5. **Favorites:** keep titles from any plugin in one list.
+4. **Continue watching:** the next episode of streamed series on the *Catalog* page. *Built in December 2026, under My Titles.*
+5. **Favorites:** keep titles from any plugin in one list. *Built in December 2026, under My Titles.*
 6. **Download an episode:** save a stream as a file to watch offline, where the source allows it.
 7. **Subtitle files for streams:** add a local `.srt`, or search OpenSubtitles.
 8. **What a plugin may do:** before installing, show which websites it contacts.
 9. **Jellyfin or Plex as a source:** the user's own media server.
-10. **AVIF pictures:** some sites send covers only as AVIF, which Qt cannot read without another image plugin.
+10. **AVIF pictures:** some sites send covers only as AVIF, which Qt cannot read without another image plugin. *Built in December 2026: a static Qt image plugin with libavif and dav1d in `Infrastructure/Images`.*
 
 ## 5. Initial database schema
 

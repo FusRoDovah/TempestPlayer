@@ -35,6 +35,7 @@ target_compile_definitions(tempest_player PRIVATE
 )
 target_link_libraries(tempest_player PRIVATE
     tempest_themes
+    tempest_images
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick

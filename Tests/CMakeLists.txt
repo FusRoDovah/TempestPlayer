@@ -22,6 +22,8 @@ tempest_add_test(tst_librarycontroller
 )
 target_compile_definitions(tst_librarycontroller PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 tempest_add_test(tst_extensioncontroller LIBRARIES tempest_application tempest_settings)
+tempest_add_test(tst_avif LIBRARIES tempest_images)
+target_compile_definitions(tst_avif PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures")
 tempest_add_test(tst_lyrics
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_lyrics tempest_media_io tempest_settings TagLib::tag Qt6::Network

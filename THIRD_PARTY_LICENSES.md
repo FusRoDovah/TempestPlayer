@@ -14,6 +14,9 @@
 | zlib | 1.3.2 | Zlib | DLL, used by TagLib |
 | lexbor | 3.0.1 | Apache-2.0 | DLL, reads web pages for extensions |
 | QuickJS-ng | 0.16.2 | MIT, with Unicode data under Unicode-3.0 | part of the program, runs extensions |
+| libavif | 1.4.2 | BSD-2-Clause, parts Apache-2.0 | DLL, reads AVIF pictures |
+| dav1d | 1.5.4 | BSD-2-Clause | DLL, decodes AVIF pictures for libavif |
+| libyuv | 1916 | BSD-3-Clause | DLL, used by libavif |
 
 `third_party/mpv/render_d3d11.h` is copied from mpv and is under the ISC licence included in the file.
 
