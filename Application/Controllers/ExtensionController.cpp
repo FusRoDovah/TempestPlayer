@@ -25,6 +25,15 @@ const QString kWatchingKey = QStringLiteral("extensions.watching");
 const QString kFavoritesKey = QStringLiteral("extensions.favorites");
 const QString kContinueWatchingOnKey = QStringLiteral("plugins.continueWatching");
 const QString kFavoritesOnKey = QStringLiteral("plugins.favorites");
+const QString kMangayomiOnKey = QStringLiteral("plugins.mangayomi");
+const QString kShowAdultKey = QStringLiteral("extensions.showAdult");
+const QString kLanguagesKey = QStringLiteral("extensions.languages");
+
+/// Codes that stand for every language rather than one.
+bool isAnyLanguage(const QString &code)
+{
+    return code.isEmpty() || code == u"all" || code == u"multi";
+}
 constexpr qsizetype kMostWatching = 30;
 constexpr qsizetype kMostFavorites = 500;
 
@@ -148,6 +157,10 @@ ExtensionController::ExtensionController(IExtensionHost &host, ISettingsStore &s
     m_favorites = readSaved(settings.value(kFavoritesKey));
     m_continueWatchingOn = settings.value(kContinueWatchingOnKey, true).toBool();
     m_favoritesOn = settings.value(kFavoritesOnKey, true).toBool();
+    m_mangayomiOn = settings.value(kMangayomiOnKey, true).toBool();
+    m_showAdult = settings.value(kShowAdultKey, false).toBool();
+    for (const QJsonValue &language : settings.value(kLanguagesKey).toArray())
+        m_languages.append(language.toString());
     // Whether a saved title's plugin is installed.
     connect(this, &ExtensionController::catalogChanged, this, &ExtensionController::savedChanged);
 }
@@ -201,51 +214,150 @@ const ExtensionInfo *ExtensionController::listed(const QString &id) const
     return best;
 }
 
+QVariantMap ExtensionController::extensionRow(const ExtensionInfo &extension) const
+{
+    const bool installed = m_installed.contains(extension.id);
+    const ExtensionInfo *offered = installed ? listed(extension.id) : nullptr;
+    return {
+        {QStringLiteral("id"), extension.id},
+        {QStringLiteral("name"), extension.name},
+        {QStringLiteral("language"), extension.language},
+        {QStringLiteral("version"), extension.version},
+        {QStringLiteral("website"), QUrl(extension.website).host()},
+        {QStringLiteral("icon"), pictureFrom(extension.icon)},
+        {QStringLiteral("adult"), extension.adult},
+        {QStringLiteral("installed"), installed},
+        {QStringLiteral("update"), offered && isNewer(offered->version, extension.version) ? offered->version : QString()},
+        {QStringLiteral("own"), extension.own},
+        {QStringLiteral("busy"), m_installing.contains(extension.id)},
+    };
+}
+
+bool ExtensionController::passesFilters(const ExtensionInfo &extension) const
+{
+    if (extension.adult && !m_showAdult)
+        return false;
+    const QString language = extension.language.trimmed().toLower();
+    return m_languages.isEmpty() || isAnyLanguage(language) || m_languages.contains(language);
+}
+
 QVariantList ExtensionController::extensions() const
 {
-    QMap<QString, ExtensionInfo> all = m_installed;
-    for (const Repository &repository : m_repositories) {
-        for (const ExtensionInfo &extension : repository.index.extensions) {
-            if (!all.contains(extension.id))
-                all.insert(extension.id, *listed(extension.id));
-        }
-    }
-    QList<ExtensionInfo> sorted = all.values();
-    const QStringList words = m_searchText.split(u' ', Qt::SkipEmptyParts);
-    QSet<QString> fromRepository;
+    // Installed ones as installed, so that an update shows.
+    QList<ExtensionInfo> shown;
+    QSet<QString> seen;
+    const auto add = [&](const ExtensionInfo &extension) {
+        if (seen.contains(extension.id))
+            return;
+        seen.insert(extension.id);
+        shown.append(m_installed.contains(extension.id) ? m_installed.value(extension.id) : *listed(extension.id));
+    };
     if (const auto repository = m_repositories.constFind(m_repositoryFilter); repository != m_repositories.cend()) {
         for (const ExtensionInfo &extension : repository->index.extensions)
-            fromRepository.insert(extension.id);
+            add(extension);
+    } else {
+        for (const ExtensionInfo &extension : std::as_const(m_installed)) {
+            if (m_repositoryFilter != u"own" || extension.own)
+                add(extension);
+        }
+        if (m_repositoryFilter.isEmpty()) {
+            for (const Repository &each : m_repositories) {
+                for (const ExtensionInfo &extension : each.index.extensions)
+                    add(extension);
+            }
+        }
+        std::ranges::stable_sort(shown, [](const ExtensionInfo &a, const ExtensionInfo &b) { return a.name.localeAwareCompare(b.name) < 0; });
     }
-    sorted.removeIf([&](const ExtensionInfo &extension) {
-        if (m_repositoryFilter == u"own" ? !extension.own : !m_repositoryFilter.isEmpty() && !fromRepository.contains(extension.id))
-            return true;
-        const QString text = extension.name + u'\n' + extension.language + u'\n' + extension.website;
-        return !std::ranges::all_of(words, [&](const QString &word) { return text.contains(word, Qt::CaseInsensitive); });
-    });
-    std::ranges::stable_sort(sorted, [this](const ExtensionInfo &a, const ExtensionInfo &b) {
-        const bool first = m_installed.contains(a.id);
-        return first != m_installed.contains(b.id) ? first : a.name.localeAwareCompare(b.name) < 0;
-    });
+    const QStringList words = m_searchText.split(u' ', Qt::SkipEmptyParts);
     QVariantList result;
-    for (const ExtensionInfo &extension : std::as_const(sorted)) {
-        const bool installed = m_installed.contains(extension.id);
-        const ExtensionInfo *offered = installed ? listed(extension.id) : nullptr;
-        result.append(QVariantMap{
-            {QStringLiteral("id"), extension.id},
-            {QStringLiteral("name"), extension.name},
-            {QStringLiteral("language"), extension.language},
-            {QStringLiteral("version"), extension.version},
-            {QStringLiteral("website"), QUrl(extension.website).host()},
-            {QStringLiteral("icon"), pictureFrom(extension.icon)},
-            {QStringLiteral("adult"), extension.adult},
-            {QStringLiteral("installed"), installed},
-            {QStringLiteral("update"), offered && isNewer(offered->version, extension.version) ? offered->version : QString()},
-            {QStringLiteral("own"), extension.own},
-            {QStringLiteral("busy"), m_installing.contains(extension.id)},
-        });
+    for (const ExtensionInfo &extension : std::as_const(shown)) {
+        const QString text = extension.name + u'\n' + extension.language + u'\n' + languageName(extension.language) + u'\n' + extension.website;
+        if (passesFilters(extension) && std::ranges::all_of(words, [&](const QString &word) { return text.contains(word, Qt::CaseInsensitive); }))
+            result.append(extensionRow(extension));
     }
     return result;
+}
+
+QVariantList ExtensionController::installed() const
+{
+    QList<ExtensionInfo> sorted = m_installed.values();
+    std::ranges::stable_sort(sorted, [](const ExtensionInfo &a, const ExtensionInfo &b) { return a.name.localeAwareCompare(b.name) < 0; });
+    QVariantList result;
+    for (const ExtensionInfo &extension : std::as_const(sorted))
+        result.append(extensionRow(extension));
+    return result;
+}
+
+int ExtensionController::hiddenCount() const
+{
+    QSet<QString> hidden;
+    for (auto repository = m_repositories.cbegin(); repository != m_repositories.cend(); ++repository) {
+        if (!m_repositoryFilter.isEmpty() && repository.key() != m_repositoryFilter)
+            continue;
+        for (const ExtensionInfo &extension : repository->index.extensions) {
+            if (!passesFilters(extension))
+                hidden.insert(extension.id);
+        }
+    }
+    return int(hidden.size());
+}
+
+void ExtensionController::setShowAdult(bool show)
+{
+    if (show == m_showAdult)
+        return;
+    m_showAdult = show;
+    m_settings.setValue(kShowAdultKey, show);
+    m_settings.save();
+    if (!show && m_source.adult)
+        openSource({});
+    emit catalogChanged();
+}
+
+void ExtensionController::setLanguages(const QStringList &languages)
+{
+    QStringList chosen;
+    for (const QString &language : languages) {
+        const QString code = language.trimmed().toLower();
+        if (!isAnyLanguage(code) && !chosen.contains(code))
+            chosen.append(code);
+    }
+    chosen.sort();
+    if (chosen == m_languages)
+        return;
+    m_languages = chosen;
+    m_settings.setValue(kLanguagesKey, QJsonArray::fromStringList(chosen));
+    m_settings.save();
+    emit catalogChanged();
+}
+
+QVariantList ExtensionController::availableLanguages() const
+{
+    QSet<QString> codes(m_languages.cbegin(), m_languages.cend());
+    for (const Repository &repository : m_repositories) {
+        for (const ExtensionInfo &extension : repository.index.extensions) {
+            if (const QString code = extension.language.trimmed().toLower(); !isAnyLanguage(code))
+                codes.insert(code);
+        }
+    }
+    QVariantList result;
+    for (const QString &code : codes)
+        result.append(QVariantMap{{QStringLiteral("value"), code}, {QStringLiteral("text"), languageName(code)}});
+    std::ranges::sort(result, [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("text")).toString().localeAwareCompare(b.toMap().value(QStringLiteral("text")).toString()) < 0;
+    });
+    return result;
+}
+
+QString ExtensionController::languageName(const QString &code)
+{
+    const QString trimmed = code.trimmed();
+    if (isAnyLanguage(trimmed.toLower()))
+        return tr("All languages");
+    const QLocale locale(trimmed);
+    if (locale.language() == QLocale::C || locale.language() == QLocale::AnyLanguage)
+        return trimmed.toUpper();
+    return QLocale::languageToString(locale.language());
 }
 
 void ExtensionController::setRepositoryFilter(const QString &address)
@@ -366,6 +478,11 @@ void ExtensionController::remove(const QString &id)
 {
     m_host.remove(id);
     m_installed.remove(id);
+    if (id == m_optionsId) {
+        m_optionsId.clear();
+        m_options.clear();
+        emit optionsChanged();
+    }
     if (id == m_source.id)
         openSource({});
     emit catalogChanged();
@@ -478,7 +595,11 @@ void ExtensionController::setDraftState(DraftState state, const QString &result)
 QVariantList ExtensionController::sources() const
 {
     QVariantList result;
+    if (!m_mangayomiOn)
+        return result;
     for (const ExtensionInfo &extension : m_host.installed()) {
+        if (extension.adult && !m_showAdult)
+            continue;
         const QString text = extension.language.isEmpty() ? extension.name
                                                           : QStringLiteral("%1 (%2)").arg(extension.name, extension.language);
         result.append(QVariantMap{{QStringLiteral("value"), extension.id}, {QStringLiteral("text"), text}});
@@ -489,9 +610,13 @@ QVariantList ExtensionController::sources() const
 void ExtensionController::openSource(const QString &id)
 {
     const int request = ++m_sourceRequest;
-    m_source = m_installed.value(id);
+    // Not while the plugin is off, nor one that the adult filter hides.
+    const ExtensionInfo chosen = m_installed.value(id);
+    m_source = m_mangayomiOn && (!chosen.adult || m_showAdult) ? chosen : ExtensionInfo();
     m_hasLatest = false;
     m_options.clear();
+    m_optionsId.clear();
+    ++m_optionsRequest;
     emit sourceChanged();
     emit optionsChanged();
     if (m_source.id.isEmpty()) {
@@ -504,7 +629,7 @@ void ExtensionController::openSource(const QString &id)
         return;
     }
     show(Popular);
-    m_host.call(id, QStringLiteral("supportsLatest"), {}, [this, request](const QJsonValue &result, const QString &error) {
+    m_host.call(m_source.id, QStringLiteral("supportsLatest"), {}, [this, request](const QJsonValue &result, const QString &error) {
         if (request != m_sourceRequest)
             return;
         m_hasLatest = error.isEmpty() && result.toBool();
@@ -937,7 +1062,7 @@ void ExtensionController::openSaved(const QString &source, const QString &link)
         return;
     const Saved &entry = watched != m_watching.cend() ? *watched : *favorite;
     if (!m_installed.contains(source)) {
-        emit notice(tr("%1 is not installed any more. Install it again under Mangayomi to open this title.")
+        emit notice(tr("%1 is not installed any more. Install it again in the Mangayomi plugin to open this title.")
                         .arg(entry.sourceName.isEmpty() ? tr("Its extension") : entry.sourceName));
         return;
     }
@@ -1034,16 +1159,34 @@ void ExtensionController::episodeWatched(const StreamedEpisode &episode)
 
 // --- Settings of an extension ---
 
-void ExtensionController::loadOptions()
+void ExtensionController::setMangayomiOn(bool on)
 {
-    if (m_source.id.isEmpty())
+    if (on == m_mangayomiOn)
         return;
-    const int request = m_sourceRequest;
-    m_host.call(m_source.id, QStringLiteral("getSourcePreferences"), {}, [this, request](const QJsonValue &result, const QString &) {
-        if (request != m_sourceRequest)
+    m_mangayomiOn = on;
+    m_settings.setValue(kMangayomiOnKey, on);
+    m_settings.save();
+    if (!on)
+        openSource({});
+    emit catalogChanged();
+}
+
+void ExtensionController::loadOptions(const QString &id)
+{
+    const QString chosenId = id.isEmpty() ? m_source.id : id;
+    const int request = ++m_optionsRequest;
+    if (chosenId != m_optionsId) {
+        m_optionsId = chosenId;
+        m_options.clear();
+        emit optionsChanged();
+    }
+    if (chosenId.isEmpty())
+        return;
+    m_host.call(chosenId, QStringLiteral("getSourcePreferences"), {}, [this, request, chosenId](const QJsonValue &result, const QString &) {
+        if (request != m_optionsRequest || chosenId != m_optionsId)
             return; // An error only means that there are none.
         m_options.clear();
-        const QJsonObject chosen = m_host.options(m_source.id);
+        const QJsonObject chosen = m_host.options(chosenId);
         for (const QJsonValue &entry : result.toArray()) {
             if (const std::optional<QVariantMap> option = readOption(entry.toObject(), chosen))
                 m_options.append(*option);
@@ -1054,9 +1197,9 @@ void ExtensionController::loadOptions()
 
 void ExtensionController::setOption(const QString &key, const QVariant &value)
 {
-    if (m_source.id.isEmpty())
+    if (m_optionsId.isEmpty())
         return;
-    m_host.setOption(m_source.id, key, QJsonValue::fromVariant(value));
+    m_host.setOption(m_optionsId, key, QJsonValue::fromVariant(value));
     for (QVariant &entry : m_options) {
         QVariantMap option = entry.toMap();
         if (option.value(QStringLiteral("key")).toString() == key) {

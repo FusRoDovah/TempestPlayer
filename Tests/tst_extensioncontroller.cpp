@@ -60,12 +60,14 @@ private slots:
             QVERIFY(!extensions.addRepository(QStringLiteral("nonsense")));
             QVERIFY(extensions.addRepository(address));
             QCOMPARE(row(extensions.repositories(), 0)[QStringLiteral("unsupported")].toInt(), 7);
-            // The installed one is first and has an update.
+            // By name; the installed one has an update.
             QCOMPARE(extensions.extensions().size(), 2);
-            QCOMPARE(row(extensions.extensions(), 0)[QStringLiteral("update")].toString(), QStringLiteral("1.10"));
-            QVERIFY(!row(extensions.extensions(), 1)[QStringLiteral("installed")].toBool());
+            QVERIFY(!row(extensions.extensions(), 0)[QStringLiteral("installed")].toBool());
+            QCOMPARE(row(extensions.extensions(), 1)[QStringLiteral("update")].toString(), QStringLiteral("1.10"));
+            QCOMPARE(extensions.installed().size(), 1);
+            QCOMPARE(row(extensions.installed(), 0)[QStringLiteral("update")].toString(), QStringLiteral("1.10"));
             extensions.install(QStringLiteral("2"));
-            QCOMPARE(row(extensions.extensions(), 0)[QStringLiteral("update")].toString(), QString());
+            QCOMPARE(row(extensions.installed(), 0)[QStringLiteral("update")].toString(), QString());
             extensions.install(QStringLiteral("1"));
             QCOMPARE(extensions.installedCount(), 2);
             extensions.setSearchText(QStringLiteral("extension 1"));
@@ -94,6 +96,60 @@ private slots:
         QCOMPARE(again.installedCount(), 1);
         again.addRepository(QStringLiteral("https://b.example/gone.json"));
         QCOMPARE(row(again.repositories(), 0)[QStringLiteral("error")].toString(), QStringLiteral("Not found"));
+    }
+
+    void filtersExtensions()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        const QString address = QStringLiteral("https://a.example/index.json");
+        auto english = FakeExtensionHost::extension(QStringLiteral("1"));
+        auto adult = FakeExtensionHost::extension(QStringLiteral("2"));
+        adult.adult = true;
+        auto japanese = FakeExtensionHost::extension(QStringLiteral("3"));
+        japanese.language = QStringLiteral("ja");
+        auto every = FakeExtensionHost::extension(QStringLiteral("4"));
+        every.language = QStringLiteral("all");
+        host.indexes.insert(QUrl(address), {{japanese, english, adult, every}, 0});
+        host.have.insert(QStringLiteral("2"), adult);
+        {
+            ExtensionController extensions(host, settings);
+            extensions.addRepository(address);
+            extensions.setRepositoryFilter(address);
+            // Adult ones are hidden at first, also in the catalog, but stay installed.
+            QCOMPARE(extensions.extensions().size(), 3);
+            QCOMPARE(row(extensions.extensions(), 0)[QStringLiteral("id")].toString(), QStringLiteral("3")); // In the repository's order.
+            QCOMPARE(extensions.hiddenCount(), 1);
+            QCOMPARE(extensions.installed().size(), 1);
+            QVERIFY(extensions.sources().isEmpty());
+            extensions.openSource(QStringLiteral("2"));
+            QCOMPARE(extensions.sourceId(), QString());
+            extensions.setShowAdult(true);
+            QCOMPARE(extensions.extensions().size(), 4);
+            QCOMPARE(extensions.sources().size(), 1);
+            // Languages: "all" always passes; searching also finds the language's name.
+            QCOMPARE(extensions.availableLanguages().size(), 2);
+            extensions.setLanguages({QStringLiteral(" JA "), QStringLiteral("all")});
+            QCOMPARE(extensions.languages(), QStringList{QStringLiteral("ja")});
+            QCOMPARE(extensions.extensions().size(), 2);
+            QCOMPARE(extensions.hiddenCount(), 2);
+            extensions.setSearchText(QStringLiteral("japanese"));
+            QCOMPARE(extensions.extensions().size(), 1);
+        }
+        // Kept.
+        ExtensionController again(host, settings);
+        QVERIFY(again.showAdult());
+        QCOMPARE(again.languages(), QStringList{QStringLiteral("ja")});
+        QCOMPARE(ExtensionController::languageName(QStringLiteral("xx-unknown")), QStringLiteral("XX-UNKNOWN"));
+        // Switched off, the plugin offers no sources to the catalog.
+        again.setMangayomiOn(false);
+        QVERIFY(again.sources().isEmpty());
+        again.openSource(QStringLiteral("2"));
+        QCOMPARE(again.sourceId(), QString());
+        QCOMPARE(again.installedCount(), 1);
+        again.setMangayomiOn(true);
+        again.openSource(QStringLiteral("2"));
+        QCOMPARE(again.sourceId(), QStringLiteral("2"));
     }
 
     void writesExtensions()
@@ -409,6 +465,14 @@ private slots:
         extensions.loadOptions();
         host.flush();
         QCOMPARE(row(extensions.options(), 0)[QStringLiteral("value")].toString(), QStringLiteral("l"));
+        // Also of an extension that is not open, from the plugin's page.
+        extensions.openSource({});
+        QVERIFY(extensions.options().isEmpty());
+        extensions.loadOptions(QStringLiteral("1"));
+        host.flush();
+        QCOMPARE(extensions.options().size(), 4);
+        extensions.setOption(QStringLiteral("q"), QStringLiteral("h"));
+        QCOMPARE(host.chosen.value(u"q").toString(), QStringLiteral("h"));
     }
 };
 

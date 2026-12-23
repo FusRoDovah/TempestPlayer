@@ -51,7 +51,7 @@ The *Anime* page can show which of your series are anime, with covers, descripti
 
 Only titles that are the same count as a match. If one is wrong or missing, open the series and choose *Wrong Anime?* or *Find Anime...*.
 
-The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. You can also set the status of any anime, such as *Watching* or *Planned*: use *Set a Status...* on the *Anime* page, or *AniList Status...* at a title in the *Catalog*. Episodes streamed from a plugin count as well once 90% was played, if the plugin numbers them and the title is known to AniList. If it is not, set its status at the title once, and the app remembers which anime you chose. The sign-in stays in Windows Credential Manager.
+The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. You can also set the status of any anime, such as *Watching* or *Planned*: use *Set a Status...* on the *Anime* page, or *AniList Status...* at a title in *Browse Online*. Episodes streamed from a plugin count as well once 90% was played, if the plugin numbers them and the title is known to AniList. If it is not, set its status at the title once, and the app remembers which anime you chose. The sign-in stays in Windows Credential Manager.
 
 ### TempestWatch
 
@@ -76,18 +76,21 @@ With your own app from [developer.spotify.com](https://developer.spotify.com/das
 
 ## Plugins
 
-The *Plugins* page lists the plugins that come with TempestPlayer, and switches each on or off:
+The *Plugins* page lists the plugins that come with TempestPlayer, by kind (*Sources*, *Library*) and with a filter. Each can be switched on or off, and clicking a plugin opens it:
 
+- **Mangayomi Sources** brings films and series from websites through Mangayomi extensions, and has a page of its own (see below).
 - **Continue Watching** keeps the series you stream through Mangayomi extensions, so you can go on with the next episode.
 - **Favorites** keeps any title of any extension in one list.
 
-Both show their titles in the *Catalog* under *My Titles*. Switched off, a plugin adds nothing and hides its list, but keeps it for when you switch it on again.
+Continue Watching and Favorites show their titles in *Browse Online* under *My Titles*. Switched off, a plugin adds nothing and hides what it shows, but keeps it for when you switch it on again: Mangayomi Sources keeps its repositories and installed extensions.
 
 ## Mangayomi extensions
 
-TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). They have their own page, *Mangayomi*. There, add the address of a repository (its anime index, a `.json` file) or choose such a file on your computer, and install what you need. The *Repositories* tab lists them with how many extensions each offers; *Show Extensions* there, or the box next to the filter, shows only the extensions of one of them. *Write Your Own* opens an editor for an extension of your own. It starts from a short example; *Full template* in the box above the script shows every function, with series, subtitles and settings, explained in comments. Both work as they are. The *Catalog* page then shows the films and series of an installed extension, under *Browse*. Covers in the AVIF format are shown as well.
+TempestPlayer can use video extensions made for [Mangayomi](https://github.com/kodjodevf/mangayomi). Open the *Mangayomi Sources* plugin on the *Plugins* page. Under *Repositories*, add the address of a repository (its anime index, a `.json` file) or choose such a file on your computer. *Extensions* at a repository lists what it offers, with a filter by name or language, and installs it. *Installed* lists your extensions: *Browse* opens one in *Browse Online*, *Options* shows its settings, and updates are offered there. *Write Your Own* opens an editor for an extension of your own. It starts from a short example; *Full template* in the box above the script shows every function, with series, subtitles and settings, explained in comments. Both work as they are.
 
-*My Titles* on the *Catalog* page keeps what you found across all extensions. *Continue Watching* lists the series you played, newest first: open one to get the episode after the one you saw to the end, or the one you stopped in. A film leaves the list once seen. *Add to Favorites* on the page of a title keeps it under *Favorites*. Titles stay when their extension is removed and open again once it is installed.
+*Options* at the bottom of the page filters what the repositories offer. Extensions marked 18+ are hidden until you switch on *Adult extensions*, also in *Browse Online*. Under *Languages*, choose the languages you want offered; extensions for all languages always are, and installed ones stay.
+
+*Browse Online* in the sidebar shows the films and series of an installed extension, under *Browse*. Covers in the AVIF format are shown as well. *My Titles* there keeps what you found across all extensions. *Continue Watching* lists the series you played, newest first: open one to get the episode after the one you saw to the end, or the one you stopped in. A film leaves the list once seen. *Add to Favorites* on the page of a title keeps it under *Favorites*. Titles stay when their extension is removed and open again once it is installed.
 
 No repository is included, and the ones you add are made by other people. Use only those that you trust, and whose videos you are allowed to watch.
 

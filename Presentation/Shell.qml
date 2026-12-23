@@ -297,6 +297,7 @@ Item {
         anchors.fill: pageArea
         extensions: root.extensions
         confirmDialog: confirmDialog
+        onBackRequested: root.page = "plugins"
         onCatalogRequested: id => {
             root.extensions.openSource(id);
             root.page = "catalog";
@@ -309,7 +310,7 @@ Item {
         extensions: root.extensions
         anime: root.anime
         animeSync: root.animeSync
-        onExtensionsRequested: root.page = "extensions"
+        onExtensionsRequested: root.page = root.extensions.mangayomiOn ? "extensions" : "plugins"
         onAccountRequested: root.showAnimeSettings()
     }
     UrlPage {

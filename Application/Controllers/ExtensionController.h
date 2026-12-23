@@ -47,10 +47,25 @@ class ExtensionController : public QObject {
     /// A list of {address, name, title, isFile, error, unsupported, count,
     /// installed}: count is how many it offers, installed how many of those are.
     Q_PROPERTY(QVariantList repositories READ repositories NOTIFY catalogChanged)
-    /// A list of {id, name, language, version, website, icon, adult, installed,
-    /// update, busy, own}. Installed ones come first.
+    /// What the repositories offer, after the filters below: a list of {id,
+    /// name, language, version, website, icon, adult, installed, update, busy,
+    /// own}. In the order of the chosen repository, otherwise by name.
     Q_PROPERTY(QVariantList extensions READ extensions NOTIFY catalogChanged)
+    /// The installed extensions by name, rows as in extensions, whatever the
+    /// filters say.
+    Q_PROPERTY(QVariantList installed READ installed NOTIFY catalogChanged)
     Q_PROPERTY(int installedCount READ installedCount NOTIFY catalogChanged)
+    /// How many extensions of the chosen repository (or of all) the adult and
+    /// language filters hide.
+    Q_PROPERTY(int hiddenCount READ hiddenCount NOTIFY catalogChanged)
+    /// Whether extensions marked as adult are offered and in the catalog. Kept.
+    Q_PROPERTY(bool showAdult READ showAdult WRITE setShowAdult NOTIFY catalogChanged)
+    /// Only extensions in these languages are offered, by code such as "en";
+    /// empty for all. Those for all languages always are. Kept.
+    Q_PROPERTY(QStringList languages READ languages WRITE setLanguages NOTIFY catalogChanged)
+    /// The languages to choose from, as {value, text}: those the repositories
+    /// offer and those chosen.
+    Q_PROPERTY(QVariantList availableLanguages READ availableLanguages NOTIFY catalogChanged)
     Q_PROPERTY(bool refreshing READ isRefreshing NOTIFY catalogChanged)
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY catalogChanged)
     /// Only the extensions of this repository, by its address; "own" for those
@@ -96,6 +111,9 @@ class ExtensionController : public QObject {
     /// for when they are switched on again.
     Q_PROPERTY(bool continueWatchingOn READ isContinueWatchingOn WRITE setContinueWatchingOn NOTIFY savedChanged)
     Q_PROPERTY(bool favoritesOn READ isFavoritesOn WRITE setFavoritesOn NOTIFY savedChanged)
+    /// The built-in plugin for Mangayomi extensions. Switched off, the catalog
+    /// has no sources, but repositories and installed extensions stay.
+    Q_PROPERTY(bool mangayomiOn READ isMangayomiOn WRITE setMangayomiOn NOTIFY catalogChanged)
 
     /// A list of {key, kind, title, summary, choices, value}. The kind is
     /// "choice", "choices", "switch" or "text".
@@ -117,7 +135,16 @@ public:
 
     QVariantList repositories() const;
     QVariantList extensions() const;
+    QVariantList installed() const;
     int installedCount() const { return int(m_installed.size()); }
+    int hiddenCount() const;
+    bool showAdult() const { return m_showAdult; }
+    void setShowAdult(bool show);
+    QStringList languages() const { return m_languages; }
+    void setLanguages(const QStringList &languages);
+    QVariantList availableLanguages() const;
+    /// Such as "English" for "en"; the code itself if it is unknown.
+    static QString languageName(const QString &code);
     bool isRefreshing() const { return m_fetching > 0; }
     QString searchText() const { return m_searchText; }
     void setSearchText(const QString &text);
@@ -129,6 +156,8 @@ public:
     void setContinueWatchingOn(bool on);
     bool isFavoritesOn() const { return m_favoritesOn; }
     void setFavoritesOn(bool on);
+    bool isMangayomiOn() const { return m_mangayomiOn; }
+    void setMangayomiOn(bool on);
 
     QVariantList sources() const;
     QString sourceId() const { return m_source.id; }
@@ -198,7 +227,9 @@ public:
     /// The player saw a streamed episode to the end.
     void episodeWatched(const tempest::StreamedEpisode &episode);
 
-    Q_INVOKABLE void loadOptions();
+    /// The settings of an installed extension; without an ID, of the open one.
+    Q_INVOKABLE void loadOptions(const QString &id = {});
+    /// Of the extension whose settings were loaded last.
     Q_INVOKABLE void setOption(const QString &key, const QVariant &value);
 
     /// Nothing if the text names no repository.
@@ -257,6 +288,9 @@ private:
     static QList<Saved> readSaved(const QJsonValue &list);
     void saveSaved();
     const ExtensionInfo *listed(const QString &id) const;
+    /// Whether the adult and language filters let it through.
+    bool passesFilters(const ExtensionInfo &extension) const;
+    QVariantMap extensionRow(const ExtensionInfo &extension) const;
     int preferredSubtitle(const QList<StreamRequest::Track> &tracks) const;
     static bool isSubtitleText(const QString &text);
     static QString withCueBreaks(QString text);
@@ -271,8 +305,11 @@ private:
     QStringList m_installing;
     QString m_searchText;
     QString m_repositoryFilter;
+    bool m_showAdult = false;
+    QStringList m_languages;
     bool m_continueWatchingOn = true;
     bool m_favoritesOn = true;
+    bool m_mangayomiOn = true;
     QStringList m_subtitleLabels; ///< Of the stream played last.
     int m_fetching = 0;
 
@@ -300,6 +337,7 @@ private:
     bool m_streamsLoading = false;
     QString m_streamsError;
     QVariantList m_options;
+    QString m_optionsId; ///< Whose settings m_options are.
 
     DraftState m_draftState = DraftOpen;
     QString m_draftResult;
@@ -310,6 +348,7 @@ private:
     int m_itemRequest = 0;
     int m_streamsRequest = 0;
     int m_draftRequest = 0;
+    int m_optionsRequest = 0;
 };
 
 } // namespace tempest

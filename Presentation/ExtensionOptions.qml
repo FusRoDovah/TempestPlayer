@@ -3,21 +3,25 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
-// The settings that the open extension offers.
+// The settings that an installed extension offers; by default those of the one
+// open in Browse Online.
 Panel {
     id: root
 
     required property ExtensionController extensions
+    property string extensionId: extensions.sourceId
+    property string extensionName: extensions.sourceName
     property bool changed: false
 
     width: 520
-    title: qsTr("Settings of %1").arg(extensions.sourceName)
+    title: qsTr("Settings of %1").arg(extensionName)
     onAboutToShow: {
         changed = false;
-        extensions.loadOptions();
+        extensions.loadOptions(extensionId);
     }
     onClosed: {
-        if (changed)
+        // What it lists may differ now.
+        if (changed && extensionId === extensions.sourceId)
             extensions.show(extensions.listing, extensions.query);
     }
 

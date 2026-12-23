@@ -89,6 +89,11 @@ Rectangle {
                     onClicked: root.pageRequested("anime")
                 }
                 NavItem {
+                    text: qsTr("Browse Online"); icon.name: "travel_explore"
+                    current: root.page === "catalog"
+                    onClicked: root.pageRequested("catalog")
+                }
+                NavItem {
                     text: qsTr("Playlists"); icon.name: "playlist_play"
                     current: root.page === "playlists"
                     onClicked: root.pageRequested("playlists")
@@ -130,18 +135,8 @@ Rectangle {
                 }
                 NavItem {
                     compact: true; text: qsTr("Plugins"); icon.name: "extension"
-                    current: root.page === "plugins"
+                    current: root.page === "plugins" || root.page === "extensions"
                     onClicked: root.pageRequested("plugins")
-                }
-                NavItem {
-                    compact: true; text: qsTr("Mangayomi"); icon.name: "hub"
-                    current: root.page === "extensions"
-                    onClicked: root.pageRequested("extensions")
-                }
-                NavItem {
-                    compact: true; text: qsTr("Catalog"); icon.name: "travel_explore"
-                    current: root.page === "catalog"
-                    onClicked: root.pageRequested("catalog")
                 }
             }
 

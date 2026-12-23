@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
-// What an installed extension lists: first many titles, then one with its
+// Browse Online: what an installed extension lists: first many titles, then one with its
 // episodes and their streams. "My Titles" keeps series being watched and
 // favorites across all plugins.
 Item {
@@ -33,7 +33,7 @@ Item {
         id: header
         width: parent.width
         icon: root.item ? "" : "travel_explore"
-        title: root.item ? root.extensions.sourceName : qsTr("Catalog")
+        title: root.item ? root.extensions.sourceName : qsTr("Browse Online")
         canGoBack: root.item !== null
         onBackRequested: root.extensions.closeItem()
         TabStrip {
@@ -400,16 +400,17 @@ Item {
         anchors.centerIn: parent
         visible: root.extensions.sourceId === "" && root.view === "browse"
         icon: "travel_explore"
-        title: qsTr("No extension to look into")
-        text: qsTr("Install a Mangayomi extension first. What it lists then appears here.")
+        title: root.extensions.mangayomiOn ? qsTr("No extension to look into") : qsTr("The Mangayomi plugin is switched off")
+        text: root.extensions.mangayomiOn ? qsTr("Install a Mangayomi extension first. What it lists then appears here.")
+                                          : qsTr("Switch it on under Plugins to look into what its extensions list.")
     }
     ActionButton {
         anchors { horizontalCenter: parent.horizontalCenter; top: noSource.bottom; topMargin: Theme.md }
         visible: noSource.visible
         large: true
         highlighted: true
-        text: qsTr("Open Mangayomi")
-        icon.name: "hub"
+        text: root.extensions.mangayomiOn ? qsTr("Open Mangayomi") : qsTr("Open Plugins")
+        icon.name: root.extensions.mangayomiOn ? "hub" : "extension"
         onClicked: root.extensionsRequested()
     }
 

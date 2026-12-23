@@ -302,6 +302,18 @@ private slots:
         shell->setProperty("page", QStringLiteral("extensions"));
         extensionHost.flush();
         QTest::qWait(50);
+        auto *repositoryList = shell->findChild<QQuickItem *>(QStringLiteral("repositoryList"));
+        QVERIFY(repositoryList);
+        QTRY_COMPARE(repositoryList->property("count").toInt(), 1);
+        // A repository's extensions open in a dialog, which filters by itself.
+        auto *repositoryDialog = shell->findChild<QObject *>(QStringLiteral("repositoryDialog"));
+        QVERIFY(repositoryDialog);
+        QMetaObject::invokeMethod(repositoryDialog, "ask", Q_ARG(QString, repository.toString()));
+        QTRY_VERIFY(repositoryDialog->property("opened").toBool());
+        QCOMPARE(extensions.repositoryFilter(), repository.toString());
+        auto *offered = shell->findChild<QQuickItem *>(QStringLiteral("offeredList"));
+        QVERIFY(offered);
+        QTRY_VERIFY(offered->property("count").toInt() > 0);
         // Typing goes on while the list below changes.
         auto *filter = shell->findChild<QQuickItem *>(QStringLiteral("pluginFilter"));
         QVERIFY(filter);
@@ -311,21 +323,18 @@ private slots:
             QTest::qWait(20);
         }
         QCOMPARE(filter->property("text").toString(), QStringLiteral("1"));
-        filter->setProperty("text", QString());
-        // The repositories have a tab of their own, and filter the plugins.
-        auto *pluginsPage = filter->parentItem()->parentItem();
-        pluginsPage->setProperty("tab", 1);
-        auto *repositoryList = shell->findChild<QQuickItem *>(QStringLiteral("repositoryList"));
-        QVERIFY(repositoryList && repositoryList->isVisible());
-        QTRY_COMPARE(repositoryList->property("count").toInt(), 1);
+        QMetaObject::invokeMethod(repositoryDialog, "close");
+        QTRY_VERIFY(!repositoryDialog->property("visible").toBool());
+        QCOMPARE(extensions.repositoryFilter(), QString());
+        QCOMPARE(extensions.searchText(), QString());
+        // The installed ones have their settings on this page too.
+        auto *pluginOptions = shell->findChild<QObject *>(QStringLiteral("pluginOptions"));
+        QVERIFY(pluginOptions);
+        pluginOptions->setProperty("extensionId", QStringLiteral("1"));
+        QMetaObject::invokeMethod(pluginOptions, "open");
         QTest::qWait(50);
-        extensions.setRepositoryFilter(repository.toString());
-        pluginsPage->setProperty("tab", 0);
+        QMetaObject::invokeMethod(pluginOptions, "close");
         QTest::qWait(50);
-        auto *repositoryBox = shell->findChild<QQuickItem *>(QStringLiteral("repositoryFilter"));
-        QCOMPARE(repositoryBox->property("currentIndex").toInt(), 2);
-        extensions.setRepositoryFilter(QString());
-        QCOMPARE(repositoryBox->property("currentIndex").toInt(), 0);
         auto *pluginEditor = shell->findChild<QObject *>(QStringLiteral("extensionEditor"));
         QVERIFY(pluginEditor);
         QMetaObject::invokeMethod(pluginEditor, "edit", Q_ARG(QString, QString()));

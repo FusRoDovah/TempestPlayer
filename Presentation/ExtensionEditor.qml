@@ -83,7 +83,7 @@ Item {
             large: true
             visible: root.extensionId !== ""
             enabled: !root.changed
-            text: qsTr("Open in Catalog")
+            text: qsTr("Open in Browse Online")
             icon.name: "travel_explore"
             onClicked: root.catalogRequested(root.extensionId)
         }
@@ -215,7 +215,7 @@ Item {
             maximumLineCount: 4
             elide: Text.ElideRight
             text: root.extensions.draftResult !== "" ? root.extensions.draftResult
-                : (root.extensionId === "" ? root.extensions.examples()[root.exampleIndex].description + " " : "") + qsTr("Extensions are written in JavaScript, in the format of Mangayomi. The examples work as they are: save one, then open it in the catalog.")
+                : (root.extensionId === "" ? root.extensions.examples()[root.exampleIndex].description + " " : "") + qsTr("Extensions are written in JavaScript, in the format of Mangayomi. The examples work as they are: save one, then open it in Browse Online.")
             font { family: Theme.body; pixelSize: 13 }
             color: root.extensions.draftState === ExtensionController.DraftFails ? Theme.danger
                  : root.extensions.draftState === ExtensionController.DraftWorks ? Theme.accent : Theme.textMuted
