@@ -23,6 +23,7 @@ Window {
     required property PictureController picture
     required property LyricsController lyrics
     required property ExtensionController extensions
+    required property StremioController stremio
     required property PresenceController presence
     required property TagController tags
     required property YouTubeEngine youtube
@@ -60,6 +61,7 @@ Window {
         picture: window.picture
         lyrics: window.lyrics
         extensions: window.extensions
+        stremio: window.stremio
         presence: window.presence
         tags: window.tags
         website: window.youtube.website

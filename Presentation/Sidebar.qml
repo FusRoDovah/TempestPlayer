@@ -135,7 +135,7 @@ Rectangle {
                 }
                 NavItem {
                     compact: true; text: qsTr("Plugins"); icon.name: "extension"
-                    current: root.page === "plugins" || root.page === "extensions"
+                    current: root.page === "plugins" || root.page === "extensions" || root.page === "stremio"
                     onClicked: root.pageRequested("plugins")
                 }
             }

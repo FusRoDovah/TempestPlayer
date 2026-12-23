@@ -9,6 +9,8 @@ tempest_add_layer(tempest_extensions
     MangayomiExtensions.h
     ScriptRuntime.cpp
     ScriptRuntime.h
+    StremioAddons.cpp
+    StremioAddons.h
 )
 set_target_properties(tempest_extensions PROPERTIES AUTOMOC ON)
 target_link_libraries(tempest_extensions

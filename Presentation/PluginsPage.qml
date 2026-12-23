@@ -4,15 +4,17 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 
 // The plugins that come with TempestPlayer. Each can be switched off, and
-// opened: Mangayomi Sources has a page of its own, the others show in Browse
-// Online.
+// opened: Mangayomi Sources and Stremio Addons have pages of their own, the
+// others show in Browse Online.
 Item {
     id: root
 
     required property ExtensionController extensions
+    required property StremioController stremio
     /// Opens what a plugin shows, such as "saved" for My Titles in Browse Online.
     signal openRequested(string where)
     signal mangayomiRequested()
+    signal stremioRequested()
 
     /// "" for all, otherwise a category of the plugins.
     property string category: ""
@@ -30,11 +32,22 @@ Item {
             actionIcon: "hub"
         },
         {
+            key: "stremio",
+            name: qsTr("Stremio Addons"),
+            icon: "widgets",
+            category: "sources",
+            description: qsTr("Films and series from Stremio addons: add an addon by its address, then look into its catalogs in Browse Online. The streams of all addons are offered together."),
+            on: extensions.stremioOn,
+            status: stremio.count === 1 ? qsTr("1 addon installed") : qsTr("%1 addons installed").arg(stremio.count),
+            action: qsTr("Open"),
+            actionIcon: "widgets"
+        },
+        {
             key: "continueWatching",
             name: qsTr("Continue Watching"),
             icon: "play_circle",
             category: "library",
-            description: qsTr("Keeps the series you stream through Mangayomi extensions, so you can go on with the next episode. Shown in Browse Online under My Titles."),
+            description: qsTr("Keeps the series you stream through extensions and addons, so you can go on with the next episode. Shown in Browse Online under My Titles."),
             on: extensions.continueWatchingOn,
             status: root.titles(extensions.watching.length),
             action: qsTr("My Titles"),
@@ -45,7 +58,7 @@ Item {
             name: qsTr("Favorites"),
             icon: "favorite",
             category: "library",
-            description: qsTr("Keep any title of any extension in one list, with Add to Favorites on its page. Shown in Browse Online under My Titles."),
+            description: qsTr("Keep any title of any extension or addon in one list, with Add to Favorites on its page. Shown in Browse Online under My Titles."),
             on: extensions.favoritesOn,
             status: root.titles(extensions.favorites.length),
             action: qsTr("My Titles"),
@@ -73,10 +86,14 @@ Item {
             extensions.favoritesOn = on;
         else if (key === "mangayomi")
             extensions.mangayomiOn = on;
+        else if (key === "stremio")
+            extensions.stremioOn = on;
     }
     function open(key: string): void {
         if (key === "mangayomi")
             mangayomiRequested();
+        else if (key === "stremio")
+            stremioRequested();
         else
             openRequested("saved");
     }

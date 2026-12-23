@@ -26,6 +26,7 @@ const QString kFavoritesKey = QStringLiteral("extensions.favorites");
 const QString kContinueWatchingOnKey = QStringLiteral("plugins.continueWatching");
 const QString kFavoritesOnKey = QStringLiteral("plugins.favorites");
 const QString kMangayomiOnKey = QStringLiteral("plugins.mangayomi");
+const QString kStremioOnKey = QStringLiteral("plugins.stremio");
 const QString kShowAdultKey = QStringLiteral("extensions.showAdult");
 const QString kLanguagesKey = QStringLiteral("extensions.languages");
 
@@ -146,8 +147,8 @@ void CatalogModel::append(const QList<CatalogItem> &items)
     endInsertRows();
 }
 
-ExtensionController::ExtensionController(IExtensionHost &host, ISettingsStore &settings, QObject *parent)
-    : QObject(parent), m_host(host), m_settings(settings)
+ExtensionController::ExtensionController(IExtensionHost &host, ISettingsStore &settings, IExtensionHost *addons, QObject *parent)
+    : QObject(parent), m_host(host), m_addons(addons), m_settings(settings)
 {
     for (const QJsonValue &address : settings.value(kRepositoriesKey).toArray())
         m_addresses.append(address.toString());
@@ -158,6 +159,7 @@ ExtensionController::ExtensionController(IExtensionHost &host, ISettingsStore &s
     m_continueWatchingOn = settings.value(kContinueWatchingOnKey, true).toBool();
     m_favoritesOn = settings.value(kFavoritesOnKey, true).toBool();
     m_mangayomiOn = settings.value(kMangayomiOnKey, true).toBool();
+    m_stremioOn = settings.value(kStremioOnKey, true).toBool();
     m_showAdult = settings.value(kShowAdultKey, false).toBool();
     for (const QJsonValue &language : settings.value(kLanguagesKey).toArray())
         m_languages.append(language.toString());
@@ -595,14 +597,18 @@ void ExtensionController::setDraftState(DraftState state, const QString &result)
 QVariantList ExtensionController::sources() const
 {
     QVariantList result;
-    if (!m_mangayomiOn)
-        return result;
-    for (const ExtensionInfo &extension : m_host.installed()) {
+    for (const ExtensionInfo &extension : m_mangayomiOn ? m_host.installed() : QList<ExtensionInfo>()) {
         if (extension.adult && !m_showAdult)
             continue;
         const QString text = extension.language.isEmpty() ? extension.name
                                                           : QStringLiteral("%1 (%2)").arg(extension.name, extension.language);
         result.append(QVariantMap{{QStringLiteral("value"), extension.id}, {QStringLiteral("text"), text}});
+    }
+    // Only addons with catalogs have something to look into.
+    for (const ExtensionInfo &addon : m_stremioOn && m_addons ? m_addons->installed() : QList<ExtensionInfo>()) {
+        if ((addon.adult && !m_showAdult) || addon.entry.value(u"catalogs").toArray().isEmpty())
+            continue;
+        result.append(QVariantMap{{QStringLiteral("value"), addon.id}, {QStringLiteral("text"), tr("%1 (Stremio)").arg(addon.name)}});
     }
     return result;
 }
@@ -611,8 +617,9 @@ void ExtensionController::openSource(const QString &id)
 {
     const int request = ++m_sourceRequest;
     // Not while the plugin is off, nor one that the adult filter hides.
-    const ExtensionInfo chosen = m_installed.value(id);
-    m_source = m_mangayomiOn && (!chosen.adult || m_showAdult) ? chosen : ExtensionInfo();
+    const ExtensionInfo chosen = sourceFor(id).value_or(ExtensionInfo());
+    const bool pluginOn = isStremioAddon(chosen.id) ? m_stremioOn : m_mangayomiOn;
+    m_source = pluginOn && (!chosen.adult || m_showAdult) ? chosen : ExtensionInfo();
     m_hasLatest = false;
     m_options.clear();
     m_optionsId.clear();
@@ -629,7 +636,7 @@ void ExtensionController::openSource(const QString &id)
         return;
     }
     show(Popular);
-    m_host.call(m_source.id, QStringLiteral("supportsLatest"), {}, [this, request](const QJsonValue &result, const QString &error) {
+    hostOf(m_source.id).call(m_source.id, QStringLiteral("supportsLatest"), {}, [this, request](const QJsonValue &result, const QString &error) {
         if (request != m_sourceRequest)
             return;
         m_hasLatest = error.isEmpty() && result.toBool();
@@ -684,9 +691,9 @@ void ExtensionController::loadPage()
         emit resultsChanged();
     };
     if (m_listing == Search)
-        m_host.call(m_source.id, QStringLiteral("search"), {m_query, page, QJsonArray()}, done);
+        hostOf(m_source.id).call(m_source.id, QStringLiteral("search"), {m_query, page, QJsonArray()}, done);
     else
-        m_host.call(m_source.id, m_listing == Latest ? QStringLiteral("getLatestUpdates") : QStringLiteral("getPopular"), {page}, done);
+        hostOf(m_source.id).call(m_source.id, m_listing == Latest ? QStringLiteral("getLatestUpdates") : QStringLiteral("getPopular"), {page}, done);
 }
 
 void ExtensionController::clearItem()
@@ -722,7 +729,7 @@ void ExtensionController::openLink(const CatalogItem &chosen)
     emit itemChanged();
     emit savedChanged();
     const int request = m_itemRequest;
-    m_host.call(m_source.id, QStringLiteral("getDetail"), {chosen.link},
+    hostOf(m_source.id).call(m_source.id, QStringLiteral("getDetail"), {chosen.link},
                 [this, request, chosen, resume = std::exchange(m_resume, std::nullopt)](const QJsonValue &result, const QString &error) {
         if (request != m_itemRequest)
             return;
@@ -792,7 +799,7 @@ void ExtensionController::openEpisode(int row)
     const QString title = m_episodes.size() == 1 || chosen.title.contains(series, Qt::CaseInsensitive)
         ? (m_episodes.size() == 1 ? series : chosen.title)
         : QStringLiteral("%1 - %2").arg(series, chosen.title);
-    m_host.call(m_source.id, QStringLiteral("getVideoList"), {chosen.link}, [this, request, title](const QJsonValue &result, const QString &error) {
+    hostOf(m_source.id).call(m_source.id, QStringLiteral("getVideoList"), {chosen.link}, [this, request, title](const QJsonValue &result, const QString &error) {
         if (request != m_streamsRequest)
             return;
         m_streamsLoading = false;
@@ -994,8 +1001,8 @@ void ExtensionController::saveSaved()
 
 QVariantMap ExtensionController::savedRow(const Saved &entry) const
 {
-    const auto installed = m_installed.constFind(entry.source);
-    const bool available = installed != m_installed.cend();
+    const std::optional<ExtensionInfo> installed = sourceFor(entry.source);
+    const bool available = installed.has_value();
     return {{QStringLiteral("source"), entry.source},
             {QStringLiteral("sourceName"), available ? installed->name : entry.sourceName},
             {QStringLiteral("link"), entry.link},
@@ -1061,9 +1068,12 @@ void ExtensionController::openSaved(const QString &source, const QString &link)
     if (watched == m_watching.cend() && favorite == m_favorites.cend())
         return;
     const Saved &entry = watched != m_watching.cend() ? *watched : *favorite;
-    if (!m_installed.contains(source)) {
-        emit notice(tr("%1 is not installed any more. Install it again in the Mangayomi plugin to open this title.")
-                        .arg(entry.sourceName.isEmpty() ? tr("Its extension") : entry.sourceName));
+    if (!sourceFor(source)) {
+        emit notice(isStremioAddon(source)
+                        ? tr("%1 is not installed any more. Add it again in the Stremio plugin to open this title.")
+                              .arg(entry.sourceName.isEmpty() ? tr("Its addon") : entry.sourceName)
+                        : tr("%1 is not installed any more. Install it again in the Mangayomi plugin to open this title.")
+                              .arg(entry.sourceName.isEmpty() ? tr("Its extension") : entry.sourceName));
         return;
     }
     const CatalogItem chosen{entry.title, entry.link, entry.cover};
@@ -1171,6 +1181,47 @@ void ExtensionController::setMangayomiOn(bool on)
     emit catalogChanged();
 }
 
+void ExtensionController::setStremioOn(bool on)
+{
+    if (on == m_stremioOn)
+        return;
+    m_stremioOn = on;
+    m_settings.setValue(kStremioOnKey, on);
+    m_settings.save();
+    if (!on && isStremioAddon(m_source.id))
+        openSource({});
+    emit catalogChanged();
+}
+
+void ExtensionController::addonsChanged()
+{
+    if (isStremioAddon(m_source.id)) {
+        if (const std::optional<ExtensionInfo> addon = sourceFor(m_source.id); !addon)
+            openSource({}); // Removed.
+        else
+            m_source = *addon; // Perhaps updated.
+    }
+    emit catalogChanged();
+}
+
+IExtensionHost &ExtensionController::hostOf(const QString &id) const
+{
+    return isStremioAddon(id) && m_addons ? *m_addons : m_host;
+}
+
+std::optional<ExtensionInfo> ExtensionController::sourceFor(const QString &id) const
+{
+    if (!isStremioAddon(id)) {
+        const auto found = m_installed.constFind(id);
+        return found == m_installed.cend() ? std::nullopt : std::optional(*found);
+    }
+    if (!m_addons)
+        return std::nullopt;
+    const QList<ExtensionInfo> addons = m_addons->installed();
+    const auto found = std::ranges::find(addons, id, &ExtensionInfo::id);
+    return found == addons.cend() ? std::nullopt : std::optional(*found);
+}
+
 void ExtensionController::loadOptions(const QString &id)
 {
     const QString chosenId = id.isEmpty() ? m_source.id : id;
@@ -1182,11 +1233,11 @@ void ExtensionController::loadOptions(const QString &id)
     }
     if (chosenId.isEmpty())
         return;
-    m_host.call(chosenId, QStringLiteral("getSourcePreferences"), {}, [this, request, chosenId](const QJsonValue &result, const QString &) {
+    hostOf(chosenId).call(chosenId, QStringLiteral("getSourcePreferences"), {}, [this, request, chosenId](const QJsonValue &result, const QString &) {
         if (request != m_optionsRequest || chosenId != m_optionsId)
             return; // An error only means that there are none.
         m_options.clear();
-        const QJsonObject chosen = m_host.options(chosenId);
+        const QJsonObject chosen = hostOf(chosenId).options(chosenId);
         for (const QJsonValue &entry : result.toArray()) {
             if (const std::optional<QVariantMap> option = readOption(entry.toObject(), chosen))
                 m_options.append(*option);
@@ -1199,7 +1250,7 @@ void ExtensionController::setOption(const QString &key, const QVariant &value)
 {
     if (m_optionsId.isEmpty())
         return;
-    m_host.setOption(m_optionsId, key, QJsonValue::fromVariant(value));
+    hostOf(m_optionsId).setOption(m_optionsId, key, QJsonValue::fromVariant(value));
     for (QVariant &entry : m_options) {
         QVariantMap option = entry.toMap();
         if (option.value(QStringLiteral("key")).toString() == key) {

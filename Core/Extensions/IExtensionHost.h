@@ -33,6 +33,14 @@ struct ExtensionIndex {
     int unsupported = 0;
 };
 
+/// The IDs of Stremio addons start with this; those of Mangayomi extensions
+/// are numbers.
+inline const QString kStremioPrefix = QStringLiteral("stremio:");
+inline bool isStremioAddon(const QString &id)
+{
+    return id.startsWith(kStremioPrefix);
+}
+
 /// Installs and runs extensions. Results arrive through the callbacks, on the
 /// thread the host lives in. An empty error means success.
 class IExtensionHost {

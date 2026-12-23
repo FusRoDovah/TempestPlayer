@@ -23,6 +23,7 @@ Item {
     required property PictureController picture
     required property LyricsController lyrics
     required property ExtensionController extensions
+    required property StremioController stremio
     required property PresenceController presence
     required property TagController tags
     /// Set while a player from this website covers the stage.
@@ -290,7 +291,21 @@ Item {
             catalogPage.view = where;
             root.page = "catalog";
         }
+        stremio: root.stremio
         onMangayomiRequested: root.page = "extensions"
+        onStremioRequested: root.page = "stremio"
+    }
+    StremioPage {
+        visible: root.page === "stremio"
+        anchors.fill: pageArea
+        extensions: root.extensions
+        stremio: root.stremio
+        confirmDialog: confirmDialog
+        onBackRequested: root.page = "plugins"
+        onCatalogRequested: id => {
+            root.extensions.openSource(id);
+            root.page = "catalog";
+        }
     }
     ExtensionsPage {
         visible: root.page === "extensions"
@@ -310,7 +325,7 @@ Item {
         extensions: root.extensions
         anime: root.anime
         animeSync: root.animeSync
-        onExtensionsRequested: root.page = root.extensions.mangayomiOn ? "extensions" : "plugins"
+        onExtensionsRequested: root.page = "plugins"
         onAccountRequested: root.showAnimeSettings()
     }
     UrlPage {
@@ -431,6 +446,10 @@ Item {
     }
     Connections {
         target: root.extensions
+        function onNotice(text) { toast.show(text); }
+    }
+    Connections {
+        target: root.stremio
         function onNotice(text) { toast.show(text); }
     }
     Connections {

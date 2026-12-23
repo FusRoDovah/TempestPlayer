@@ -17,6 +17,7 @@
 #include "Controllers/ArtistController.h"
 #include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
+#include "Controllers/StremioController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "Controllers/LookController.h"
@@ -34,6 +35,7 @@
 #include "JsonSettingsStore.h"
 #include "LrclibLyrics.h"
 #include "MangayomiExtensions.h"
+#include "StremioAddons.h"
 #include "MediaFiles.h"
 #include "TagWriter.h"
 #include "MpvPlaybackEngine.h"
@@ -234,7 +236,10 @@ int main(int argc, char *argv[])
     QObject::connect(&videos, &VideoController::openRequested, &player, &PlaybackController::open);
     QObject::connect(&player, &PlaybackController::mediaChanged, &videos, [&] { videos.setCurrent(player.source()); });
     MangayomiExtensions extensionHost(localData.filePath(QStringLiteral("extensions")));
-    ExtensionController extensions(extensionHost, settings);
+    StremioAddons stremioAddons(localData.filePath(QStringLiteral("stremio")));
+    ExtensionController extensions(extensionHost, settings, &stremioAddons);
+    StremioController stremio(stremioAddons);
+    QObject::connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
     StreamedEpisodeKeeper streamedEpisodes(player);
     EpisodePresence episodePresence(player, videos, anime, presence);
     QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &animeSync,
@@ -289,6 +294,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("picture"), QVariant::fromValue(&picture)},
                                  {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
                                  {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
+                                 {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
                                  {QStringLiteral("tags"), QVariant::fromValue(&tags)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)},

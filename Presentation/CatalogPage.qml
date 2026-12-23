@@ -54,7 +54,8 @@ Item {
             onSelected: value => root.extensions.openSource(value)
         }
         SquareButton {
-            visible: root.extensions.sourceId !== "" && root.item === null && root.view === "browse"
+            // Stremio addons have no settings here; they have their Configure page.
+            visible: root.extensions.sourceId !== "" && !root.extensions.sourceId.startsWith("stremio:") && root.item === null && root.view === "browse"
             implicitWidth: 36; implicitHeight: 36
             label: qsTr("Settings of this extension")
             icon.name: "tune"
@@ -400,17 +401,18 @@ Item {
         anchors.centerIn: parent
         visible: root.extensions.sourceId === "" && root.view === "browse"
         icon: "travel_explore"
-        title: root.extensions.mangayomiOn ? qsTr("No extension to look into") : qsTr("The Mangayomi plugin is switched off")
-        text: root.extensions.mangayomiOn ? qsTr("Install a Mangayomi extension first. What it lists then appears here.")
-                                          : qsTr("Switch it on under Plugins to look into what its extensions list.")
+        title: root.extensions.mangayomiOn || root.extensions.stremioOn ? qsTr("Nothing to look into yet") : qsTr("The source plugins are switched off")
+        text: root.extensions.mangayomiOn || root.extensions.stremioOn
+              ? qsTr("Install a Mangayomi extension, or add a Stremio addon with catalogs. What they list then appears here.")
+              : qsTr("Switch on Mangayomi Sources or Stremio Addons under Plugins to look into what they list.")
     }
     ActionButton {
         anchors { horizontalCenter: parent.horizontalCenter; top: noSource.bottom; topMargin: Theme.md }
         visible: noSource.visible
         large: true
         highlighted: true
-        text: root.extensions.mangayomiOn ? qsTr("Open Mangayomi") : qsTr("Open Plugins")
-        icon.name: root.extensions.mangayomiOn ? "hub" : "extension"
+        text: qsTr("Open Plugins")
+        icon.name: "extension"
         onClicked: root.extensionsRequested()
     }
 

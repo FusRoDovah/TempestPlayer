@@ -114,6 +114,9 @@ class ExtensionController : public QObject {
     /// The built-in plugin for Mangayomi extensions. Switched off, the catalog
     /// has no sources, but repositories and installed extensions stay.
     Q_PROPERTY(bool mangayomiOn READ isMangayomiOn WRITE setMangayomiOn NOTIFY catalogChanged)
+    /// The built-in plugin for Stremio addons. Switched off, the catalog has
+    /// none of them, but the addons stay.
+    Q_PROPERTY(bool stremioOn READ isStremioOn WRITE setStremioOn NOTIFY catalogChanged)
 
     /// A list of {key, kind, title, summary, choices, value}. The kind is
     /// "choice", "choices", "switch" or "text".
@@ -130,8 +133,9 @@ public:
     enum Listing { Popular, Latest, Search };
     Q_ENUM(Listing)
 
-    /// Both must outlive the controller.
-    ExtensionController(IExtensionHost &host, ISettingsStore &settings, QObject *parent = nullptr);
+    /// All must outlive the controller. The host runs Mangayomi extensions,
+    /// the addons Stremio addons, whose IDs start with kStremioPrefix.
+    ExtensionController(IExtensionHost &host, ISettingsStore &settings, IExtensionHost *addons = nullptr, QObject *parent = nullptr);
 
     QVariantList repositories() const;
     QVariantList extensions() const;
@@ -158,6 +162,8 @@ public:
     void setFavoritesOn(bool on);
     bool isMangayomiOn() const { return m_mangayomiOn; }
     void setMangayomiOn(bool on);
+    bool isStremioOn() const { return m_stremioOn; }
+    void setStremioOn(bool on);
 
     QVariantList sources() const;
     QString sourceId() const { return m_source.id; }
@@ -227,6 +233,9 @@ public:
     /// The player saw a streamed episode to the end.
     void episodeWatched(const tempest::StreamedEpisode &episode);
 
+    /// Stremio addons were added, updated or removed.
+    void addonsChanged();
+
     /// The settings of an installed extension; without an ID, of the open one.
     Q_INVOKABLE void loadOptions(const QString &id = {});
     /// Of the extension whose settings were loaded last.
@@ -288,6 +297,10 @@ private:
     static QList<Saved> readSaved(const QJsonValue &list);
     void saveSaved();
     const ExtensionInfo *listed(const QString &id) const;
+    /// The one that runs this extension or addon.
+    IExtensionHost &hostOf(const QString &id) const;
+    /// An installed extension or addon, if there is one by this ID.
+    std::optional<ExtensionInfo> sourceFor(const QString &id) const;
     /// Whether the adult and language filters let it through.
     bool passesFilters(const ExtensionInfo &extension) const;
     QVariantMap extensionRow(const ExtensionInfo &extension) const;
@@ -297,6 +310,7 @@ private:
     QUrl webAddress(const QString &text) const;
 
     IExtensionHost &m_host;
+    IExtensionHost *m_addons;
     ISettingsStore &m_settings;
 
     QStringList m_addresses;
@@ -310,6 +324,7 @@ private:
     bool m_continueWatchingOn = true;
     bool m_favoritesOn = true;
     bool m_mangayomiOn = true;
+    bool m_stremioOn = true;
     QStringList m_subtitleLabels; ///< Of the stream played last.
     int m_fetching = 0;
 

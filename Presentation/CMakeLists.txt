@@ -60,6 +60,7 @@ qt_add_qml_module(tempest_presentation
         SquareButton.qml
         StatsChart.qml
         StatsPage.qml
+        StremioPage.qml
         StatusBox.qml
         TabStrip.qml
         TagEditor.qml

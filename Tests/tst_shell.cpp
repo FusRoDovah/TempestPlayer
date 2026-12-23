@@ -12,6 +12,7 @@
 #include "Controllers/ArtistController.h"
 #include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
+#include "Controllers/StremioController.h"
 #include "Controllers/TagController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
@@ -81,7 +82,19 @@ private slots:
         answer("getSourcePreferences", "[{'key': 'q', 'listPreference': {'title': 'Quality', 'entries': ['A'], 'entryValues': ['a']}},"
             "{'key': 's', 'switchPreferenceCompat': {'title': 'Switch', 'value': true}}, {'key': 't', 'editTextPreference': {'title': 'Text'}},"
             "{'key': 'm', 'multiSelectListPreference': {'title': 'Many', 'entries': ['A'], 'entryValues': ['a'], 'values': ['a']}}]");
-        ExtensionController extensions(extensionHost, settings);
+        // A Stremio addon with a catalog, and one for streams only.
+        FakeExtensionHost addonHost;
+        const auto addon = [&](const QString &id, const char *manifest) {
+            ExtensionInfo info = FakeExtensionHost::extension(kStremioPrefix + id);
+            info.entry = QJsonDocument::fromJson(QByteArray(manifest).replace('\'', '"')).object();
+            addonHost.have.insert(info.id, info);
+        };
+        addon(QStringLiteral("a"), "{'resources': ['catalog', 'meta'], 'types': ['movie'], 'catalogs': [{'type': 'movie', 'id': 'top'}],"
+                                   "'behaviorHints': {'configurable': true}, 'description': 'Lists films.'}");
+        addon(QStringLiteral("b"), "{'resources': [{'name': 'stream', 'types': ['movie'], 'idPrefixes': ['tt']}], 'types': ['movie']}");
+        ExtensionController extensions(extensionHost, settings, &addonHost);
+        StremioController stremio(addonHost);
+        connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
         class NoPresence final : public IPresence {
         public:
             void setActivity(const std::optional<PresenceActivity> &) override {}
@@ -169,6 +182,7 @@ private slots:
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
              {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
              {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
+             {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
              {QStringLiteral("presence"), QVariant::fromValue(&presence)},
              {QStringLiteral("tags"), QVariant::fromValue(&tags)}}));
         QVERIFY2(object, qPrintable(component.errorString()));
@@ -200,7 +214,7 @@ private slots:
         };
         // Every page and view, first without and then with music.
         const auto visitAll = [&] {
-            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "anime", "url", "plugins", "extensions", "catalog", "home", "music"}) {
+            for (const auto *page : {"settings", "queue", "history", "stats", "playlists", "nowplaying", "videos", "anime", "url", "plugins", "extensions", "stremio", "catalog", "home", "music"}) {
                 shell->setProperty("page", QLatin1String(page));
                 QTest::qWait(50);
             }
@@ -382,6 +396,20 @@ private slots:
         QTRY_VERIFY(!extensions.isFavoritesOn());
         clickSwitch();
         QTRY_VERIFY(extensions.isFavoritesOn());
+        // Stremio has a page of its own, and its addons with catalogs are sources.
+        QVERIFY(itemNamed(window.contentItem(), QStringLiteral("plugin_stremio")));
+        shell->setProperty("page", QStringLiteral("stremio"));
+        QTest::qWait(50);
+        auto *addonList = shell->findChild<QQuickItem *>(QStringLiteral("addonList"));
+        QVERIFY(addonList);
+        QTRY_COMPARE(addonList->property("count").toInt(), 2);
+        QCOMPARE(extensions.sources().size(), 2);
+        stremio.remove(kStremioPrefix + QStringLiteral("b"));
+        QTRY_COMPARE(addonList->property("count").toInt(), 1);
+        extensions.setStremioOn(false);
+        QCOMPARE(extensions.sources().size(), 1);
+        extensions.setStremioOn(true);
+        QTest::qWait(50);
         shell->setProperty("page", QStringLiteral("catalog"));
         extensionHost.flush();
         QCOMPARE(extensions.sourceId(), QStringLiteral("1"));

@@ -79,10 +79,11 @@ With your own app from [developer.spotify.com](https://developer.spotify.com/das
 The *Plugins* page lists the plugins that come with TempestPlayer, by kind (*Sources*, *Library*) and with a filter. Each can be switched on or off, and clicking a plugin opens it:
 
 - **Mangayomi Sources** brings films and series from websites through Mangayomi extensions, and has a page of its own (see below).
-- **Continue Watching** keeps the series you stream through Mangayomi extensions, so you can go on with the next episode.
-- **Favorites** keeps any title of any extension in one list.
+- **Stremio Addons** brings films and series through Stremio addons, and has a page of its own (see below).
+- **Continue Watching** keeps the series you stream through extensions and addons, so you can go on with the next episode.
+- **Favorites** keeps any title of any extension or addon in one list.
 
-Continue Watching and Favorites show their titles in *Browse Online* under *My Titles*. Switched off, a plugin adds nothing and hides what it shows, but keeps it for when you switch it on again: Mangayomi Sources keeps its repositories and installed extensions.
+Continue Watching and Favorites show their titles in *Browse Online* under *My Titles*. Switched off, a plugin adds nothing and hides what it shows, but keeps it for when you switch it on again: Mangayomi Sources keeps its repositories and installed extensions, Stremio Addons its addons.
 
 ## Mangayomi extensions
 
@@ -99,5 +100,14 @@ No repository is included, and the ones you add are made by other people. Use on
 - **Limits:** an extension cannot read your files or start programs, and it cannot reach devices in your home network unless you enter their address in its settings. It can contact any website.
 
 [Plugins/Mangayomi](Plugins/Mangayomi) has an example for public domain films from the Internet Archive. To try it, run `python -m http.server 8123 --bind 127.0.0.1` in that folder and add `http://127.0.0.1:8123/index.json`.
+
+## Stremio addons
+
+TempestPlayer can use [Stremio](https://www.stremio.com) addons. Open the *Stremio Addons* plugin on the *Plugins* page and add an addon by the address of its manifest (`https://.../manifest.json`, or a `stremio://` link). The page offers Stremio's own Cinemeta (catalogs and details of films and series) and OpenSubtitles while they are not installed. Addons with catalogs appear in *Browse Online* next to the Mangayomi extensions, with search and episodes; *Browse* on the page opens one there. Details come from the addon that listed a title, else from the first that has them, else from Cinemeta for IMDb titles, as in Stremio. Stream addons answer per episode, so series need such details to show their episodes. An addon that cannot search leaves searching to the installed addons that can, or else to Cinemeta, for the types it has streams of. When you open an episode, every installed addon that has streams for it is asked, in the order they were added, and the subtitles of subtitle addons are added to each stream. Continue Watching and Favorites work as with extensions.
+
+Addons that need setting up, such as for an account, have a *Configure* page on their website; set them up there and add the address it gives you. Such addresses can hold keys, so TempestPlayer shows and logs only the addon's host name. *Refresh* reads the manifests again.
+
+- **Works:** catalogs (one of each type, with more pages where the addon allows), search, details, episodes, streams with request headers, and subtitles.
+- **Does not work:** torrents, YouTube links and links that open a website, which addons sometimes give instead of a stream. Only addresses with `https://` are accepted, except for a server on this computer.
 
 TempestPlayer's own plugin format is not ready yet. A source plugin template that runs with Node.js is in [Plugins/Templates/Source](Plugins/Templates/Source).

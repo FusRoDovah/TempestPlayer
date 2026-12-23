@@ -1,6 +1,7 @@
 #include "Controllers/PlaybackController.h"
 #include "Controllers/StreamController.h"
 #include "JsonSettingsStore.h"
+#include "MpvHandle.h"
 #include "MpvPlaybackEngine.h"
 #include "Services/PlaybackSwitch.h"
 #include "Support/FakePlaybackEngine.h"
@@ -29,6 +30,21 @@ class TestStream : public QObject {
     }
 
 private slots:
+    void buffersOnlineStreamsAhead()
+    {
+        const MpvHandle mpv = createMpv(MpvMode::Headless);
+        QVERIFY(mpv);
+        const auto number = [&](const char *name) {
+            char *text = mpv_get_property_string(mpv.get(), name);
+            const double value = text ? QByteArray(text).toDouble() : -1;
+            mpv_free(text);
+            return value;
+        };
+        QCOMPARE(number("cache-pause-wait"), 3.0);
+        QCOMPARE(number("demuxer-max-bytes"), 400.0 * 1024 * 1024);
+        QCOMPARE(number("cache-secs"), 300.0);
+    }
+
     void initTestCase()
     {
         connect(&m_server, &QTcpServer::newConnection, this, [this] {

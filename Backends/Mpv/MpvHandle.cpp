@@ -36,6 +36,13 @@ MpvHandle createMpv(MpvMode mode)
         {"ytdl", "no"},
         {"network-timeout", "20"},
         {"stream-lavf-o", "reconnect_streamed=1"}, // Radio goes on after a short failure.
+        // Online streams are often slower than they play. After running dry,
+        // wait for 3 seconds of picture instead of 1, so that playback stops
+        // less often; and read up to 5 minutes or 400 MiB ahead while the
+        // connection is fast. Local files have no such cache.
+        {"cache-pause-wait", "3"},
+        {"demuxer-max-bytes", "400MiB"},
+        {"cache-secs", "300"},
         {"osc", "no"},
         {"media-controls", "no"}, // Our own cover the whole application.
         {"osd-level", "0"},

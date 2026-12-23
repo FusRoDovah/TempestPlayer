@@ -98,6 +98,7 @@ set_property(TEST tst_shell APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscre
 if(WIN32)
     tempest_add_test(tst_secrets LIBRARIES tempest_platform_win)
     tempest_add_test(tst_extensions LIBRARIES tempest_application tempest_extensions tempest_settings Qt6::Network)
+    tempest_add_test(tst_stremioaddons LIBRARIES tempest_application tempest_extensions tempest_settings Qt6::Network)
 endif()
 
 # Configures a tiny project that breaks the layer rules and expects the check

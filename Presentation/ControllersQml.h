@@ -5,6 +5,7 @@
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/ExtensionController.h"
+#include "Controllers/StremioController.h"
 #include "Controllers/HistoryController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/LookController.h"
@@ -103,6 +104,13 @@ struct ExtensionControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::ExtensionController)
     QML_NAMED_ELEMENT(ExtensionController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct StremioControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::StremioController)
+    QML_NAMED_ELEMENT(StremioController)
     QML_UNCREATABLE("Provided by the application")
 };
 
