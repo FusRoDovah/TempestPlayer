@@ -47,6 +47,10 @@ public:
     StreamStats streamStats() const override;
     QList<Chapter> chapters() const override { return m_chapters; }
 
+    /// Keeps only scheme and host of the addresses in a log line: user names,
+    /// paths and queries can hold passwords and keys (debrid links do).
+    static QString withoutSecrets(QString text);
+
 private:
     void processEvents();
     void handleFileLoaded();

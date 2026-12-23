@@ -53,7 +53,7 @@ class TestStremioAddons : public QObject {
         {"https://list.example/stream/series/tt9%3A1%3A1.json", json("{'streams': [{'url': 'https://cdn.example/b.mp4', 'name': 'Lists'}]}")},
         {"https://cat.example/meta/movie/tt1.json", json("{'meta': {'id': 'tt1', 'type': 'movie', 'name': 'Film One', 'description': 'About it.'}}")},
         {"https://str.example/key123/stream/series/tt9%3A1%3A1.json",
-         json("{'streams': [{'url': 'https://cdn.example/a.m3u8', 'name': 'Streams\\n1080p', 'description': 'A file\\nMore',"
+         json("{'streams': [{'url': 'https://cdn.example/a.m3u8', 'name': 'Streams\\n1080p', 'description': 'A file\\n👤 12 💾 4.2 GB',"
               "'behaviorHints': {'proxyHeaders': {'request': {'Referer': 'https://site.example/'}}},"
               "'subtitles': [{'url': 'https://s.example/own.srt', 'lang': 'ger'}]},"
               "{'infoHash': 'abc', 'name': 'Torrent'}, {'ytId': 'xyz'}, {'externalUrl': 'https://x.example'}]}")},
@@ -192,7 +192,7 @@ private slots:
         const QJsonArray list = streams.toArray();
         QCOMPARE(list.size(), 2); // Not the YouTube video and the link.
         QCOMPARE(list[0][u"url"].toString(), QStringLiteral("https://cdn.example/a.m3u8"));
-        QCOMPARE(list[0][u"quality"].toString(), QStringLiteral("Streams 1080p · A file"));
+        QCOMPARE(list[0][u"quality"].toString(), QStringLiteral("Streams 1080p · A file · 4.2 GB"));
         QCOMPARE(list[0][u"headers"][u"Referer"].toString(), QStringLiteral("https://site.example/"));
         QStringList labels;
         for (const QJsonValue &track : list[0][u"subtitles"].toArray())

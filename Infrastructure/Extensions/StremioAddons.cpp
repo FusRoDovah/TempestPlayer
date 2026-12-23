@@ -11,6 +11,7 @@
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <QTimer>
@@ -209,8 +210,14 @@ std::optional<QJsonObject> streamEntry(const QJsonObject &stream, const QString 
     QString about = textOf(stream[u"description"]);
     if (about.isEmpty())
         about = textOf(stream[u"title"]);
-    about = about.section(u'\n', 0, 0, QString::SectionSkipEmpty);
+    // Torrent addons put the size on a later line; it tells releases apart.
+    static const QRegularExpression size(QStringLiteral("\\b\\d+(?:[.,]\\d+)?\\s?[KMGT]i?B\\b"));
+    const QString firstLine = about.section(u'\n', 0, 0, QString::SectionSkipEmpty);
+    const QString sizeText = size.match(about).captured();
+    about = firstLine;
     QStringList label{name.isEmpty() ? addonName : name, about};
+    if (!sizeText.isEmpty() && !firstLine.contains(sizeText))
+        label.append(sizeText);
     label.removeAll(QString());
     QJsonObject headers;
     const QJsonObject request = stream[u"behaviorHints"][u"proxyHeaders"][u"request"].toObject();

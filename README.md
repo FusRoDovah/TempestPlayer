@@ -107,6 +107,8 @@ TempestPlayer can use [Stremio](https://www.stremio.com) addons. Open the *Strem
 
 Addons that need setting up, such as for an account, have a *Configure* page on their website; set them up there and add the address it gives you. Such addresses can hold keys, so TempestPlayer shows and logs only the addon's host name. *Refresh* reads the manifests again.
 
+**Torrents through a debrid service.** TempestPlayer does not download torrents, but a debrid service can do that for it. With [Torrentio](https://torrentio.strem.fun), for example: open its configure page, choose your service (such as TorBox, Real-Debrid or AllDebrid), enter your API key and add the manifest address it gives you. Torrentio then answers with links to the service, which play like any other stream; each shows the release and its size. Torrentio has no catalogs, so add Cinemeta for browsing and searching. The key is part of those links, so TempestPlayer logs only the host name of every address it plays.
+
 - **Works:** catalogs (one of each type, with more pages where the addon allows), search, details, episodes, streams with request headers, and subtitles.
 - **Does not work:** torrents, YouTube links and links that open a website, which addons sometimes give instead of a stream. Only addresses with `https://` are accepted, except for a server on this computer.
 

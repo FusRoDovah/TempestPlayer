@@ -30,6 +30,21 @@ class TestStream : public QObject {
     }
 
 private slots:
+    void keepsKeysOutOfTheLog()
+    {
+        // Debrid links carry the key in the path.
+        QCOMPARE(MpvPlaybackEngine::withoutSecrets(QStringLiteral(
+                     "Opening https://torrentio.strem.fun/resolve/torbox/KEY123/abc/1/x.mkv failed")),
+                 QStringLiteral("Opening https://torrentio.strem.fun/... failed"));
+        QCOMPARE(MpvPlaybackEngine::withoutSecrets(QStringLiteral(
+                     "'http://user:pw@example.org:8080/a?token=1' and https://b.example/")),
+                 QStringLiteral("'http://example.org/...' and https://b.example/..."));
+        QCOMPARE(MpvPlaybackEngine::withoutSecrets(QStringLiteral("https://host.example")),
+                 QStringLiteral("https://host.example"));
+        QCOMPARE(MpvPlaybackEngine::withoutSecrets(QStringLiteral("HTTP error 403 Forbidden")),
+                 QStringLiteral("HTTP error 403 Forbidden"));
+    }
+
     void buffersOnlineStreamsAhead()
     {
         const MpvHandle mpv = createMpv(MpvMode::Headless);

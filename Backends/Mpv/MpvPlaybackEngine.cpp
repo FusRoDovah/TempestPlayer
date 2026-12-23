@@ -421,11 +421,27 @@ void MpvPlaybackEngine::handleLogMessage(const mpv_event_log_message &message)
     static const QRegularExpression numbers(QStringLiteral("\\d+"));
     if (++m_logged[QString(text).remove(numbers)] > 5)
         return;
-    // Addresses can contain passwords and access tokens.
-    static const QRegularExpression secrets(QStringLiteral("(?<=://)[^/\\s@]+@|(?<=\\w)[?#][^\\s'\"]+"));
-    if (text.contains(u"://"))
-        text.replace(secrets, QStringLiteral("..."));
-    qCWarning(lcEngine).noquote() << message.prefix << text;
+    qCWarning(lcEngine).noquote() << message.prefix << withoutSecrets(text);
+}
+
+QString MpvPlaybackEngine::withoutSecrets(QString text)
+{
+    if (!text.contains(u"://"))
+        return text;
+    static const QRegularExpression address(
+        QStringLiteral("(\\b[a-zA-Z][\\w+.-]*://)(?:[^/\\s'\"@]+@)?([^/\\s'\"?#:]+)[^\\s'\"]*"));
+    QString result;
+    qsizetype from = 0;
+    for (QRegularExpressionMatchIterator it = address.globalMatch(text); it.hasNext();) {
+        const QRegularExpressionMatch match = it.next();
+        result += QStringView(text).mid(from, match.capturedStart() - from);
+        result += match.captured(1) + match.captured(2);
+        if (match.capturedEnd() > match.capturedEnd(2))
+            result += QStringLiteral("/...");
+        from = match.capturedEnd();
+    }
+    result += QStringView(text).mid(from);
+    return result;
 }
 
 StreamStats MpvPlaybackEngine::streamStats() const
