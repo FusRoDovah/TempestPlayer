@@ -7,6 +7,7 @@
 #include "JsonSettingsStore.h"
 #include "Services/StoreRunner.h"
 #include "SqliteStore.h"
+#include "Support/WaitForWrites.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -294,6 +295,7 @@ private slots:
             }
         });
         JsonSettingsStore settings{QString()};
+        waitForWrites(runner);
         VideoController videos(runner);
         FakeFinder finder;
         std::optional<AnimeController> anime(std::in_place, videos, settings, finder);

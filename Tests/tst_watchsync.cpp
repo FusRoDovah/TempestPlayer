@@ -3,6 +3,7 @@
 #include "JsonSettingsStore.h"
 #include "Services/StoreRunner.h"
 #include "SqliteStore.h"
+#include "Support/WaitForWrites.h"
 #include "TempestWatchFolder.h"
 
 #include <QDir>
@@ -72,6 +73,7 @@ private slots:
             store.user().saveVideoPosition(kOther, 0, true);
         });
         JsonSettingsStore settings{QString()};
+        waitForWrites(runner);
         VideoController videos(runner);
         const auto watched = [&](const QString &path) {
             const auto &all = videos.allVideos();

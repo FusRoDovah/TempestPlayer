@@ -11,6 +11,7 @@
 #include "Services/StreamedEpisodeKeeper.h"
 #include "SqliteStore.h"
 #include "Support/FakePlaybackEngine.h"
+#include "Support/WaitForWrites.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -131,6 +132,7 @@ private slots:
             store.user().saveVideoPosition(QStringLiteral("C:/v/Other S01E01.mkv"), 0, true);
         });
         JsonSettingsStore settings{QString()};
+        waitForWrites(runner);
         VideoController videos(runner);
         FakeFinder finder;
         AnimeController anime(videos, settings, finder);
@@ -296,6 +298,7 @@ private slots:
         }
         JsonSettingsStore settings{QString()};
         settings.setValue(QStringLiteral("discord.enabled"), true);
+        waitForWrites(runner);
         VideoController videos(runner);
         FakeFinder finder;
         AnimeController anime(videos, settings, finder);
