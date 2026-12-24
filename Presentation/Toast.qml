@@ -14,6 +14,7 @@ Rectangle {
     height: label.height + 2 * Theme.sm + 4
     radius: Theme.radius
     color: Theme.surfaceHigh
+    border.width: Theme.borderWidth
     border.color: Theme.accent
     opacity: 0
     visible: opacity > 0

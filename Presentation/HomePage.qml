@@ -54,7 +54,7 @@ Item {
         width: parent.width
         height: 64
         color: Theme.surfaceLowest
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.outlineVariant }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.borderWidth; color: Theme.outlineVariant }
         SearchField {
             anchors { left: parent.left; leftMargin: Theme.lg; verticalCenter: parent.verticalCenter }
             width: Math.min(576, openButton.x - x - Theme.md)

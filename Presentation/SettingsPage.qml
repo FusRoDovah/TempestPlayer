@@ -47,6 +47,7 @@ Item {
                 height: card.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -72,6 +73,7 @@ Item {
                                 implicitHeight: 40
                                 radius: Theme.radius
                                 color: Theme.surfaceLowest
+                                border.width: Theme.borderWidth
                                 border.color: Theme.outlineVariant
                                 RowLayout {
                                     anchors { fill: parent; leftMargin: Theme.sm; rightMargin: Theme.xs }
@@ -146,6 +148,7 @@ Item {
                 height: playback.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -244,6 +247,7 @@ Item {
                 height: discord.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -309,6 +313,7 @@ Item {
                 height: lyricsCard.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -350,6 +355,7 @@ Item {
                 height: lookCard.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -403,7 +409,7 @@ Item {
                         wrapMode: Text.Wrap
                         text: TempestLook.fixed && TempestLook.tempest
                             ? qsTr("TempestHome is set to give every Tempest app the same theme, so a choice here waits until that changes.")
-                            : qsTr("Colours, fonts, roundness and background art of the theme that all Tempest apps share. TempestHome can manage the themes, but is not needed.")
+                            : qsTr("Colours, fonts, corners, borders and background art of the theme that all Tempest apps share. TempestHome can manage the themes, but is not needed.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }
@@ -417,6 +423,7 @@ Item {
                 height: visible ? watchCard.implicitHeight + 2 * Theme.lg : 0
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -455,6 +462,7 @@ Item {
                 height: homeCard.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -490,6 +498,7 @@ Item {
                 height: animeCard.implicitHeight + 2 * Theme.lg
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 ColumnLayout {
@@ -536,7 +545,7 @@ Item {
                             onActivated: index => root.anime.titles = index
                         }
                     }
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.outlineVariant }
+                    Rectangle { Layout.fillWidth: true; implicitHeight: Theme.borderWidth; color: Theme.outlineVariant }
                     Text {
                         Layout.fillWidth: true
                         text: root.animeSync.signedIn ? (root.animeSync.userName !== "" ? qsTr("Connected to AniList as %1").arg(root.animeSync.userName)

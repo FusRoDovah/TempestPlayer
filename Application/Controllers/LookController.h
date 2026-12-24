@@ -10,7 +10,7 @@
 namespace tempest {
 
 /// The look of the player: its own design, or the Tempest theme that every Tempest app shares.
-/// Only colours, fonts and roundness change; the layout stays the same.
+/// Only colours, fonts, roundness and border width change; the layout stays the same.
 class LookController : public QObject {
     Q_OBJECT
     /// Use the Tempest theme instead of the player's own look.
@@ -20,6 +20,7 @@ class LookController : public QObject {
     Q_PROPERTY(QString headingFamily READ headingFamily NOTIFY changed)
     Q_PROPERTY(QString bodyFamily READ bodyFamily NOTIFY changed)
     Q_PROPERTY(int roundness READ roundness NOTIFY changed)
+    Q_PROPERTY(int borderWidth READ borderWidth NOTIFY changed)
     Q_PROPERTY(QString themeName READ themeName NOTIFY changed)
     /// [{id, name}], Default first.
     Q_PROPERTY(QVariantList themes READ themes NOTIFY changed)
@@ -47,6 +48,7 @@ public:
     QString headingFamily() const { return m_theme.headingFamily; }
     QString bodyFamily() const { return m_theme.bodyFamily; }
     int roundness() const { return m_theme.roundness; }
+    int borderWidth() const { return m_theme.borderWidth; }
     QString themeName() const { return m_theme.name; }
     QVariantList themes() const;
     QString own() const { return m_source.own(); }

@@ -28,6 +28,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Theme.radiusLarge
         color: Theme.surface
+        border.width: Theme.borderWidth
         border.color: root.hovered || root.visualFocus ? Theme.accent : Theme.outlineVariant
         Behavior on border.color { ColorAnimation { duration: Theme.stateChange } }
     }
@@ -42,7 +43,7 @@ T.AbstractButton {
                 anchors { right: parent.right; top: parent.top; margins: Theme.sm }
                 width: badgeText.width + 2 * Theme.sm
                 height: 20
-                radius: 4
+                radius: Math.min(4, Theme.radiusSmall)
                 color: Qt.alpha(Theme.surface, 0.85)
                 Text {
                     id: badgeText

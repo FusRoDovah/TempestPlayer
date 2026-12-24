@@ -96,6 +96,7 @@ Item {
                     id: repository
                     required property var modelData
                     height: 64
+                    border.width: Theme.borderWidth
                     border.color: modelData.error !== "" ? Theme.dangerOutline : Theme.outlineVariant
                     RowLayout {
                         anchors { fill: parent; leftMargin: Theme.md; rightMargin: Theme.md }
@@ -265,7 +266,7 @@ Item {
                         Layout.fillWidth: true
                         text: qsTr("Show extensions marked 18+ in repositories and in Browse Online.")
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.sm; Layout.bottomMargin: Theme.sm; implicitHeight: 1; color: Theme.outlineVariant }
+                    Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.sm; Layout.bottomMargin: Theme.sm; implicitHeight: Theme.borderWidth; color: Theme.outlineVariant }
                     Text {
                         text: qsTr("Languages")
                         font { family: Theme.body; pixelSize: 14 }
@@ -441,6 +442,7 @@ Item {
         width: parent ? parent.width : 0
         radius: Theme.radiusLarge
         color: Theme.surface
+        border.width: Theme.borderWidth
         border.color: Theme.outlineVariant
     }
     component Hint: Text {

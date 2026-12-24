@@ -34,6 +34,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Theme.radius
         color: "#151D1E"
+        border.width: Theme.borderWidth
         border.color: root.hovered || root.visualFocus || root.started ? Theme.accent
                     : root.watched ? Qt.alpha(Theme.success, 0.4) : Theme.outlineVariant
     }

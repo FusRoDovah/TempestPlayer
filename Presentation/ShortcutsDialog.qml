@@ -37,8 +37,9 @@ Panel {
                         Rectangle {
                             implicitWidth: 72
                             implicitHeight: 22
-                            radius: 6
+                            radius: Theme.radiusSmall
                             color: Theme.surfaceHigh
+                            border.width: Theme.borderWidth
                             border.color: Theme.outlineVariant
                             Text {
                                 anchors.centerIn: parent

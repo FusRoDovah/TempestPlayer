@@ -26,6 +26,7 @@ T.TextField {
     background: Rectangle {
         radius: Theme.radius
         color: Theme.surface
+        border.width: Theme.borderWidth
         border.color: root.activeFocus ? Theme.accent : Theme.outlineVariant
     }
     Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: root.iconName }

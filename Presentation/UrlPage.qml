@@ -30,6 +30,7 @@ Item {
             height: content.height + 2 * Theme.lg
             radius: Theme.radiusLarge
             color: Theme.surface
+            border.width: Theme.borderWidth
             border.color: Theme.outlineVariant
 
             Column {
@@ -113,6 +114,7 @@ Item {
                             implicitHeight: 52
                             radius: Theme.radius
                             color: Theme.surfaceLowest
+                            border.width: Theme.borderWidth
                             border.color: Theme.outlineVariant
                             Column {
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.sm }
@@ -142,6 +144,7 @@ Item {
             height: failure.height + 2 * Theme.md
             radius: Theme.radiusLarge
             color: Theme.surface
+            border.width: Theme.borderWidth
             border.color: Theme.danger
 
             RowLayout {

@@ -11,16 +11,17 @@ Rectangle {
     required property var current
     signal selected(var value)
 
-    implicitWidth: row.width + 2
+    implicitWidth: row.width + 2 * Theme.borderWidth
     implicitHeight: 30
     radius: Theme.radius
     color: Theme.surfaceLowest
+    border.width: Theme.borderWidth
     border.color: Theme.outlineVariant
 
     Row {
         id: row
-        x: 1; y: 1
-        height: parent.height - 2
+        x: Theme.borderWidth; y: Theme.borderWidth
+        height: parent.height - 2 * Theme.borderWidth
         Repeater {
             model: root.options
             T.AbstractButton {
@@ -37,7 +38,7 @@ Rectangle {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 onClicked: root.selected(modelData.value)
                 background: Rectangle {
-                    radius: Theme.radius - 1
+                    radius: Math.max(0, Theme.radius - Theme.borderWidth)
                     color: tab.isCurrent ? Theme.selected : tab.hovered ? Theme.surface : "transparent"
                     border.width: tab.visualFocus ? 1 : 0
                     border.color: Theme.accent

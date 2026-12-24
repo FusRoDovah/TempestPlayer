@@ -15,7 +15,7 @@ T.Popup {
     // It leaves the keyboard to the shortcuts, so that they work while it is
     // open: the shell closes it on Escape. The button behind it closes it too.
     closePolicy: T.Popup.CloseOnPressOutsideParent
-    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceHigh; border.color: Theme.outlineVariant }
+    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceHigh; border.width: Theme.borderWidth; border.color: Theme.outlineVariant }
 
     component Heading: Text {
         font { family: Theme.body; pixelSize: 12; weight: Font.Medium }

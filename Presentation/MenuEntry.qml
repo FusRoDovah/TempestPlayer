@@ -9,7 +9,7 @@ T.AbstractButton {
     implicitHeight: 32
     Accessible.name: text
     Accessible.role: Accessible.MenuItem
-    background: Rectangle { radius: 6; color: root.hovered || root.visualFocus ? Theme.selected : "transparent" }
+    background: Rectangle { radius: Theme.radiusSmall; color: root.hovered || root.visualFocus ? Theme.selected : "transparent" }
     contentItem: Item {
         Icon { x: Theme.sm; anchors.verticalCenter: parent.verticalCenter; name: root.icon.name; size: 16; color: Theme.accent }
         Text {

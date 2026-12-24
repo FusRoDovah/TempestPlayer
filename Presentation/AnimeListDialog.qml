@@ -108,6 +108,7 @@ Panel {
                 implicitHeight: 56
                 radius: Theme.radius
                 color: "transparent"
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
                 RowLayout {
                     anchors { fill: parent; leftMargin: Theme.md; rightMargin: Theme.sm }

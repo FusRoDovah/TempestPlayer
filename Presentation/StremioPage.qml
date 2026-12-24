@@ -240,6 +240,7 @@ Item {
         width: parent ? parent.width : 0
         radius: Theme.radiusLarge
         color: Theme.surface
+        border.width: Theme.borderWidth
         border.color: Theme.outlineVariant
     }
     component Hint: Text {

@@ -90,6 +90,7 @@ Item {
                         implicitHeight: 84
                         radius: Theme.radiusLarge
                         color: Theme.surface
+                        border.width: Theme.borderWidth
                         border.color: Theme.outlineVariant
                         Column {
                             anchors { left: parent.left; right: parent.right; margins: Theme.md; verticalCenter: parent.verticalCenter }
@@ -126,6 +127,7 @@ Item {
                 height: 64 + (root.showsTable ? table.height + Theme.md : 260)
                 radius: Theme.radiusLarge
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
                 Text {
                     x: Theme.md; y: Theme.md

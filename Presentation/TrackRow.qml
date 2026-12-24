@@ -39,7 +39,7 @@ T.AbstractButton {
         border.color: Theme.accent
         Rectangle {
             visible: root.index > 0 && !root.hovered
-            width: parent.width; height: 1
+            width: parent.width; height: Theme.borderWidth
             color: Theme.outlineVariant
             opacity: 0.6
         }

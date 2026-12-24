@@ -11,6 +11,7 @@ Rectangle {
 
     radius: Theme.radius
     color: Theme.surfaceLowest
+    border.width: Theme.borderWidth
     border.color: Theme.outlineVariant
 
     Icon {
@@ -22,7 +23,7 @@ Rectangle {
     }
     Image {
         id: image
-        anchors { fill: parent; margins: 1 }
+        anchors { fill: parent; margins: Theme.borderWidth }
         visible: false
         source: root.source
         sourceSize.width: Math.ceil(width * Screen.devicePixelRatio / 100) * 100
@@ -34,7 +35,7 @@ Rectangle {
         anchors.fill: image
         visible: false
         layer.enabled: true
-        radius: root.radius - 1
+        radius: Math.max(0, root.radius - Theme.borderWidth)
     }
     MultiEffect {
         anchors.fill: image

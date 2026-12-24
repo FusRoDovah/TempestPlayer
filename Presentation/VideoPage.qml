@@ -67,6 +67,7 @@ Item {
         height: upNext.height + 2 * Theme.md
         radius: Theme.radiusLarge
         color: Qt.alpha(Theme.surface, 0.9)
+        border.width: Theme.borderWidth
         border.color: Theme.accent
         Column {
             id: upNext
@@ -121,7 +122,7 @@ Item {
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.surfaceEnter } }
 
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.outlineVariant }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.borderWidth; color: Theme.outlineVariant }
 
         ActionButton {
             id: back
@@ -174,6 +175,7 @@ Item {
         y: root.height - height - Theme.lg
         radius: Theme.radiusLarge
         color: root.fullscreen ? Qt.alpha(Theme.surface, 0.8) : Theme.surface
+        border.width: Theme.borderWidth
         border.color: Theme.outlineVariant
         opacity: root.controlsVisible && !(root.embedded && root.fullscreen) ? 1 : 0
         visible: opacity > 0

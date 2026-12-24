@@ -24,6 +24,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Theme.radius
         color: root.primary ? Theme.accent : root.danger ? Theme.dangerSurface : root.highlighted ? Theme.selected : Theme.surfaceHigh
+        border.width: Theme.borderWidth
         border.color: root.hovered || root.visualFocus || root.active ? (root.primary ? Theme.text : Theme.accent)
                     : root.primary ? Theme.accent : root.danger ? Theme.dangerOutline
                     : root.highlighted ? Theme.selected : Theme.outlineVariant

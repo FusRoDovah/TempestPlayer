@@ -18,6 +18,7 @@ Rectangle {
     implicitHeight: body.height + 2 * Theme.md
     radius: Theme.radiusLarge
     color: Theme.surface
+    border.width: Theme.borderWidth
     border.color: Theme.outlineVariant
 
     Column {

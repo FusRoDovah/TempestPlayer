@@ -65,7 +65,7 @@ settings switches it off and removes it, and clearing the history empties it. Pl
 
 ## Tempest themes
 
-*Use the Tempest theme* in the settings gives Player the colours, fonts and roundness of the theme that all Tempest apps
+*Use the Tempest theme* in the settings gives Player the colours, fonts, corners and borders of the theme that all Tempest apps
 share, and its animated background art in place of the slimes (*Show the theme's background art* switches that off). The art
 is rebuilt from the theme's checked drawing parts only and moves like in the other apps; it hides on the video page and
 stands still while Player is not the active window. Themes come with Player; TempestHome can manage them, but is not needed.

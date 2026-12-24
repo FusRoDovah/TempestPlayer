@@ -60,6 +60,7 @@ Item {
                     height: width
                     radius: Theme.radiusLarge
                     color: Theme.surface
+                    border.width: Theme.borderWidth
                     border.color: Theme.accent
                     source: root.artwork
                     placeholder: ""
@@ -152,6 +153,7 @@ Item {
                 implicitHeight: 80
                 radius: Theme.radius
                 color: Theme.surface
+                border.width: Theme.borderWidth
                 border.color: Theme.outlineVariant
 
                 Row {
@@ -203,6 +205,7 @@ Item {
             Layout.preferredWidth: 5
             radius: Theme.radius
             color: Theme.surface
+            border.width: Theme.borderWidth
             border.color: Theme.outlineVariant
 
             RowLayout {

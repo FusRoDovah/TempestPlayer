@@ -18,6 +18,7 @@ T.ComboBox {
     background: Rectangle {
         radius: Theme.radius
         color: Theme.surface
+        border.width: Theme.borderWidth
         border.color: root.hovered || root.visualFocus || root.popup.visible ? Theme.accent : Theme.outlineVariant
     }
     contentItem: Text {
@@ -41,7 +42,7 @@ T.ComboBox {
         implicitHeight: 32
         highlighted: root.highlightedIndex === index
         Accessible.name: label.text
-        background: Rectangle { radius: 6; color: option.highlighted ? Theme.selected : "transparent" }
+        background: Rectangle { radius: Theme.radiusSmall; color: option.highlighted ? Theme.selected : "transparent" }
         contentItem: Text {
             id: label
             leftPadding: Theme.sm
@@ -58,7 +59,7 @@ T.ComboBox {
         width: root.width
         height: Math.min(contentItem.implicitHeight + 2 * padding, 300)
         padding: Theme.xs
-        background: Rectangle { radius: Theme.radius; color: Theme.surfaceHigh; border.color: Theme.outlineVariant }
+        background: Rectangle { radius: Theme.radius; color: Theme.surfaceHigh; border.width: Theme.borderWidth; border.color: Theme.outlineVariant }
         contentItem: ListView {
             clip: true
             implicitHeight: contentHeight

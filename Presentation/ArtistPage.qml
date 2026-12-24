@@ -55,6 +55,7 @@ Item {
                 CoverArt {
                     implicitWidth: 144; implicitHeight: 144
                     radius: Theme.radiusLarge
+                    border.width: Theme.borderWidth
                     border.color: Theme.accent
                     placeholder: "person"
                     source: root.library.artworkUrl(root.artist.artworkKey)

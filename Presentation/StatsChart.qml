@@ -118,6 +118,7 @@ Item {
             height: tipText.height + 2 * Theme.sm
             radius: Theme.radius
             color: Theme.surfaceHigh
+            border.width: Theme.borderWidth
             border.color: Theme.outline
             Column {
                 id: tipText

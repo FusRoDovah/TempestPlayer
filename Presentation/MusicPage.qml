@@ -53,7 +53,7 @@ Item {
         width: parent.width
         height: 64
         color: Theme.surfaceLowest
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.outlineVariant }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.borderWidth; color: Theme.outlineVariant }
 
         SearchField {
             id: search
@@ -166,6 +166,7 @@ Item {
             height: Math.min(parent.height, heading.height + 36 + 2 * Theme.md + 2 * Theme.lg + trackColumn.contentHeight)
             radius: Theme.radiusLarge
             color: Theme.surface
+            border.width: Theme.borderWidth
             border.color: Theme.outlineVariant
 
             ColumnLayout {
@@ -179,6 +180,7 @@ Item {
                     CoverArt {
                         implicitWidth: panel.coverSize; implicitHeight: panel.coverSize
                         radius: Theme.radiusLarge
+                        border.width: Theme.borderWidth
                         border.color: Theme.accent
                         source: root.library.artworkUrl(root.library.selection.artworkKey ?? "")
                     }

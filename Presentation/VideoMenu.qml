@@ -30,7 +30,7 @@ T.Popup {
     height: implicitContentHeight + 2 * padding
     padding: Theme.xs
     focus: true
-    background: Rectangle { radius: Theme.radius; color: Theme.surfaceHigh; border.color: Theme.outlineVariant }
+    background: Rectangle { radius: Theme.radius; color: Theme.surfaceHigh; border.width: Theme.borderWidth; border.color: Theme.outlineVariant }
 
     contentItem: Column {
         MenuEntry {

@@ -135,6 +135,7 @@ private slots:
         QVERIFY(!changed.isEmpty());
         QCOMPARE(look.themeName(), QStringLiteral("ULTRAKILL"));
         QCOMPARE(look.roundness(), 0);
+        QCOMPARE(look.borderWidth(), 2);
         QCOMPARE(look.own(), QStringLiteral("ultrakill"));
         TempestTheme half{.colors = {{QStringLiteral("danger"), 0xFFFF0000u}}};
         QCOMPARE(LookController::playerColors(half)[QStringLiteral("dangerSurface")].toString(), QStringLiteral("#3DFF0000"));

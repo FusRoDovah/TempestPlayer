@@ -148,6 +148,7 @@ Item {
                     height: Math.max(84, content.implicitHeight + 2 * Theme.md)
                     radius: Theme.radiusLarge
                     color: Theme.surface
+                    border.width: Theme.borderWidth
                     border.color: cardHover.hovered && modelData.on ? Theme.accent : modelData.on ? Theme.outline : Theme.outlineVariant
                     // The whole card opens the plugin.
                     HoverHandler { id: cardHover; enabled: card.modelData.on; cursorShape: Qt.PointingHandCursor }

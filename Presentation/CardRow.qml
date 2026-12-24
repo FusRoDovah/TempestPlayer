@@ -40,6 +40,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Theme.radiusLarge
         color: handle.drag.active ? Theme.surfaceHigh : Theme.surface
+        border.width: Theme.borderWidth
         border.color: root.current || root.hovered || root.visualFocus ? Theme.accent : Theme.outlineVariant
         Behavior on border.color { ColorAnimation { duration: Theme.stateChange } }
     }

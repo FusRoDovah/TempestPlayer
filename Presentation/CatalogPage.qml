@@ -147,6 +147,7 @@ Item {
                     height: parent.height - 44
                     placeholder: "movie"
                     source: card.cover
+                    border.width: Theme.borderWidth
                     border.color: card.hovered || card.visualFocus ? Theme.accent : Theme.outlineVariant
                 }
                 Text {
@@ -440,6 +441,7 @@ Item {
             placeholder: "movie"
             source: savedCard.modelData.cover
             opacity: savedCard.modelData.available ? 1 : 0.45
+            border.width: Theme.borderWidth
             border.color: savedCard.hovered || savedCard.visualFocus ? Theme.accent : Theme.outlineVariant
         }
         IconButton {
@@ -494,6 +496,7 @@ Item {
         background: Rectangle {
             radius: Theme.radius
             color: entry.current ? Theme.selected : Theme.surface
+            border.width: Theme.borderWidth
             border.color: entry.hovered || entry.visualFocus ? Theme.accent : Theme.outlineVariant
         }
         contentItem: RowLayout {

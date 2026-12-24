@@ -149,10 +149,11 @@ Item {
             Layout.fillHeight: true
             radius: Theme.radius
             color: Theme.surfaceLowest
+            border.width: Theme.borderWidth
             border.color: script.activeFocus ? Theme.accent : Theme.outlineVariant
             Flickable {
                 id: view
-                anchors { fill: parent; margins: 1 }
+                anchors { fill: parent; margins: Theme.borderWidth }
                 clip: true
                 contentWidth: Math.max(width, script.implicitWidth)
                 contentHeight: Math.max(height, script.implicitHeight)

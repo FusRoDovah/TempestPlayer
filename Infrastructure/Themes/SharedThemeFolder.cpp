@@ -151,8 +151,9 @@ std::optional<TempestTheme> SharedThemeFolder::load(const QString &folder, const
     const QJsonObject typography = data.value(QStringLiteral("typography")).toObject();
     theme.headingFamily = m_families.value(typography.value(QStringLiteral("heading")).toString());
     theme.bodyFamily = m_families.value(typography.value(QStringLiteral("body")).toString());
-    const int roundness = data.value(QStringLiteral("shape")).toObject().value(QStringLiteral("roundness")).toInt(8);
-    theme.roundness = qBound(0, roundness, 20);
+    const QJsonObject shape = data.value(QStringLiteral("shape")).toObject();
+    theme.roundness = qBound(0, shape.value(QStringLiteral("roundness")).toInt(8), 20);
+    theme.borderWidth = qBound(1, shape.value(QStringLiteral("borderWidth")).toInt(1), 2);
     return theme;
 }
 

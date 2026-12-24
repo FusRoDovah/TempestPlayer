@@ -74,6 +74,7 @@ Panel {
                 background: Rectangle {
                     radius: Theme.radius
                     color: result.hovered ? Theme.surfaceHigh : "transparent"
+                    border.width: Theme.borderWidth
                     border.color: result.visualFocus ? Theme.accent : Theme.outlineVariant
                 }
                 contentItem: Column {

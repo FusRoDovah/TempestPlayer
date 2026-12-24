@@ -14,7 +14,7 @@ Rectangle {
 
     Rectangle {
         anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
-        width: 1
+        width: Theme.borderWidth
         color: Theme.outlineVariant
     }
 
@@ -39,6 +39,7 @@ Rectangle {
                     width: 36; height: 36
                     radius: Theme.radiusLarge
                     color: Theme.surfaceHigh
+                    border.width: Theme.borderWidth
                     border.color: Theme.accent
                     Image {
                         anchors.centerIn: parent
@@ -121,7 +122,7 @@ Rectangle {
                 }
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
+            Rectangle { width: parent.width; height: Theme.borderWidth; color: Theme.outlineVariant }
 
             Column {
                 width: parent.width
@@ -140,7 +141,7 @@ Rectangle {
                 }
             }
 
-            Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
+            Rectangle { width: parent.width; height: Theme.borderWidth; color: Theme.outlineVariant }
 
             Column {
                 width: parent.width

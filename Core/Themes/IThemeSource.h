@@ -22,7 +22,7 @@ struct MotifPart {
 };
 
 /// One Tempest theme: the shared look of all Tempest apps (github.com/FusRoDovah/TempestThemes).
-/// Themes are data only: colours, a roundness, two fonts by name and optional background art.
+/// Themes are data only: colours, a roundness, a border width, two fonts by name and optional background art.
 struct TempestTheme {
     QString id;
     QString name;
@@ -31,6 +31,7 @@ struct TempestTheme {
     QString headingFamily;         ///< A bundled font; empty if unknown.
     QString bodyFamily;
     int roundness = 8;             ///< Pixels.
+    int borderWidth = 1;           ///< Pixels.
     /// The background art in parts, the still part first; empty without art. Only current() fills it.
     QList<MotifPart> motif;
     double motifOpacity = 0.65;

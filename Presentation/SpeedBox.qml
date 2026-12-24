@@ -23,6 +23,7 @@ T.ComboBox {
     background: Rectangle {
         radius: Theme.radius
         color: Theme.surfaceLowest
+        border.width: Theme.borderWidth
         border.color: root.hovered || root.visualFocus ? Theme.accent : Theme.outlineVariant
     }
     contentItem: Text {
@@ -46,7 +47,7 @@ T.ComboBox {
         height: 26
         highlighted: root.highlightedIndex === index
         background: Rectangle {
-            radius: 6
+            radius: Theme.radiusSmall
             color: option.highlighted ? Theme.selected : "transparent"
         }
         contentItem: Text {
@@ -66,6 +67,7 @@ T.ComboBox {
         background: Rectangle {
             radius: Theme.radius
             color: Theme.surface
+            border.width: Theme.borderWidth
             border.color: Theme.outlineVariant
         }
         contentItem: ListView {

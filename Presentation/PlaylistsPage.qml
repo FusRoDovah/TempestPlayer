@@ -61,6 +61,7 @@ Item {
                     height: 104
                     radius: Theme.radiusLarge
                     color: Theme.surface
+                    border.width: Theme.borderWidth
                     border.color: Theme.accent
                     RowLayout {
                         anchors { fill: parent; margins: Theme.lg }

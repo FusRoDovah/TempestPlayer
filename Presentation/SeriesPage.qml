@@ -71,6 +71,7 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     implicitWidth: root.isAnime ? 160 : 240; implicitHeight: root.isAnime ? 228 : 135
                     radius: Theme.radiusLarge
+                    border.width: Theme.borderWidth
                     border.color: Theme.accent
                     placeholder: "movie"
                     source: root.isAnime ? root.about.cover : root.library.artworkUrl(root.series.artworkKey)

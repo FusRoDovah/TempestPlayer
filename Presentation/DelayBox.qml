@@ -13,6 +13,7 @@ Rectangle {
     implicitHeight: 32
     radius: Theme.radius
     color: Theme.surfaceLowest
+    border.width: Theme.borderWidth
     border.color: Theme.outlineVariant
 
     IconButton {

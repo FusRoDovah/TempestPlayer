@@ -19,7 +19,7 @@ T.Popup {
     focus: true
     T.Overlay.modal: Rectangle { color: "#99000000" }
 
-    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surface; border.color: Theme.outlineVariant }
+    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surface; border.width: Theme.borderWidth; border.color: Theme.outlineVariant }
     contentItem: ColumnLayout {
         id: body
         spacing: Theme.md

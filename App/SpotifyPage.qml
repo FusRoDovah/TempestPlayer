@@ -59,6 +59,7 @@ Item {
             height: steps.height + 2 * Theme.lg
             radius: Theme.radiusLarge
             color: Theme.surface
+            border.width: Theme.borderWidth
             border.color: Theme.outlineVariant
 
             Column {
@@ -236,6 +237,7 @@ Item {
             background: Rectangle {
                 radius: Theme.radius
                 color: row.hovered ? "#151D1E" : "transparent"
+                border.width: Theme.borderWidth
                 border.color: row.isCurrent || row.visualFocus ? Theme.accent : "transparent"
             }
             contentItem: RowLayout {

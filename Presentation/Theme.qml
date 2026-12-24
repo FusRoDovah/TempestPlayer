@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 // Design tokens from the Stitch screens (dark theme). With the Tempest theme switched on, colours,
-// roundness and fonts come from the theme that every Tempest app shares (see TempestLook).
+// roundness, border width and fonts come from the theme that every Tempest app shares (see TempestLook).
 QtObject {
     readonly property bool tempest: TempestLook.tempest
     readonly property var look: TempestLook.colors
@@ -33,8 +33,10 @@ QtObject {
     readonly property int lg: 24
     readonly property int xl: 32
 
+    readonly property int radiusSmall: tempest ? Math.round(TempestLook.roundness * 0.75) : 6
     readonly property int radius: tempest ? TempestLook.roundness : 8
     readonly property int radiusLarge: tempest ? Math.round(TempestLook.roundness * 1.5) : 12
+    readonly property int borderWidth: tempest ? TempestLook.borderWidth : 1
 
     readonly property int stateChange: 120
     readonly property int surfaceEnter: 240

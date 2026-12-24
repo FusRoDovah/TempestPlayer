@@ -14,7 +14,7 @@ Rectangle {
     implicitHeight: 72
     color: Theme.surfaceLowest
 
-    Rectangle { width: parent.width; height: 1; color: Theme.outlineVariant }
+    Rectangle { width: parent.width; height: Theme.borderWidth; color: Theme.outlineVariant }
 
     RowLayout {
         anchors { fill: parent; leftMargin: Theme.lg; rightMargin: Theme.lg }
