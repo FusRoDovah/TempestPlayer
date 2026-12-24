@@ -204,14 +204,31 @@ void VideoController::setRepeat(Repeat repeat)
     emit currentChanged();
 }
 
+void VideoController::setAutoNext(bool on)
+{
+    if (on == m_autoNext)
+        return;
+    m_autoNext = on;
+    if (!on)
+        setUpNext(std::nullopt);
+    emit autoNextChanged();
+}
+
+void VideoController::setStreamed(const QUrl &source, const QString &previous, const QString &next)
+{
+    m_streamed = {.source = source, .previous = previous, .next = next};
+    emit currentChanged();
+}
+
 void VideoController::setCurrent(const QUrl &source)
 {
     const QString path = source.isLocalFile() ? source.toLocalFile() : QString();
     const bool known = std::ranges::any_of(m_all, [&](const VideoItem &video) { return video.path == path; });
     if (m_upNext)
         setUpNext(std::nullopt); // Something else plays now.
-    if ((known ? path : QString()) == m_currentPath)
+    if ((known ? path : QString()) == m_currentPath && source == m_currentSource)
         return;
+    m_currentSource = source;
     m_currentPath = known ? path : QString();
     emit currentChanged();
 }
@@ -256,6 +273,18 @@ std::optional<VideoItem> VideoController::neighbour(int step) const
 
 void VideoController::finish()
 {
+    if (isStreaming()) {
+        if (!m_streamed.seen)
+            return;
+        if (m_repeat == RepeatOne) {
+            emit streamedRequested(0);
+        } else if (m_autoNext && !m_streamed.next.isEmpty()) {
+            VideoItem next;
+            next.title = m_streamed.next;
+            setUpNext(next);
+        }
+        return;
+    }
     if (m_currentPath.isEmpty())
         return;
     const auto current = std::ranges::find(m_all, m_currentPath, &VideoItem::path);
@@ -263,6 +292,8 @@ void VideoController::finish()
         emit openRequested(QUrl::fromLocalFile(current->path), 0, current->title);
         return;
     }
+    if (!m_autoNext && m_repeat != RepeatFolder)
+        return;
     // A short pause, to see the end and to change one's mind.
     setUpNext(neighbour(+1));
 }
@@ -282,6 +313,11 @@ void VideoController::playNext()
 {
     std::optional<VideoItem> next = m_upNext ? m_upNext : neighbour(+1);
     setUpNext(std::nullopt);
+    if (isStreaming()) {
+        if (hasNext())
+            emit streamedRequested(+1);
+        return;
+    }
     if (next)
         open(QUrl::fromLocalFile(next->path), next->title);
 }
@@ -289,6 +325,11 @@ void VideoController::playNext()
 void VideoController::playPrevious()
 {
     setUpNext(std::nullopt);
+    if (isStreaming()) {
+        if (hasPrevious())
+            emit streamedRequested(-1);
+        return;
+    }
     if (const std::optional<VideoItem> previous = neighbour(-1))
         open(QUrl::fromLocalFile(previous->path), previous->title);
 }

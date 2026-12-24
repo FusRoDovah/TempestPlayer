@@ -251,7 +251,17 @@ int main(int argc, char *argv[])
         mpvEngine.prepare(stream);
         streamedEpisodes.expect(stream);
         episodePresence.expect(stream);
+        videos.setStreamed(stream.source, extensions.neighbourTitle(-1), extensions.neighbourTitle(+1));
         videos.open(stream.source, stream.title);
+    });
+    QObject::connect(&streamedEpisodes, &StreamedEpisodeKeeper::watched, &videos, &VideoController::setStreamedSeen);
+    QObject::connect(&videos, &VideoController::streamedRequested, &extensions, &ExtensionController::playNeighbour);
+    QObject::connect(&player, &PlaybackController::mediaChanged, &extensions, [&] { extensions.setCurrent(player.source()); });
+    const QString autoNextKey = QStringLiteral("video.autoNext");
+    videos.setAutoNext(settings.value(autoNextKey).toBool(true));
+    QObject::connect(&videos, &VideoController::autoNextChanged, &videos, [&settings, &videos, autoNextKey] {
+        settings.setValue(autoNextKey, videos.autoNext());
+        settings.save();
     });
     QObject::connect(&player, &PlaybackController::finished, &videos, &VideoController::finish);
     QObject::connect(&recorder, &HistoryRecorder::recorded, &history, &HistoryController::reload);

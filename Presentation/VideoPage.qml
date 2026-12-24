@@ -56,7 +56,13 @@ Item {
     Rectangle {
         z: 2
         visible: root.videos.upNext !== ""
-        anchors { right: stage.right; bottom: stage.bottom; margins: Theme.lg }
+        anchors {
+            right: stage.right
+            bottom: stage.bottom
+            margins: Theme.lg
+            // In fullscreen, the controls are on the picture.
+            bottomMargin: root.fullscreen && root.controlsVisible ? controls.height + 2 * Theme.lg : Theme.lg
+        }
         width: Math.min(420, stage.width - 2 * Theme.lg)
         height: upNext.height + 2 * Theme.md
         radius: Theme.radiusLarge
@@ -267,6 +273,15 @@ Item {
                         iconSize: 20
                         active: root.videos.repeat === VideoController.RepeatOne
                         onClicked: root.videos.repeat = active ? VideoController.RepeatOff : VideoController.RepeatOne
+                    }
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.embedded
+                        label: active ? qsTr("The next episode plays automatically") : qsTr("Play the next episode automatically")
+                        icon.name: "autoplay"
+                        iconSize: 20
+                        active: root.videos.autoNext
+                        onClicked: root.videos.autoNext = !active
                     }
                     Item { width: Theme.sm; height: 1 }
                     SpeedBox { visible: !root.embedded; anchors.verticalCenter: parent.verticalCenter; player: root.player }

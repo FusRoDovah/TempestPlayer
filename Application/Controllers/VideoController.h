@@ -35,6 +35,8 @@ class VideoController : public QObject {
     /// The video that starts after the countdown, or empty.
     Q_PROPERTY(QString upNext READ upNext NOTIFY upNextChanged)
     Q_PROPERTY(int countdown READ countdown NOTIFY upNextChanged)
+    /// Whether the next video starts by itself when one ends.
+    Q_PROPERTY(bool autoNext READ autoNext WRITE setAutoNext NOTIFY autoNextChanged)
     /// Whether the playing video has a neighbour in its series or folder.
     Q_PROPERTY(bool hasNext READ hasNext NOTIFY currentChanged)
     Q_PROPERTY(bool hasPrevious READ hasPrevious NOTIFY currentChanged)
@@ -78,8 +80,17 @@ public:
     void setRepeat(Repeat repeat);
     QString upNext() const { return m_upNext ? m_upNext->title : QString(); }
     int countdown() const { return m_countdown; }
-    bool hasNext() const { return neighbour(+1).has_value(); }
-    bool hasPrevious() const { return neighbour(-1).has_value(); }
+    bool autoNext() const { return m_autoNext; }
+    void setAutoNext(bool on);
+    bool hasNext() const { return isStreaming() ? !m_streamed.next.isEmpty() : neighbour(+1).has_value(); }
+    bool hasPrevious() const { return isStreaming() ? !m_streamed.previous.isEmpty() : neighbour(-1).has_value(); }
+
+    /// This streamed episode is about to play, between these. They are empty
+    /// if there are none.
+    void setStreamed(const QUrl &source, const QString &previous, const QString &next);
+    /// The streamed episode was seen to the end. Without this, its end is taken
+    /// for a lost connection and nothing follows.
+    void setStreamedSeen() { m_streamed.seen = true; }
 
     /// The player shows this now; videos of the library get their neighbours.
     void setCurrent(const QUrl &source);
@@ -108,11 +119,23 @@ signals:
     void openRequested(const QUrl &file, qint64 startMs, const QString &title);
     /// A video continues at this position instead of the beginning.
     void resumed(qint64 positionMs);
+    /// Another episode of the streamed series: 1 for the next, -1 for the
+    /// previous, 0 for the same again.
+    void streamedRequested(int step);
     void repeatChanged();
+    void autoNextChanged();
     void upNextChanged();
     void currentChanged();
 
 private:
+    struct Streamed {
+        QUrl source;
+        QString previous;
+        QString next;
+        bool seen = false;
+    };
+
+    bool isStreaming() const { return !m_streamed.source.isEmpty() && m_currentSource == m_streamed.source; }
     void show();
     void applyFilter();
     bool matches(const VideoItem &video, const QStringList &words) const;
@@ -137,7 +160,10 @@ private:
     int m_openRequest = 0;
     Repeat m_repeat = RepeatOff;
     QString m_currentPath; ///< Of the playing video, if it is in the library.
-    std::optional<VideoItem> m_upNext;
+    QUrl m_currentSource;
+    Streamed m_streamed;
+    bool m_autoNext = true;
+    std::optional<VideoItem> m_upNext; ///< Only with a title if it is streamed.
     int m_countdown = 0;
     QTimer m_tick;
 };

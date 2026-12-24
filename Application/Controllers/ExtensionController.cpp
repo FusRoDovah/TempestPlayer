@@ -15,6 +15,8 @@
 #include <QVersionNumber>
 
 #include <algorithm>
+#include <cstdlib>
+#include <utility>
 
 namespace tempest {
 namespace {
@@ -795,51 +797,67 @@ void ExtensionController::openEpisode(int row)
     emit streamsChanged();
     const int request = m_streamsRequest;
     const Episode chosen = m_episodes.at(row);
-    const QString series = m_item->value(QStringLiteral("title")).toString();
-    const QString title = m_episodes.size() == 1 || chosen.title.contains(series, Qt::CaseInsensitive)
-        ? (m_episodes.size() == 1 ? series : chosen.title)
-        : QStringLiteral("%1 - %2").arg(series, chosen.title);
+    const QString title = streamTitle(m_item->value(QStringLiteral("title")).toString(), m_episodes, row);
     hostOf(m_source.id).call(m_source.id, QStringLiteral("getVideoList"), {chosen.link}, [this, request, title](const QJsonValue &result, const QString &error) {
         if (request != m_streamsRequest)
             return;
         m_streamsLoading = false;
         m_streamsError = error;
         bool hasOther = false;
-        const auto readTracks = [this](const QJsonValue &list) {
-            QList<StreamRequest::Track> tracks;
-            for (const QJsonValue &entry : list.toArray()) {
-                const QString file = textOf(entry[u"file"]);
-                if (const QUrl source = webAddress(file); source.isValid())
-                    tracks.append({.source = source, .label = textOf(entry[u"label"])});
-                else if (isSubtitleText(file))
-                    tracks.append({.source = {}, .label = textOf(entry[u"label"]), .text = withCueBreaks(file)});
-            }
-            return tracks;
-        };
-        for (const QJsonValue &entry : result.toArray()) {
-            const QUrl source = webAddress(textOf(entry[u"url"]));
-            if (!source.isValid()) {
-                hasOther = true; // Such as a torrent.
-                continue;
-            }
-            Stream stream{{.source = source,
-                           .title = title,
-                           .headers = {},
-                           .subtitles = readTracks(entry[u"subtitles"]),
-                           .audio = readTracks(entry[u"audios"])},
-                          textOf(entry[u"quality"])};
-            const QJsonObject headers = entry[u"headers"].toObject();
-            for (auto header = headers.begin(); header != headers.end(); ++header)
-                stream.request.headers.insert(header.key(), textOf(header.value()));
-            const auto isSame = [&](const Stream &other) { return other.request == stream.request && other.label == stream.label; };
-            if (!std::ranges::any_of(m_streams, isSame))
-                m_streams.append(stream);
-        }
+        m_streams = readStreams(result, title, hasOther);
         if (m_streamsError.isEmpty() && m_streams.isEmpty())
-            m_streamsError = hasOther ? tr("This is only offered as a torrent, which TempestPlayer cannot play.")
-                                      : tr("The extension found no streams.");
+            m_streamsError = noStreamsText(hasOther);
         emit streamsChanged();
     });
+}
+
+QString ExtensionController::streamTitle(const QString &series, const QList<Episode> &episodes, int episode)
+{
+    if (episodes.size() == 1)
+        return series;
+    const QString &title = episodes.at(episode).title;
+    return title.contains(series, Qt::CaseInsensitive) ? title : QStringLiteral("%1 - %2").arg(series, title);
+}
+
+QString ExtensionController::noStreamsText(bool hasOther)
+{
+    return hasOther ? tr("This is only offered as a torrent, which TempestPlayer cannot play.") : tr("The extension found no streams.");
+}
+
+QList<ExtensionController::Stream> ExtensionController::readStreams(const QJsonValue &list, const QString &title, bool &hasOther) const
+{
+    const auto readTracks = [this](const QJsonValue &entries) {
+        QList<StreamRequest::Track> tracks;
+        for (const QJsonValue &entry : entries.toArray()) {
+            const QString file = textOf(entry[u"file"]);
+            if (const QUrl source = webAddress(file); source.isValid())
+                tracks.append({.source = source, .label = textOf(entry[u"label"])});
+            else if (isSubtitleText(file))
+                tracks.append({.source = {}, .label = textOf(entry[u"label"]), .text = withCueBreaks(file)});
+        }
+        return tracks;
+    };
+    QList<Stream> streams;
+    for (const QJsonValue &entry : list.toArray()) {
+        const QUrl source = webAddress(textOf(entry[u"url"]));
+        if (!source.isValid()) {
+            hasOther = true; // Such as a torrent.
+            continue;
+        }
+        Stream stream{{.source = source,
+                       .title = title,
+                       .headers = {},
+                       .subtitles = readTracks(entry[u"subtitles"]),
+                       .audio = readTracks(entry[u"audios"])},
+                      textOf(entry[u"quality"])};
+        const QJsonObject headers = entry[u"headers"].toObject();
+        for (auto header = headers.begin(); header != headers.end(); ++header)
+            stream.request.headers.insert(header.key(), textOf(header.value()));
+        const auto isSame = [&](const Stream &other) { return other.request == stream.request && other.label == stream.label; };
+        if (!std::ranges::any_of(streams, isSame))
+            streams.append(stream);
+    }
+    return streams;
 }
 
 QString ExtensionController::withCueBreaks(QString text)
@@ -880,46 +898,155 @@ QVariantList ExtensionController::streams() const
 
 void ExtensionController::play(int stream)
 {
-    m_subtitleLabels.clear();
     if (stream < 0 || stream >= m_streams.size())
         return;
-    StreamRequest request = m_streams.at(stream).request;
-    EpisodeLabel label = readEpisodeLabel(m_episodes.at(m_episode).title);
-    if (m_episodes.size() == 1 && label.number == 0)
+    start({.source = m_source,
+           .link = m_itemLink,
+           .title = m_item->value(QStringLiteral("title")).toString(),
+           .cover = m_item->value(QStringLiteral("cover")).toString(),
+           .episodes = m_episodes,
+           .episode = m_episode,
+           .stream = m_streams.at(stream)});
+}
+
+void ExtensionController::start(const Playing &playing)
+{
+    ++m_neighbourRequest;
+    m_playing = playing;
+    const Episode &episode = m_playing.episodes.at(m_playing.episode);
+    StreamRequest request = m_playing.stream.request;
+    EpisodeLabel label = readEpisodeLabel(episode.title);
+    if (m_playing.episodes.size() == 1 && label.number == 0)
         label.number = 1; // A film, or the first of a new series.
-    request.episode = {.series = m_item->value(QStringLiteral("title")).toString(), .season = label.season, .number = label.number};
-    for (const Episode &episode : std::as_const(m_episodes)) {
-        if (const EpisodeLabel other = readEpisodeLabel(episode.title); other.season == label.season)
+    request.episode = {.series = m_playing.title, .season = label.season, .number = label.number};
+    for (const Episode &each : std::as_const(m_playing.episodes)) {
+        if (const EpisodeLabel other = readEpisodeLabel(each.title); other.season == label.season)
             request.episode.last = std::max(request.episode.last, other.number);
     }
     request.subtitle = preferredSubtitle(request.subtitles);
 
-    // For "Continue watching".
-    const Episode &episode = m_episodes.at(m_episode);
-    m_playingSource = m_source.id;
-    m_playingLink = m_itemLink;
-    m_playingEpisode = episode.link;
-    if (!m_continueWatchingOn) {
-        m_playingEpisode.clear();
-        return;
+    m_playingEpisode.clear();
+    if (m_continueWatchingOn) {
+        m_playingEpisode = episode.link;
+        m_watching.removeIf([&](const Saved &entry) { return entry.source == m_playing.source.id && entry.link == m_playing.link; });
+        m_watching.prepend({.source = m_playing.source.id,
+                            .sourceName = m_playing.source.name,
+                            .link = m_playing.link,
+                            .title = m_playing.title,
+                            .cover = m_playing.cover,
+                            .episode = m_playing.episodes.size() == 1 ? QString() : episode.title, // Nothing for a film.
+                            .episodeLink = episode.link,
+                            .watched = false,
+                            .at = QDateTime::currentMSecsSinceEpoch()});
+        m_watching.resize(std::min(m_watching.size(), kMostWatching));
+        saveSaved();
     }
-    m_watching.removeIf([&](const Saved &entry) { return entry.source == m_source.id && entry.link == m_itemLink; });
-    m_watching.prepend({.source = m_source.id,
-                        .sourceName = m_source.name,
-                        .link = m_itemLink,
-                        .title = m_item->value(QStringLiteral("title")).toString(),
-                        .cover = m_item->value(QStringLiteral("cover")).toString(),
-                        .episode = m_episodes.size() == 1 ? QString() : episode.title, // Nothing for a film.
-                        .episodeLink = episode.link,
-                        .watched = false,
-                        .at = QDateTime::currentMSecsSinceEpoch()});
-    m_watching.resize(std::min(m_watching.size(), kMostWatching));
-    saveSaved();
 
     m_subtitleLabels.clear();
     for (const StreamRequest::Track &track : std::as_const(request.subtitles))
         m_subtitleLabels.append(track.label);
     emit playRequested(request);
+}
+
+int ExtensionController::neighbourOf(const QList<Episode> &episodes, int at, int step)
+{
+    if (at < 0 || at >= episodes.size())
+        return -1;
+    const EpisodeLabel seen = readEpisodeLabel(episodes.at(at).title);
+    if (seen.number > 0) {
+        // The nearest number, also across seasons. A list can have the same
+        // number more than once, such as dubbed; the closest entry fits best.
+        const auto place = [](const EpisodeLabel &label) { return std::pair(label.season, label.number); };
+        int best = -1;
+        for (int i = 0; i < episodes.size(); ++i) {
+            const EpisodeLabel other = readEpisodeLabel(episodes.at(i).title);
+            if (other.number == 0 || (other.season > 0) != (seen.season > 0)
+                || !(step > 0 ? place(other) > place(seen) : place(other) < place(seen)))
+                continue;
+            if (best >= 0) {
+                const auto chosen = place(readEpisodeLabel(episodes.at(best).title));
+                const bool isNearer = step > 0 ? place(other) < chosen : place(other) > chosen;
+                if (!isNearer && (place(other) != chosen || std::abs(i - at) >= std::abs(best - at)))
+                    continue;
+            }
+            best = i;
+        }
+        return best;
+    }
+    // Otherwise the neighbour in the list. Many sites list the newest first.
+    const bool newestFirst = readEpisodeLabel(episodes.first().title).number > readEpisodeLabel(episodes.last().title).number;
+    const int next = at + (newestFirst ? -step : step);
+    return next >= 0 && next < episodes.size() ? next : -1;
+}
+
+int ExtensionController::mostLike(const Stream &last, const QList<Stream> &streams)
+{
+    // Labels name the addon, the quality and often the release.
+    const auto words = [](const Stream &stream) {
+        static const QRegularExpression separators(QStringLiteral("[^\\p{L}\\p{N}]+"), QRegularExpression::UseUnicodePropertiesOption);
+        const QStringList list = stream.label.toLower().split(separators, Qt::SkipEmptyParts);
+        return QSet<QString>(list.cbegin(), list.cend()) << stream.request.source.host();
+    };
+    static const QRegularExpression quality(QStringLiteral("^(?:\\d{3,4}p|[248]k)$"));
+    const auto weigh = [](const QSet<QString> &set) {
+        double sum = 0;
+        for (const QString &word : set)
+            sum += quality.match(word).hasMatch() ? 4 : 1;
+        return sum;
+    };
+    const QSet<QString> wanted = words(last);
+    int best = -1;
+    double bestScore = -1;
+    for (int i = 0; i < streams.size(); ++i) {
+        const QSet<QString> offered = words(streams.at(i));
+        const double score = weigh(wanted & offered) / weigh(wanted | offered);
+        if (score > bestScore) {
+            best = i;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+QString ExtensionController::neighbourTitle(int step) const
+{
+    const int at = neighbourOf(m_playing.episodes, m_playing.episode, step);
+    return at < 0 ? QString() : streamTitle(m_playing.title, m_playing.episodes, at);
+}
+
+void ExtensionController::playNeighbour(int step)
+{
+    const int at = step == 0 ? m_playing.episode : neighbourOf(m_playing.episodes, m_playing.episode, step);
+    if (at < 0)
+        return;
+    const int request = ++m_neighbourRequest;
+    const QString title = streamTitle(m_playing.title, m_playing.episodes, at);
+    const QString id = m_playing.source.id;
+    if (!sourceFor(id)) {
+        emit notice(tr("%1 is not installed any more.").arg(m_playing.source.name));
+        return;
+    }
+    emit notice(tr("Loading %1").arg(title));
+    hostOf(id).call(id, QStringLiteral("getVideoList"), {m_playing.episodes.at(at).link}, [this, request, at, title](const QJsonValue &result, const QString &error) {
+        if (request != m_neighbourRequest)
+            return;
+        bool hasOther = false;
+        const QList<Stream> streams = readStreams(result, title, hasOther);
+        if (streams.isEmpty()) {
+            emit notice(tr("%1 cannot be played: %2").arg(title, error.isEmpty() ? noStreamsText(hasOther) : error));
+            return;
+        }
+        Playing next = m_playing;
+        next.episode = at;
+        next.stream = streams.at(mostLike(m_playing.stream, streams));
+        start(next);
+    });
+}
+
+void ExtensionController::setCurrent(const QUrl &source)
+{
+    if (source != m_playing.stream.request.source)
+        ++m_neighbourRequest;
 }
 
 int ExtensionController::preferredSubtitle(const QList<StreamRequest::Track> &tracks) const
@@ -1096,24 +1223,7 @@ int ExtensionController::resumeAt(const Saved &entry) const
     const int at = int(found - m_episodes.cbegin());
     if (!entry.watched)
         return at;
-    // The next number, also the first of the next season.
-    const EpisodeLabel seen = readEpisodeLabel(m_episodes.at(at).title);
-    if (seen.number > 0) {
-        for (int i = 0; i < m_episodes.size(); ++i) {
-            const EpisodeLabel other = readEpisodeLabel(m_episodes.at(i).title);
-            if (other.season == seen.season && other.number == seen.number + 1)
-                return i;
-        }
-        for (int i = 0; seen.season > 0 && i < m_episodes.size(); ++i) {
-            const EpisodeLabel other = readEpisodeLabel(m_episodes.at(i).title);
-            if (other.season == seen.season + 1 && other.number == 1)
-                return i;
-        }
-    }
-    // Otherwise the neighbour in the list. Many sites list the newest first.
-    const bool newestFirst = readEpisodeLabel(m_episodes.first().title).number > readEpisodeLabel(m_episodes.last().title).number;
-    const int next = at + (newestFirst ? -1 : 1);
-    return next >= 0 && next < m_episodes.size() ? next : -1;
+    return neighbourOf(m_episodes, at, +1);
 }
 
 void ExtensionController::toggleFavorite()
@@ -1152,7 +1262,7 @@ void ExtensionController::episodeWatched(const StreamedEpisode &episode)
 {
     for (qsizetype i = 0; i < m_watching.size(); ++i) {
         Saved &entry = m_watching[i];
-        if (entry.source == m_playingSource && entry.link == m_playingLink && entry.episodeLink == m_playingEpisode
+        if (entry.source == m_playing.source.id && entry.link == m_playing.link && entry.episodeLink == m_playingEpisode
             && entry.title == episode.series) {
             if (entry.episode.isEmpty()) {
                 m_watching.removeAt(i); // A film seen to the end has nothing to go on with.

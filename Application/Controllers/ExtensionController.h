@@ -217,6 +217,15 @@ public:
     /// Looks for the streams of an episode.
     Q_INVOKABLE void openEpisode(int row);
     Q_INVOKABLE void play(int stream);
+    /// The title of the episode after (1) or before (-1) the one played last,
+    /// whatever is open now. Empty if there is none.
+    QString neighbourTitle(int step) const;
+    /// Looks for the streams of that episode, or with 0 of the same one, and
+    /// plays the one most like the last.
+    void playNeighbour(int step);
+    /// The player shows this now. Another episode is no longer wanted if it is
+    /// something else than the one played last.
+    void setCurrent(const QUrl &source);
     /// The user chose subtitles, by their label; empty for none. Shown first
     /// next time, if a stream of an extension has them.
     void rememberSubtitle(const QString &label);
@@ -272,6 +281,16 @@ private:
         StreamRequest request;
         QString label;
     };
+    /// What was played last. The user can look at other titles meanwhile.
+    struct Playing {
+        ExtensionInfo source;
+        QString link;
+        QString title;
+        QString cover;
+        QList<Episode> episodes;
+        int episode = -1;
+        Stream stream;
+    };
     /// A title kept across plugins.
     struct Saved {
         QString source;
@@ -291,6 +310,15 @@ private:
     void clearItem();
     void clearStreams();
     void openLink(const CatalogItem &chosen);
+    static QString streamTitle(const QString &series, const QList<Episode> &episodes, int episode);
+    /// Those that can be played. hasOther says whether there were others.
+    QList<Stream> readStreams(const QJsonValue &list, const QString &title, bool &hasOther) const;
+    static QString noStreamsText(bool hasOther);
+    void start(const Playing &playing);
+    /// The next (1) or previous (-1) episode, or -1.
+    static int neighbourOf(const QList<Episode> &episodes, int at, int step);
+    /// The stream most like this one: the same release group, quality and host.
+    static int mostLike(const Stream &last, const QList<Stream> &streams);
     /// The episode to choose when a series being watched is opened again, or -1.
     int resumeAt(const Saved &entry) const;
     QVariantMap savedRow(const Saved &entry) const;
@@ -343,9 +371,8 @@ private:
     std::optional<Saved> m_resume; ///< For the title being opened.
     QList<Saved> m_watching;
     QList<Saved> m_favorites;
-    QString m_playingSource; ///< Of the stream played last.
-    QString m_playingLink;
-    QString m_playingEpisode;
+    Playing m_playing;
+    QString m_playingEpisode; ///< Its link, until it was seen to the end.
     QList<Episode> m_episodes;
     int m_episode = -1;
     QList<Stream> m_streams;
@@ -362,6 +389,7 @@ private:
     int m_resultsRequest = 0;
     int m_itemRequest = 0;
     int m_streamsRequest = 0;
+    int m_neighbourRequest = 0;
     int m_draftRequest = 0;
     int m_optionsRequest = 0;
 };

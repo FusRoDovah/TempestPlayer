@@ -146,7 +146,10 @@ Item {
             if (!root.player.hasMedia && root.page === "nowplaying")
                 root.page = root.pageBeforeNowPlaying;
         }
-        function onFinished() { root.fullscreenRequested(false); }
+        function onFinished() {
+            if (root.videos.upNext === "") // Otherwise the next one follows.
+                root.fullscreenRequested(false);
+        }
     }
 
     Connections {

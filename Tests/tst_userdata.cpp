@@ -467,6 +467,57 @@ private slots:
         QCOMPARE(player.position(), 0);
     }
 
+    void streamedEpisodesPlayOn()
+    {
+        StoreRunner runner(opener());
+        VideoController videos(runner);
+        QSignalSpy requested(&videos, &VideoController::streamedRequested);
+        const QUrl first(QStringLiteral("https://a.example/1"));
+        videos.setStreamed(first, {}, QStringLiteral("Episode 2"));
+        QVERIFY(!videos.hasNext()); // Not playing yet.
+        videos.setCurrent(first);
+        QVERIFY(videos.hasNext());
+        QVERIFY(!videos.hasPrevious());
+
+        videos.finish(); // The connection was lost.
+        QVERIFY(videos.upNext().isEmpty());
+        videos.setStreamedSeen();
+        videos.finish();
+        QCOMPARE(videos.upNext(), QStringLiteral("Episode 2"));
+        videos.cancelUpNext();
+        QCOMPARE(requested.size(), 0);
+        videos.finish();
+        QTRY_COMPARE_WITH_TIMEOUT(requested.size(), 1, 8000);
+        QCOMPARE(requested.last()[0].toInt(), 1);
+        QVERIFY(videos.upNext().isEmpty());
+
+        // Switched off, only the button goes on.
+        videos.setAutoNext(false);
+        videos.finish();
+        QVERIFY(videos.upNext().isEmpty());
+        videos.playNext();
+        QCOMPARE(requested.size(), 2);
+        videos.playPrevious();
+        QCOMPARE(requested.size(), 2);
+        videos.setRepeat(VideoController::RepeatOne);
+        videos.finish();
+        QCOMPARE(requested.last()[0].toInt(), 0);
+
+        // The last one, and then something else.
+        videos.setRepeat(VideoController::RepeatOff);
+        videos.setAutoNext(true);
+        const QUrl second(QStringLiteral("https://a.example/2"));
+        videos.setStreamed(second, QStringLiteral("Episode 1"), {});
+        videos.setCurrent(second);
+        QVERIFY(videos.hasPrevious());
+        QVERIFY(!videos.hasNext());
+        videos.setStreamedSeen();
+        videos.finish();
+        QVERIFY(videos.upNext().isEmpty());
+        videos.setCurrent(QUrl(QStringLiteral("https://b.example/")));
+        QVERIFY(!videos.hasPrevious());
+    }
+
     void groupsSeriesAndFilms()
     {
         const QStringList files{

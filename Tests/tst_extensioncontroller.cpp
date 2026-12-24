@@ -369,6 +369,80 @@ private slots:
         QVERIFY(again.watching().isEmpty());
     }
 
+    void playsTheNeighbours()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Show', 'link': '/s'}, {'name': 'Other', 'link': '/o'}]}");
+        // Newest first, with a gap, a special and one episode twice.
+        host.answers[QStringLiteral("getDetail")] = json(
+            "{'episodes': [{'name': 'Special 1', 'url': '/s/x'}, {'name': 'S2 E1', 'url': '/s/21'}, {'name': 'S1 E4', 'url': '/s/14'},"
+            "{'name': 'S1 E2 Dub', 'url': '/s/12d'}, {'name': 'S1 E2', 'url': '/s/12'}, {'name': 'S1 E1', 'url': '/s/11'}]}");
+        host.answers[QStringLiteral("getVideoList")] = json(
+            "[{'url': 'https://a.example/1.mkv', 'quality': 'Addon 4k · Show.S01E01.2160p-GRP · 9 GB'},"
+            "{'url': 'https://a.example/2.mkv', 'quality': 'Addon 1080p · Show.S01E01.1080p-GRP · 2 GB'}]");
+        ExtensionController extensions(host, settings);
+        QSignalSpy played(&extensions, &ExtensionController::playRequested);
+        QSignalSpy notices(&extensions, &ExtensionController::notice);
+        const auto last = [&] { return played.last()[0].value<StreamRequest>(); };
+        QCOMPARE(extensions.neighbourTitle(1), QString());
+        extensions.playNeighbour(1); // Nothing was played yet.
+        extensions.openSource(QStringLiteral("1"));
+        host.flush();
+        extensions.openItem(0);
+        host.flush();
+        extensions.openEpisode(5);
+        host.flush();
+        extensions.play(1);
+        QCOMPARE(extensions.neighbourTitle(-1), QString());
+        QCOMPARE(extensions.neighbourTitle(1), QStringLiteral("Show - S1 E2"));
+
+        // The same kind of stream, also while something else is open.
+        extensions.closeItem();
+        host.answers[QStringLiteral("getVideoList")] = json(
+            "[{'url': 'magnet:?xt=1', 'quality': 'Torrent'},"
+            "{'url': 'https://a.example/3.mkv', 'quality': 'Addon 4k · Show.S01E02.2160p-GRP · 8 GB'},"
+            "{'url': 'https://a.example/4.mkv', 'quality': 'Addon 1080p · Show.S01E02.1080p-GRP · 3 GB'}]");
+        extensions.playNeighbour(1);
+        QCOMPARE(host.lastArguments, QJsonArray{QStringLiteral("/s/12")});
+        host.flush();
+        QCOMPARE(played.size(), 2);
+        QCOMPARE(last().source, QUrl(QStringLiteral("https://a.example/4.mkv")));
+        QCOMPARE(last().title, QStringLiteral("Show - S1 E2"));
+        QCOMPARE(last().episode, (StreamedEpisode{QStringLiteral("Show"), 1, 2, 4}));
+        QCOMPARE(row(extensions.watching(), 0)[QStringLiteral("episode")].toString(), QStringLiteral("S1 E2"));
+
+        // Over the gap, into the next season, and no special after the end.
+        extensions.playNeighbour(1);
+        host.flush();
+        QCOMPARE(last().title, QStringLiteral("Show - S1 E4"));
+        extensions.playNeighbour(1);
+        host.flush();
+        QCOMPARE(last().title, QStringLiteral("Show - S2 E1"));
+        QCOMPARE(extensions.neighbourTitle(1), QString());
+        extensions.playNeighbour(-1);
+        host.flush();
+        QCOMPARE(last().title, QStringLiteral("Show - S1 E4"));
+        extensions.playNeighbour(0);
+        host.flush();
+        QCOMPARE(last().title, QStringLiteral("Show - S1 E4"));
+        QCOMPARE(played.size(), 6);
+
+        // Something else was opened before the answer came.
+        extensions.playNeighbour(1);
+        extensions.setCurrent(last().source); // Still the same.
+        extensions.setCurrent(QUrl(QStringLiteral("file:///C:/other.mkv")));
+        host.flush();
+        QCOMPARE(played.size(), 6);
+
+        host.answers[QStringLiteral("getVideoList")] = json("[]");
+        extensions.playNeighbour(1);
+        host.flush();
+        QCOMPARE(played.size(), 6);
+        QVERIFY(notices.last()[0].toString().contains(u"S2 E1"));
+    }
+
     void filmLeavesWhenSeen()
     {
         JsonSettingsStore settings{QString()};
@@ -425,7 +499,9 @@ private slots:
             extensions.toggleFavorite();
             extensions.openEpisode(1);
             host.flush();
+            QSignalSpy played(&extensions, &ExtensionController::playRequested);
             extensions.play(0);
+            QCOMPARE(played.size(), 1); // It plays all the same.
             extensions.episodeWatched({QStringLiteral("Other"), 0, 2, 2});
         }
         // Remembered, and what was kept before is still there.
