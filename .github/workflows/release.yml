@@ -1,0 +1,107 @@
+# Builds and tests TempestPlayer on GitHub. Pushing a tag like v1.2.0 also publishes it as a release,
+# with the first section of CHANGELOG.md as its notes. The tag has to match the version in CMakeLists.txt.
+#
+# Started by hand on main, it only builds. The libraries it saves then are also used by the next release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022  # has Visual Studio 2022, which CMakePresets.json asks for
+    timeout-minutes: 120
+    permissions:
+      contents: write  # to create the release
+    env:
+      QT_ROOT_DIR: C:\Qt\6.12.1\msvc2022_64
+      VCPKG_ROOT: C:\vcpkg-tempest
+      VCPKG_DEFAULT_BINARY_CACHE: C:\vcpkg-cache
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check the version
+        id: version
+        run: |
+          $version = (Select-String CMakeLists.txt -Pattern 'project\(TempestPlayer VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $manifest = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).version
+          if ($manifest -ne $version) { throw "vcpkg.json has version $manifest, but CMakeLists.txt has $version" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version in CMakeLists.txt" }
+            $section = (Select-String CHANGELOG.md -Pattern '^## (.+)$')[0].Matches[0].Groups[1].Value.Trim()
+            if ($section -ne $version) { throw "The first section of CHANGELOG.md is '$section', not $version" }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "zip=dist/TempestPlayer-$version-windows-x64.zip" >> $env:GITHUB_OUTPUT
+
+      - name: Install Qt
+        run: ./tools/install-qt.ps1 -Out $env:QT_ROOT_DIR
+
+      - uses: actions/cache@v5
+        with:
+          path: C:\vcpkg-cache
+          key: vcpkg-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-
+
+      - name: Install vcpkg
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/microsoft/vcpkg $env:VCPKG_ROOT
+          git -C $env:VCPKG_ROOT checkout --quiet $baseline
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+
+      - name: Build
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake --preset windows
+          cmake --build --preset release --parallel
+
+      - name: Test
+        run: |
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH"
+          ctest --preset release
+          exit $LASTEXITCODE
+
+      - name: Pack
+        run: |
+          ./tools/package.ps1 -Zip
+          # TempestHome installs this ZIP and expects everything in one folder, with forward slashes.
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path '${{ steps.version.outputs.zip }}'))
+          $wrong = $zip.Entries.FullName | Where-Object { $_ -notlike 'TempestPlayer/*' -or $_.Contains('\') }
+          $zip.Dispose()
+          if ($wrong) { throw "Unexpected paths in the ZIP: $($wrong | Select-Object -First 5)" }
+
+      - name: Keep the result of a check
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: TempestPlayer
+          path: ${{ steps.version.outputs.zip }}
+          retention-days: 7
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP: ${{ steps.version.outputs.zip }}
+        run: |
+          {
+            awk '/^## /{n++; next} n==1' CHANGELOG.md
+            printf '\n### Install\n\nDownload `%s`, unpack it and start `TempestPlayer.exe`. Keep the whole folder together. Windows may warn that the program is from an unknown publisher, because it is not signed.\n\n' "$(basename "$ZIP")"
+            printf 'SHA-256 of the ZIP: `%s`\n' "$(sha256sum < "$ZIP" | cut -d' ' -f1)"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --repo "$GITHUB_REPOSITORY" --title "TempestPlayer $VERSION" --notes-file notes.md

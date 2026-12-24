@@ -27,6 +27,12 @@
       "configurePreset": "windows",
       "configuration": "Debug",
       "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "release",
+      "configurePreset": "windows",
+      "configuration": "RelWithDebInfo",
+      "output": { "outputOnFailure": true }
     }
   ]
 }

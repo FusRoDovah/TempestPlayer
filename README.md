@@ -14,7 +14,7 @@ You need:
 
 - Visual Studio 2022 or its Build Tools, with the C++ workload and CMake
 - [vcpkg](https://github.com/microsoft/vcpkg)
-- Qt 6.12 or newer for MSVC 2022 x64, with the Qt WebView and Qt Image Formats modules
+- Qt 6.12 or newer for MSVC 2022 x64, with the Qt WebView and Qt Image Formats modules; `tools\install-qt.ps1` downloads just what is needed
 
 Set two environment variables:
 
@@ -34,6 +34,10 @@ To run from the build folder, add `%QT_ROOT_DIR%\bin` to `PATH`. Use `--data-fol
 ## Packaging
 
 `tools\package.ps1` puts a `RelWithDebInfo` build and everything it needs into `dist\TempestPlayer`. With `-Zip` it also writes the ZIP for a release.
+
+## Releasing
+
+Raise the version in `CMakeLists.txt` and `vcpkg.json`, describe it in a new first section of `CHANGELOG.md`, and push a tag like `v1.2.0`. GitHub then builds TempestPlayer, runs the tests and publishes the release, see `.github/workflows/release.yml`. To only try the build, start *Release* by hand on the *Actions* page.
 
 ## Films and series
 
