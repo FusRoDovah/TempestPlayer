@@ -47,7 +47,9 @@ jobs:
       - name: Install Qt
         run: ./tools/install-qt.ps1 -Out $env:QT_ROOT_DIR
 
-      - uses: actions/cache@v5
+      - name: Get the saved libraries
+        id: libraries
+        uses: actions/cache/restore@v5
         with:
           path: C:\vcpkg-cache
           key: vcpkg-${{ hashFiles('vcpkg.json') }}
@@ -61,16 +63,29 @@ jobs:
           git -C $env:VCPKG_ROOT checkout --quiet $baseline
           & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
           New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # libmpv needs vulkan-1.dll, which comes with graphics drivers. This machine has none. Only for the tests.
+          & "$env:VCPKG_ROOT\vcpkg.exe" install --classic vulkan-loader:x64-windows
+
+      - name: Configure
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake --preset windows
+
+      - name: Save the libraries
+        if: steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: C:\vcpkg-cache
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
 
       - name: Build
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          cmake --preset windows
           cmake --build --preset release --parallel
 
       - name: Test
         run: |
-          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH"
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH;$env:VCPKG_ROOT\installed\x64-windows\bin"
           ctest --preset release
           exit $LASTEXITCODE
 
