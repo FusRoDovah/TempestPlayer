@@ -88,6 +88,14 @@ class ExtensionController : public QObject {
     Q_PROPERTY(QVariant item READ item NOTIFY itemChanged)
     /// A list of {title, details}.
     Q_PROPERTY(QVariantList episodes READ episodes NOTIFY itemChanged)
+    /// The seasons to choose from as {text, value}; empty if there is only one.
+    Q_PROPERTY(QVariantList seasons READ seasons NOTIFY shownChanged)
+    /// The one shown; 0 for specials and episodes without a season.
+    Q_PROPERTY(int season READ season WRITE setSeason NOTIFY shownChanged)
+    /// Those of the season in the order chosen, with their "row" in "episodes",
+    /// which always has all of them, the oldest first.
+    Q_PROPERTY(QVariantList shownEpisodes READ shownEpisodes NOTIFY shownChanged)
+    Q_PROPERTY(bool newestFirst READ isNewestFirst WRITE setNewestFirst NOTIFY shownChanged)
 
     Q_PROPERTY(int episode READ episode NOTIFY streamsChanged)
     Q_PROPERTY(bool streamsLoading READ areStreamsLoading NOTIFY streamsChanged)
@@ -176,6 +184,12 @@ public:
     QString resultsError() const { return m_resultsError; }
     QVariant item() const { return m_item ? QVariant(*m_item) : QVariant(); }
     QVariantList episodes() const;
+    QVariantList seasons() const;
+    int season() const { return m_season; }
+    void setSeason(int season);
+    QVariantList shownEpisodes() const;
+    bool isNewestFirst() const;
+    void setNewestFirst(bool on);
     int episode() const { return m_episode; }
     bool areStreamsLoading() const { return m_streamsLoading; }
     QString streamsError() const { return m_streamsError; }
@@ -260,6 +274,7 @@ signals:
     void sourceChanged();
     void resultsChanged();
     void itemChanged();
+    void shownChanged();
     void streamsChanged();
     void optionsChanged();
     void savedChanged();
@@ -276,6 +291,8 @@ private:
         QString title;
         QString details;
         QString link;
+        qint64 date = 0; ///< In milliseconds; 0 if not known.
+        int season = 0;  ///< 0 if not stated.
     };
     struct Stream {
         StreamRequest request;
@@ -308,6 +325,8 @@ private:
     void fetch(const QString &address);
     void loadPage();
     void clearItem();
+    /// Where the user is, else the first season.
+    int seasonToShow() const;
     void clearStreams();
     void openLink(const CatalogItem &chosen);
     static QString streamTitle(const QString &series, const QList<Episode> &episodes, int episode);
@@ -315,6 +334,8 @@ private:
     QList<Stream> readStreams(const QJsonValue &list, const QString &title, bool &hasOther) const;
     static QString noStreamsText(bool hasOther);
     void start(const Playing &playing);
+    /// Websites list either end first.
+    static bool isListedNewestFirst(const QList<Episode> &episodes);
     /// The next (1) or previous (-1) episode, or -1.
     static int neighbourOf(const QList<Episode> &episodes, int at, int step);
     /// The stream most like this one: the same release group, quality and host.
@@ -375,6 +396,7 @@ private:
     QString m_playingEpisode; ///< Its link, until it was seen to the end.
     QList<Episode> m_episodes;
     int m_episode = -1;
+    int m_season = 0;
     QList<Stream> m_streams;
     bool m_streamsLoading = false;
     QString m_streamsError;

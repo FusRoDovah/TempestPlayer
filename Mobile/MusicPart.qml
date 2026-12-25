@@ -85,16 +85,10 @@ Item {
             spacing: 8
             model: [{ text: qsTr("Songs"), value: "songs" }, { text: qsTr("Albums"), value: "albums" }, { text: qsTr("Artists"), value: "artists" },
                     { text: qsTr("Playlists"), value: "playlists" }, { text: qsTr("Genres"), value: "genres" }]
-            delegate: AbstractButton {
-                id: chip
+            delegate: Chip {
                 required property var modelData
-                readonly property bool chosen: root.part === modelData.value
-                height: 40
-                width: chipText.implicitWidth + 28
-                Accessible.name: modelData.text
-                Accessible.checked: chosen
-                background: Rectangle { radius: 20; color: chip.chosen ? Style.accent : Style.surface }
-                contentItem: Item { AppText { id: chipText; anchors.centerIn: parent; text: chip.modelData.text; color: chip.chosen ? Style.textOnAccent : Style.text } }
+                text: modelData.text
+                chosen: root.part === modelData.value
                 onClicked: root.showPart(modelData.value)
             }
         }

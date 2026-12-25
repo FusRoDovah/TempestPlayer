@@ -262,10 +262,31 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: Theme.sm
-                Text {
-                    text: episodeList.count === 1 ? qsTr("1 episode") : qsTr("%1 episodes").arg(episodeList.count)
-                    font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
-                    color: Theme.text
+                RowLayout {
+                    Layout.rightMargin: Theme.md
+                    Text {
+                        Layout.fillWidth: true
+                        text: episodeList.count === 1 ? qsTr("1 episode") : qsTr("%1 episodes").arg(episodeList.count)
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    OptionBox {
+                        objectName: "seasonBox"
+                        visible: options.length > 0
+                        width: 150
+                        height: 32
+                        options: root.extensions.seasons
+                        current: root.extensions.season
+                        Accessible.name: qsTr("Season")
+                        onSelected: value => root.extensions.season = value
+                    }
+                    ActionButton {
+                        objectName: "episodeOrder"
+                        visible: episodeList.count > 1
+                        text: root.extensions.newestFirst ? qsTr("Newest First") : qsTr("Oldest First")
+                        icon.name: "swap_vert"
+                        onClicked: root.extensions.newestFirst = !root.extensions.newestFirst
+                    }
                 }
                 ListView {
                     id: episodeList
@@ -275,15 +296,14 @@ Item {
                     spacing: Theme.xs
                     boundsBehavior: Flickable.StopAtBounds
                     T.ScrollBar.vertical: Scroller {}
-                    model: root.extensions.episodes
+                    model: root.extensions.shownEpisodes
                     delegate: ListEntry {
-                        required property int index
                         required property var modelData
                         width: episodeList.width - Theme.md
                         text: modelData.title
                         details: modelData.details
-                        current: root.extensions.episode === index
-                        onClicked: root.extensions.openEpisode(index)
+                        current: root.extensions.episode === modelData.row
+                        onClicked: root.extensions.openEpisode(modelData.row)
                     }
                 }
             }

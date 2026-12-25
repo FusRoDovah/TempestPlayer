@@ -16,12 +16,14 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <set>
 #include <utility>
 
 namespace tempest {
 namespace {
 
 const QString kRepositoriesKey = QStringLiteral("extensions.repositories");
+const QString kNewestFirstKey = QStringLiteral("extensions.newestFirst");
 const QString kSubtitleKey = QStringLiteral("extensions.subtitles"); ///< The label chosen last, or "off".
 const QString kWatchingKey = QStringLiteral("extensions.watching");
 const QString kFavoritesKey = QStringLiteral("extensions.favorites");
@@ -704,7 +706,9 @@ void ExtensionController::clearItem()
     m_item.reset();
     m_itemLink.clear();
     m_episodes.clear();
+    m_season = 0;
     emit itemChanged();
+    emit shownChanged();
     emit savedChanged();
     clearStreams();
 }
@@ -757,8 +761,13 @@ void ExtensionController::openLink(const CatalogItem &chosen)
                 continue;
             QStringList details{dateText(entry[u"dateUpload"]), textOf(entry[u"duration"]), textOf(entry[u"scanlator"])};
             details.removeAll(QString());
-            m_episodes.append({either(textOf(entry[u"name"]), tr("Episode %1").arg(m_episodes.size() + 1)), details.join(QStringLiteral(" · ")), link});
+            const QString title = either(textOf(entry[u"name"]), tr("Episode %1").arg(m_episodes.size() + 1));
+            m_episodes.append({title, details.join(QStringLiteral(" · ")), link, textOf(entry[u"dateUpload"]).toLongLong(), readEpisodeLabel(title).season});
         }
+        if (isListedNewestFirst(m_episodes))
+            std::ranges::reverse(m_episodes);
+        m_season = seasonToShow();
+        emit shownChanged();
         emit itemChanged();
         if (const int at = resume ? resumeAt(*resume) : -1; at >= 0)
             openEpisode(at);
@@ -767,6 +776,95 @@ void ExtensionController::openLink(const CatalogItem &chosen)
         else if (resume && resume->watched && error.isEmpty())
             emit notice(tr("There is no episode after %1 yet.").arg(resume->episode));
     });
+}
+
+bool ExtensionController::isListedNewestFirst(const QList<Episode> &episodes)
+{
+    // Most steps decide: lists also have specials, dubs and seasons in between.
+    int byNumber = 0;
+    int byDate = 0;
+    for (qsizetype i = 1; i < episodes.size(); ++i) {
+        const EpisodeLabel one = readEpisodeLabel(episodes.at(i - 1).title);
+        const EpisodeLabel two = readEpisodeLabel(episodes.at(i).title);
+        if (one.number > 0 && two.number > 0 && (one.season > 0) == (two.season > 0)) {
+            const auto step = std::pair(two.season, two.number) <=> std::pair(one.season, one.number);
+            byNumber += step > 0 ? 1 : step < 0 ? -1 : 0;
+        }
+        if (const qint64 first = episodes.at(i - 1).date, second = episodes.at(i).date; first > 0 && second > 0)
+            byDate += second > first ? 1 : second < first ? -1 : 0;
+    }
+    return byNumber != 0 ? byNumber < 0 : byDate < 0;
+}
+
+bool ExtensionController::isNewestFirst() const
+{
+    return m_settings.value(kNewestFirstKey, false).toBool();
+}
+
+void ExtensionController::setNewestFirst(bool on)
+{
+    if (on == isNewestFirst())
+        return;
+    m_settings.setValue(kNewestFirstKey, on);
+    emit shownChanged();
+}
+
+QVariantList ExtensionController::seasons() const
+{
+    std::set<int> numbers;
+    bool hasOther = false; // Than specials.
+    for (const Episode &episode : m_episodes) {
+        numbers.insert(episode.season);
+        hasOther |= episode.season == 0 && readEpisodeLabel(episode.title).number > 0;
+    }
+    if (numbers.size() < 2)
+        return {};
+    const auto option = [](const QString &text, int value) {
+        return QVariantMap{{QStringLiteral("text"), text}, {QStringLiteral("value"), value}};
+    };
+    QVariantList result;
+    for (const int number : numbers) {
+        if (number > 0)
+            result.append(option(tr("Season %1").arg(number), number));
+    }
+    if (numbers.contains(0))
+        result.append(option(hasOther ? tr("Other") : tr("Specials"), 0));
+    return result;
+}
+
+void ExtensionController::setSeason(int season)
+{
+    if (season == m_season || std::ranges::find(m_episodes, season, &Episode::season) == m_episodes.cend())
+        return;
+    m_season = season;
+    emit shownChanged();
+}
+
+int ExtensionController::seasonToShow() const
+{
+    const auto watching = std::ranges::find_if(m_watching, [this](const Saved &entry) { return entry.source == m_source.id && entry.link == m_itemLink; });
+    if (watching != m_watching.cend()) {
+        if (const auto at = std::ranges::find(m_episodes, watching->episodeLink, &Episode::link); at != m_episodes.cend())
+            return at->season;
+    }
+    int first = 0;
+    for (const Episode &episode : m_episodes) {
+        if (episode.season > 0 && (first == 0 || episode.season < first))
+            first = episode.season;
+    }
+    return first;
+}
+
+QVariantList ExtensionController::shownEpisodes() const
+{
+    QVariantList result;
+    for (qsizetype row = 0; row < m_episodes.size(); ++row) {
+        if (const Episode &episode = m_episodes.at(row); episode.season == m_season)
+            result.append(QVariantMap{{QStringLiteral("title"), episode.title}, {QStringLiteral("details"), episode.details}, {QStringLiteral("row"), row}});
+    }
+    if (isNewestFirst())
+        std::ranges::reverse(result);
+    return result;
 }
 
 QVariantList ExtensionController::episodes() const
@@ -797,6 +895,7 @@ void ExtensionController::openEpisode(int row)
     emit streamsChanged();
     const int request = m_streamsRequest;
     const Episode chosen = m_episodes.at(row);
+    setSeason(chosen.season);
     const QString title = streamTitle(m_item->value(QStringLiteral("title")).toString(), m_episodes, row);
     hostOf(m_source.id).call(m_source.id, QStringLiteral("getVideoList"), {chosen.link}, [this, request, title](const QJsonValue &result, const QString &error) {
         if (request != m_streamsRequest)
@@ -973,9 +1072,8 @@ int ExtensionController::neighbourOf(const QList<Episode> &episodes, int at, int
         }
         return best;
     }
-    // Otherwise the neighbour in the list. Many sites list the newest first.
-    const bool newestFirst = readEpisodeLabel(episodes.first().title).number > readEpisodeLabel(episodes.last().title).number;
-    const int next = at + (newestFirst ? -step : step);
+    // Otherwise the neighbour in the list, which has the oldest first.
+    const int next = at + step;
     return next >= 0 && next < episodes.size() ? next : -1;
 }
 

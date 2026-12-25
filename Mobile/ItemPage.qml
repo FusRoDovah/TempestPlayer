@@ -52,15 +52,14 @@ Rectangle {
             Layout.fillHeight: true
             clip: true
             spacing: 8
-            model: root.isSeries ? root.extensions.episodes : []
+            model: root.isSeries ? root.extensions.shownEpisodes : []
             delegate: ListRow {
-                required property int index
                 required property var modelData
                 width: list.width
                 title: modelData.title
                 details: modelData.details
-                chosen: root.extensions.episode === index
-                onClicked: { root.extensions.openEpisode(index); streamSheet.open(); }
+                chosen: root.extensions.episode === modelData.row
+                onClicked: { root.extensions.openEpisode(modelData.row); streamSheet.open(); }
             }
             // The header grows when the description and cover arrive.
             property bool touched: false
@@ -111,7 +110,31 @@ Rectangle {
                     elide: Text.ElideRight
                     TapHandler { onTapped: root.showAll = !root.showAll }
                 }
-                AppText { visible: root.isSeries; text: qsTr("Episodes"); font { family: Style.headline; pixelSize: 19 } }
+                RowLayout {
+                    visible: root.isSeries
+                    width: parent.width
+                    AppText { Layout.fillWidth: true; text: qsTr("Episodes"); font { family: Style.headline; pixelSize: 19 } }
+                    BigButton {
+                        symbol: "swap_vert"
+                        text: root.extensions.newestFirst ? qsTr("Newest first") : qsTr("Oldest first")
+                        onClicked: root.extensions.newestFirst = !root.extensions.newestFirst
+                    }
+                }
+                ListView {
+                    visible: count > 0
+                    width: parent.width
+                    height: 40
+                    orientation: ListView.Horizontal
+                    spacing: 8
+                    model: root.extensions.seasons
+                    currentIndex: root.extensions.seasons.findIndex(season => season.value === root.extensions.season)
+                    delegate: Chip {
+                        required property var modelData
+                        text: modelData.text
+                        chosen: root.extensions.season === modelData.value
+                        onClicked: root.extensions.season = modelData.value
+                    }
+                }
                 AppText { visible: root.extensions.episodes.length === 1; text: qsTr("Streams"); font { family: Style.headline; pixelSize: 19 } }
                 StreamList { visible: root.extensions.episodes.length === 1 }
                 AppText { visible: root.extensions.episodes.length === 0 && root.item?.loading === false && !root.item?.error; muted: true; text: qsTr("No episodes found.") }

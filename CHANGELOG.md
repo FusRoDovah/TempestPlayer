@@ -2,6 +2,17 @@
 
 Older versions are described on the [Releases](https://github.com/FusRoDovah/TempestPlayer/releases) page.
 
+## 0.13.0
+
+For Windows and Android, wherever you browse shows and anime online:
+
+- **Seasons:** a show with more than one season lets you choose the season, with specials last. It opens at the season you are watching. Websites that list each season as a title of its own show no choice.
+- **Episode 1 comes first:** many websites list the newest episode at the top, and the app copied that. A button beside the list switches to the newest first, and your choice is kept.
+
+### Install on Android
+
+Download `TempestPlayer-0.13.0-android.apk` on your phone and open it. It needs Android 9 or newer and a 64-bit ARM phone. It updates earlier versions and keeps your data.
+
 ## 0.12.0
 
 ### Android: your music and videos

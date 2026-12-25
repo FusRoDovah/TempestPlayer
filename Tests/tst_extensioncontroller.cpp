@@ -312,7 +312,9 @@ private slots:
             QCOMPARE(row(extensions.favorites(), 0)[QStringLiteral("cover")].toString(), QStringLiteral("https://a.example/s.jpg"));
 
             // Playing an episode keeps the series; seeing it to the end marks it.
-            extensions.openEpisode(2);
+            // The list starts with the first one.
+            QCOMPARE(row(extensions.episodes(), 0)[QStringLiteral("title")].toString(), QStringLiteral("Episode 1"));
+            extensions.openEpisode(0);
             host.flush();
             extensions.play(0);
             QCOMPARE(extensions.watching().size(), 1);
@@ -343,7 +345,7 @@ private slots:
             QCOMPARE(extensions.episode(), 1);
 
             // After the newest one there is nothing yet.
-            extensions.openEpisode(0);
+            extensions.openEpisode(2);
             host.flush();
             extensions.play(0);
             extensions.episodeWatched({QStringLiteral("Show"), 0, 3, 3});
@@ -369,6 +371,105 @@ private slots:
         QVERIFY(again.watching().isEmpty());
     }
 
+    void listsTheOldestEpisodeFirst_data()
+    {
+        QTest::addColumn<QString>("listed");
+        QTest::addColumn<QString>("shown");
+        const auto names = [](const QStringList &titles) { return titles.join(u'|'); };
+        QTest::newRow("newest first") << names({"Special", "Episode 3", "Episode 2", "Episode 1"}) << names({"Episode 1", "Episode 2", "Episode 3", "Special"});
+        QTest::newRow("oldest first") << names({"Episode 1", "Episode 2", "Special"}) << names({"Episode 1", "Episode 2", "Special"});
+        QTest::newRow("seasons") << names({"S2 E1", "S1 E2", "S1 E1"}) << names({"S1 E1", "S1 E2", "S2 E1"});
+        QTest::newRow("newest season first") << names({"S2 E1", "S2 E2", "S2 E3", "S1 E1", "S1 E2"}) << names({"S2 E1", "S2 E2", "S2 E3", "S1 E1", "S1 E2"});
+        QTest::newRow("by date") << names({"The End@300", "Middle@200", "Beginning@100"}) << names({"Beginning", "Middle", "The End"});
+        QTest::newRow("unclear") << names({"The End", "Beginning"}) << names({"The End", "Beginning"});
+    }
+
+    void listsTheOldestEpisodeFirst()
+    {
+        QFETCH(QString, listed);
+        QFETCH(QString, shown);
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Show', 'link': '/s'}]}");
+        QJsonArray episodes;
+        for (const QString &entry : listed.split(u'|'))
+            episodes.append(QJsonObject{{QStringLiteral("name"), entry.section(u'@', 0, 0)},
+                                        {QStringLiteral("url"), entry},
+                                        {QStringLiteral("dateUpload"), entry.section(u'@', 1)}});
+        host.answers[QStringLiteral("getDetail")] = QJsonObject{{QStringLiteral("episodes"), episodes}};
+        ExtensionController extensions(host, settings);
+        extensions.openSource(QStringLiteral("1"));
+        host.flush();
+        extensions.openItem(0);
+        host.flush();
+        QStringList titles;
+        for (const QVariant &episode : extensions.episodes())
+            titles.append(episode.toMap()[QStringLiteral("title")].toString());
+        QCOMPARE(titles.join(u'|'), shown);
+
+        // The order shown is a choice that stays.
+        QVERIFY(!extensions.isNewestFirst());
+        extensions.setNewestFirst(true);
+        QVERIFY(ExtensionController(host, settings).isNewestFirst());
+    }
+
+    void showsOneSeason()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'Show', 'link': '/s'}, {'name': 'Other', 'link': '/o'}]}");
+        // The newest season first, its episodes in order.
+        host.answers[QStringLiteral("getDetail")] = json(
+            "{'episodes': [{'name': 'S2 E1', 'url': '/s/21'}, {'name': 'S2 E2', 'url': '/s/22'}, {'name': 'S1 E1', 'url': '/s/11'},"
+            "{'name': 'S1 E2', 'url': '/s/12'}, {'name': 'Special 1', 'url': '/s/x'}]}");
+        host.answers[QStringLiteral("getVideoList")] = json("[{'url': 'https://cdn.example/s.m3u8', 'quality': '1080p'}]");
+        ExtensionController extensions(host, settings);
+        const auto shown = [&] {
+            QStringList titles;
+            for (const QVariant &episode : extensions.shownEpisodes())
+                titles.append(episode.toMap()[QStringLiteral("title")].toString());
+            return titles.join(u'|');
+        };
+        extensions.openSource(QStringLiteral("1"));
+        host.flush();
+        extensions.openItem(0);
+        host.flush();
+        QCOMPARE(extensions.seasons().size(), 3);
+        QCOMPARE(row(extensions.seasons(), 0)[QStringLiteral("text")].toString(), QStringLiteral("Season 1"));
+        QCOMPARE(row(extensions.seasons(), 2)[QStringLiteral("text")].toString(), QStringLiteral("Specials"));
+        QCOMPARE(extensions.season(), 1);
+        QCOMPARE(shown(), QStringLiteral("S1 E1|S1 E2"));
+        extensions.setNewestFirst(true);
+        QCOMPARE(shown(), QStringLiteral("S1 E2|S1 E1"));
+        extensions.setSeason(0);
+        QCOMPARE(shown(), QStringLiteral("Special 1"));
+        extensions.setSeason(7); // There is none.
+        QCOMPARE(extensions.season(), 0);
+        extensions.setSeason(2);
+        QCOMPARE(shown(), QStringLiteral("S2 E2|S2 E1"));
+
+        // Opened again, it shows the season being watched.
+        extensions.openEpisode(row(extensions.shownEpisodes(), 0)[QStringLiteral("row")].toInt());
+        host.flush();
+        extensions.play(0);
+        QCOMPARE(row(extensions.watching(), 0)[QStringLiteral("episode")].toString(), QStringLiteral("S2 E2"));
+        extensions.closeItem();
+        QVERIFY(extensions.seasons().isEmpty());
+        extensions.openItem(0);
+        host.flush();
+        QCOMPARE(extensions.season(), 2);
+        QCOMPARE(extensions.episode(), -1);
+
+        // One season needs no choice.
+        host.answers[QStringLiteral("getDetail")] = json("{'episodes': [{'name': 'S3 E1', 'url': '/o/1'}, {'name': 'S3 E2', 'url': '/o/2'}]}");
+        extensions.openItem(1);
+        host.flush();
+        QVERIFY(extensions.seasons().isEmpty());
+        QCOMPARE(extensions.shownEpisodes().size(), 2);
+    }
+
     void playsTheNeighbours()
     {
         JsonSettingsStore settings{QString()};
@@ -392,7 +493,7 @@ private slots:
         host.flush();
         extensions.openItem(0);
         host.flush();
-        extensions.openEpisode(5);
+        extensions.openEpisode(0);
         host.flush();
         extensions.play(1);
         QCOMPARE(extensions.neighbourTitle(-1), QString());
