@@ -33,6 +33,8 @@ tempest_add_layer(tempest_application
     Controllers/StreamController.h
     Controllers/StremioController.cpp
     Controllers/StremioController.h
+    Controllers/SubtitleStyleController.cpp
+    Controllers/SubtitleStyleController.h
     Controllers/TagController.cpp
     Controllers/TagController.h
     Controllers/TrackController.cpp

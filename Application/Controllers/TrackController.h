@@ -33,7 +33,7 @@ public:
     int audioDelay() const { return m_audioDelay; }
     int subtitleDelay() const { return m_subtitleDelay; }
 
-    void setAudioTrack(int id) { m_engine.selectTrack(TrackKind::Audio, id); }
+    void setAudioTrack(int id);
     void setSubtitleTrack(int id);
     void setAudioDelay(int delayMs);
     void setSubtitleDelay(int delayMs);
@@ -50,6 +50,8 @@ signals:
     void subtitlesRejected();
     /// The user chose subtitles: their title, or nothing for none.
     void subtitleChosen(const QString &title);
+    /// The user chose a sound track in this language, a code such as "eng".
+    void audioLanguageChosen(const QString &language);
 
 private:
     QVariantList choices(TrackKind kind) const;

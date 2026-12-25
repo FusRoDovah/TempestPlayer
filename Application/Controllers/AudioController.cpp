@@ -148,12 +148,12 @@ void AudioController::applyEqualizer()
 
 QVariantList AudioController::frequencies() const
 {
-    return {kEqualizerFrequencies.begin(), kEqualizerFrequencies.end()};
+    return QVariantList(kEqualizerFrequencies.begin(), kEqualizerFrequencies.end());
 }
 
 QVariantList AudioController::gains() const
 {
-    return {m_gains.begin(), m_gains.end()};
+    return QVariantList(m_gains.begin(), m_gains.end());
 }
 
 } // namespace tempest

@@ -1,10 +1,16 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(TempestPlayer VERSION 0.10.0 LANGUAGES CXX)
+project(TempestPlayer VERSION 0.11.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# The app for Android has its own interface and needs only some of the parts.
+if(ANDROID)
+    include(Mobile/Android.cmake)
+    return()
+endif()
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Network Qml Quick Svg Test WebView)
 find_package(unofficial-sqlite3 CONFIG REQUIRED)

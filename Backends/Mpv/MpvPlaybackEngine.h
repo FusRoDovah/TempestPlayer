@@ -17,6 +17,12 @@ public:
 
     /// Says what loading this address needs besides it. Replaces the last one.
     void prepare(const StreamRequest &stream) { m_prepared = stream; }
+    /// The sound track to start with, if a video has several: the first of
+    /// these languages that there is, by codes such as "eng".
+    void setAudioLanguages(const QStringList &codes) { setText("alang", codes.join(u',').toUtf8()); }
+    /// For systems where mpv finds no fonts by itself: a folder with only
+    /// fonts for subtitles.
+    void setSubtitleFonts(const QString &folder) { setText("sub-fonts-dir", folder.toUtf8()); }
     void load(const QUrl &source, const LoadOptions &options = {}) override;
     void setNext(const std::optional<QUrl> &source) override;
     void play() override;
@@ -36,6 +42,7 @@ public:
 
     void stepFrame(bool forward) override;
     void setPictureShape(const PictureShape &shape) override;
+    void setSubtitleStyle(const SubtitleStyle &style) override;
     void takeScreenshot(const QString &path, bool withSubtitles) override;
 
     PlaybackState state() const override { return m_state; }

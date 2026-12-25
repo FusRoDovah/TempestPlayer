@@ -85,6 +85,17 @@ private slots:
         QVERIFY(engine.tracks().isEmpty());
     }
 
+    void startsWithThePreferredLanguage()
+    {
+        MpvPlaybackEngine engine(createMpv(MpvMode::Headless));
+        engine.load(fixture("tracks.mkv"));
+        QTRY_COMPARE(selected(engine, TrackKind::Audio), 1);
+        engine.stop();
+        engine.setAudioLanguages({QStringLiteral("en"), QStringLiteral("eng")});
+        engine.load(fixture("tracks.mkv"));
+        QTRY_COMPARE(selected(engine, TrackKind::Audio), 2);
+    }
+
     void addsAndMovesSubtitles()
     {
         const MpvHandle mpv = createMpv(MpvMode::Headless);
@@ -111,6 +122,40 @@ private slots:
         QTRY_COMPARE(property("sub-text"), QString());
         engine.setDelay(TrackKind::Audio, -250);
         QTRY_COMPARE(property("audio-delay").toDouble(), -0.25);
+    }
+
+    void stylesSubtitles()
+    {
+        const MpvHandle mpv = createMpv(MpvMode::Headless);
+        const auto property = [&](const char *name) {
+            char *value = mpv_get_property_string(mpv.get(), name);
+            const QString text = QString::fromUtf8(value);
+            mpv_free(value);
+            return text.toUpper();
+        };
+        MpvPlaybackEngine engine(mpv);
+        SubtitleStyle style;
+        style.font = QStringLiteral("Arial");
+        style.size = 1.5;
+        style.color = QStringLiteral("#FFEB3B");
+        style.opacity = 0.5;
+        style.shadow = 2;
+        style.raised = 0.25;
+        engine.setSubtitleStyle(style);
+        QTRY_COMPARE(property("sub-pos").toDouble(), 75.0);
+        QCOMPARE(property("sub-font"), QStringLiteral("ARIAL"));
+        QCOMPARE(property("sub-font-size").toDouble(), 82.5);
+        QCOMPARE(property("sub-color"), QStringLiteral("#80FFEB3B"));
+        QCOMPARE(property("sub-shadow-offset").toDouble(), 2.0);
+        QCOMPARE(property("sub-border-style"), QStringLiteral("OUTLINE-AND-SHADOW"));
+
+        style.backgroundColor = QStringLiteral("#102030");
+        style.backgroundOpacity = 1;
+        style.always = true;
+        engine.setSubtitleStyle(style);
+        QTRY_COMPARE(property("sub-ass-override"), QStringLiteral("FORCE"));
+        QCOMPARE(property("sub-border-style"), QStringLiteral("BACKGROUND-BOX"));
+        QCOMPARE(property("sub-back-color"), QStringLiteral("#FF102030"));
     }
 
     void addsSubtitlesThatCameAsText()

@@ -30,7 +30,8 @@ public:
     };
     using Done = std::function<void(const Answer &answer)>;
 
-    explicit AniListClient(Options options = {}, QObject *parent = nullptr);
+    AniListClient() : AniListClient(Options{}) {}
+    explicit AniListClient(Options options, QObject *parent = nullptr);
 
     /// Returns a number for cancel(). Urgent questions go before all others.
     int ask(const QString &query, const QJsonObject &variables, Done done, const QString &token = {}, bool urgent = false);

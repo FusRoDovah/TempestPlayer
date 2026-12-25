@@ -2,6 +2,26 @@
 
 Older versions are described on the [Releases](https://github.com/FusRoDovah/TempestPlayer/releases) page.
 
+## 0.11.0
+
+TempestPlayer is now on Android too. This is its first version there, so expect rough edges.
+
+### New: TempestPlayer for Android
+
+- **Stremio addons and Mangayomi extensions:** add them by address, browse and search, and play films and series. *Continue Watching* and favorites are on the start page.
+- **Player:** audio and subtitle menu, English sound first if there is a choice, and the next episode by itself after a short countdown.
+- **How subtitles look:** font, size, color, transparency, outline, shadow, background and height, with a live example.
+- **AniList:** connect your account, and episodes you watch to the end are added to your list.
+- Not included yet: music, your own files and playback in the background.
+
+### Windows
+
+- Nothing changes for you in this version.
+
+### Install on Android
+
+Download `TempestPlayer-0.11.0-android.apk` on your phone and open it. Android asks once whether your browser may install apps. It needs Android 9 or newer and a 64-bit ARM phone, which nearly all are. If you had a test version, uninstall it first.
+
 ## 0.10.0
 
 TempestPlayer now follows the whole shape of a Tempest theme.

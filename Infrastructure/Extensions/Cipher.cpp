@@ -3,8 +3,14 @@
 #include <QCryptographicHash>
 #include <QRandomGenerator>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
 #include <bcrypt.h>
+#else
+#include <openssl/evp.h>
+
+#include <memory>
+#endif
 
 namespace tempest::cipher {
 namespace {
@@ -13,6 +19,7 @@ constexpr int kBlock = 16;
 constexpr int kSaltSize = 8;
 constexpr QByteArrayView kSalted("Salted__");
 
+#ifdef Q_OS_WIN
 std::optional<QByteArray> run(const QByteArray &input, const QByteArray &key, QByteArray iv, bool encrypting)
 {
     if ((key.size() != 16 && key.size() != 24 && key.size() != 32) || iv.size() != kBlock)
@@ -35,6 +42,29 @@ std::optional<QByteArray> run(const QByteArray &input, const QByteArray &key, QB
     output.truncate(length);
     return output;
 }
+#else
+std::optional<QByteArray> run(const QByteArray &input, const QByteArray &key, QByteArray iv, bool encrypting)
+{
+    const EVP_CIPHER *kind = key.size() == 16 ? EVP_aes_128_cbc()
+        : key.size() == 24                    ? EVP_aes_192_cbc()
+        : key.size() == 32                    ? EVP_aes_256_cbc()
+                                              : nullptr;
+    if (!kind || iv.size() != kBlock)
+        return std::nullopt;
+    const auto bytes = [](const QByteArray &data) { return reinterpret_cast<const unsigned char *>(data.constData()); };
+    const std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)> context(EVP_CIPHER_CTX_new(), &EVP_CIPHER_CTX_free);
+    QByteArray output(input.size() + kBlock, Qt::Uninitialized);
+    auto *target = reinterpret_cast<unsigned char *>(output.data());
+    int length = 0;
+    int rest = 0;
+    if (!context || EVP_CipherInit_ex(context.get(), kind, nullptr, bytes(key), bytes(iv), encrypting ? 1 : 0) != 1
+        || EVP_CipherUpdate(context.get(), target, &length, bytes(input), int(input.size())) != 1
+        || EVP_CipherFinal_ex(context.get(), target + length, &rest) != 1)
+        return std::nullopt;
+    output.truncate(length + rest);
+    return output;
+}
+#endif
 
 struct KeyAndIv {
     QByteArray key;

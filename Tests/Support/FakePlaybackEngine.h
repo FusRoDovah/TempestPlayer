@@ -33,8 +33,10 @@ public:
 
     void stepFrame(bool forward) override { m_steps += forward ? 1 : -1; }
     void setPictureShape(const PictureShape &shape) override { m_shape = shape; }
+    void setSubtitleStyle(const SubtitleStyle &style) override { m_subtitleStyle = style; }
     int steps() const { return m_steps; }
     PictureShape pictureShape() const { return m_shape; }
+    SubtitleStyle subtitleStyle() const { return m_subtitleStyle; }
 
     PlaybackState state() const override { return m_state; }
     qint64 positionMs() const override { return m_positionMs; }
@@ -90,6 +92,7 @@ private:
     std::array<qint64, 2> m_delays{};
     int m_steps = 0;
     PictureShape m_shape;
+    SubtitleStyle m_subtitleStyle;
 };
 
 } // namespace tempest

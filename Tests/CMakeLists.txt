@@ -84,6 +84,10 @@ tempest_add_test(tst_audiocontroller
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_settings
 )
+tempest_add_test(tst_subtitlestyle
+    SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
+    LIBRARIES tempest_application tempest_settings
+)
 tempest_add_test(tst_mediacontrols
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_settings

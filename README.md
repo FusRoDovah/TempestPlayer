@@ -6,6 +6,8 @@ A local-first music and video player for Windows 10 and 11. It plays music and v
 
 Get the ZIP from the *Releases* page, unpack it and start `TempestPlayer.exe`. Keep the whole folder together. YouTube links need Microsoft's WebView2, which Windows 11 includes.
 
+For Android, get the APK from the same page. The phone app plays films and series from Stremio addons and Mangayomi extensions; see [Mobile/README.md](Mobile/README.md).
+
 The design and roadmap are in [docs/PLAN.md](docs/PLAN.md).
 
 ## Building

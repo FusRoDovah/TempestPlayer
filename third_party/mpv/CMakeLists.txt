@@ -1,3 +1,8 @@
+if(ANDROID)
+    include(Android.cmake)
+    return()
+endif()
+
 # Provides mpv::mpv from a pinned, prebuilt LGPL package.
 #
 # The upstream site deletes builds after about a month, so a copy is kept with this

@@ -2,6 +2,13 @@
 
 #include <QLoggingCategory>
 
+#ifdef Q_OS_ANDROID
+#include <QJniEnvironment>
+
+/// Of FFmpeg, inside libmpv: the video decoder and the sound output are in Java.
+extern "C" int av_jni_set_java_vm(void *vm, void *context);
+#endif
+
 namespace tempest {
 namespace {
 
@@ -11,6 +18,16 @@ Q_LOGGING_CATEGORY(lcMpv, "tempest.mpv")
 
 MpvHandle createMpv(MpvMode mode)
 {
+#ifdef Q_OS_ANDROID
+    av_jni_set_java_vm(QJniEnvironment::javaVM(), nullptr);
+    constexpr auto kSound = "audiotrack,opensles";
+    constexpr auto kDecoder = "mediacodec-copy"; // The copy can be drawn into Qt's scene.
+    constexpr auto kReadAhead = "64MiB"; // Phones have less memory.
+#else
+    constexpr auto kSound = "wasapi";
+    constexpr auto kDecoder = "d3d11va";
+    constexpr auto kReadAhead = "400MiB";
+#endif
     MpvHandle mpv(mpv_create(), [](mpv_handle *handle) {
         if (handle)
             mpv_terminate_destroy(handle);
@@ -23,9 +40,9 @@ MpvHandle createMpv(MpvMode mode)
     const bool headless = mode == MpvMode::Headless;
     const char *const options[][2] = {
         {"vo", headless ? "null" : "libmpv"},
-        {"ao", headless ? "null" : "wasapi"},
+        {"ao", headless ? "null" : kSound},
         {"audio-display", "no"}, // Cover art is shown by our own interface.
-        {"hwdec", "d3d11va"},
+        {"hwdec", kDecoder},
         // Frames are drawn when Qt draws, without waiting; mpv must not hand
         // them out early then, or the picture stutters. See render.h.
         {"video-timing-offset", "0"},
@@ -38,13 +55,15 @@ MpvHandle createMpv(MpvMode mode)
         {"stream-lavf-o", "reconnect_streamed=1"}, // Radio goes on after a short failure.
         // Online streams are often slower than they play. After running dry,
         // wait for 3 seconds of picture instead of 1, so that playback stops
-        // less often; and read up to 5 minutes or 400 MiB ahead while the
+        // less often; and read up to 5 minutes or this much ahead while the
         // connection is fast. Local files have no such cache.
         {"cache-pause-wait", "3"},
-        {"demuxer-max-bytes", "400MiB"},
+        {"demuxer-max-bytes", kReadAhead},
         {"cache-secs", "300"},
         {"osc", "no"},
+#ifndef Q_OS_ANDROID
         {"media-controls", "no"}, // Our own cover the whole application.
+#endif
         {"osd-level", "0"},
         {"input-default-bindings", "no"},
         {"terminal", "no"},

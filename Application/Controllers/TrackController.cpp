@@ -94,6 +94,15 @@ int TrackController::selected(TrackKind kind) const
     return 0;
 }
 
+void TrackController::setAudioTrack(int id)
+{
+    m_engine.selectTrack(TrackKind::Audio, id);
+    const QList<MediaTrack> tracks = m_engine.tracks();
+    const auto chosen = std::ranges::find_if(tracks, [id](const MediaTrack &track) { return track.kind == TrackKind::Audio && track.id == id; });
+    if (chosen != tracks.cend() && !chosen->language.isEmpty() && chosen->language != u"und")
+        emit audioLanguageChosen(chosen->language);
+}
+
 void TrackController::setSubtitleTrack(int id)
 {
     m_engine.selectTrack(TrackKind::Subtitle, id);
@@ -114,7 +123,7 @@ QString TrackController::next(TrackKind kind)
     if (kind == TrackKind::Subtitle)
         setSubtitleTrack(valueOf(following));
     else
-        m_engine.selectTrack(kind, valueOf(following));
+        setAudioTrack(valueOf(following));
     return following.toMap().value(QStringLiteral("text")).toString();
 }
 

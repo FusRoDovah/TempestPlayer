@@ -176,7 +176,11 @@ void MpvPlaybackEngine::load(const QUrl &source, const LoadOptions &options)
     m_paused = options.startPaused;
     setFlag("pause", m_paused);
     const QByteArray start = "start=" + QByteArray::number(std::max<qint64>(0, options.startMs) / 1000.0, 'f', 3);
-    command({"loadfile", mpvTarget(source), "replace", "-1", start}, m_loadId);
+    // mpv 0.38 (client API 2.3) added the place in the playlist.
+    if (mpv_client_api_version() >= MPV_MAKE_VERSION(2, 3))
+        command({"loadfile", mpvTarget(source), "replace", "-1", start}, m_loadId);
+    else
+        command({"loadfile", mpvTarget(source), "replace", start}, m_loadId);
     storeEqualizer();
 }
 
@@ -240,6 +244,39 @@ void MpvPlaybackEngine::selectTrack(TrackKind kind, int id)
 {
     if (m_loaded)
         setText(kind == TrackKind::Audio ? "aid" : "sid", id > 0 ? QByteArray::number(id) : QByteArrayLiteral("no"));
+}
+
+void MpvPlaybackEngine::setSubtitleStyle(const SubtitleStyle &style)
+{
+    const auto number = [](double value) { return QByteArray::number(value, 'f', 2); };
+    const auto color = [](const QString &rgb, double opacity) { // As #AARRGGBB
+        const int alpha = qRound(std::clamp(opacity, 0.0, 1.0) * 255);
+        return '#' + QByteArray::number(alpha, 16).rightJustified(2, '0') + rgb.mid(1).toLatin1();
+    };
+    const bool boxed = style.backgroundOpacity > 0;
+    const QByteArray background = color(style.backgroundColor, style.backgroundOpacity);
+    const QByteArray shadow = color(QStringLiteral("#000000"), style.opacity * 0.75);
+
+    setText("sub-font", style.font.isEmpty() ? QByteArrayLiteral("sans-serif") : style.font.toUtf8());
+    setText("sub-font-size", number(55 * style.size));
+    setText("sub-bold", style.bold ? "yes" : "no");
+    setText("sub-color", color(style.color, style.opacity));
+    setText("sub-border-color", color(style.outlineColor, style.opacity));
+    setText("sub-border-size", number(style.outline));
+    setText("sub-shadow-offset", number(boxed ? 6 : style.shadow)); // Around the text in a box.
+    // Newer versions have one colour for box and shadow, and an option that
+    // says which. Older ones draw a box whenever its colour can be seen.
+    char *kind = mpv_get_property_string(m_mpv.get(), "sub-border-style");
+    if (kind) {
+        setText("sub-border-style", boxed ? "background-box" : "outline-and-shadow");
+        setText("sub-back-color", boxed ? background : shadow);
+    } else {
+        setText("sub-shadow-color", shadow);
+        setText("sub-back-color", boxed ? background : QByteArrayLiteral("#00000000"));
+    }
+    mpv_free(kind);
+    setText("sub-pos", number(100 * (1 - std::clamp(style.raised, 0.0, 1.0))));
+    setText("sub-ass-override", style.always ? "force" : "yes");
 }
 
 void MpvPlaybackEngine::addSubtitles(const QUrl &file)

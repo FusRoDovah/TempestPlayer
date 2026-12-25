@@ -50,6 +50,14 @@ private slots:
         QCOMPARE(tracks.nextAudioTrack(), QStringLiteral("Commentary"));
         QCOMPARE(tracks.audioTrack(), 2);
         tracks.nextAudioTrack();
+        QSignalSpy language(&tracks, &TrackController::audioLanguageChosen);
+        engine.setTracks({{.kind = TrackKind::Audio, .id = 1, .language = QStringLiteral("und")},
+                          {.kind = TrackKind::Audio, .id = 2, .title = QStringLiteral("Dub"), .language = QStringLiteral("eng"), .selected = true},
+                          {.kind = TrackKind::Subtitle, .id = 1, .title = QStringLiteral("Signs")}});
+        tracks.setAudioTrack(2);
+        tracks.setAudioTrack(1); // Says nothing about its language.
+        QCOMPARE(language.count(), 1);
+        QCOMPARE(language.constFirst().constFirst().toString(), QStringLiteral("eng"));
         QCOMPARE(tracks.audioTrack(), 1);
         QCOMPARE(tracks.subtitleTracks().size(), 2);
         QCOMPARE(tracks.nextSubtitleTrack(), QStringLiteral("Signs"));

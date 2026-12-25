@@ -63,6 +63,24 @@ struct PictureShape {
     bool operator==(const PictureShape &) const = default;
 };
 
+/// How subtitles look that bring no look of their own. Colours are #RRGGBB,
+/// opacities go from 0 to 1.
+struct SubtitleStyle {
+    QString font; ///< A family, or empty for the engine's own.
+    double size = 1; ///< Times the normal size.
+    bool bold = false;
+    QString color = QStringLiteral("#FFFFFF");
+    double opacity = 1;
+    double outline = 3; ///< Widths are in 720ths of the picture's height.
+    QString outlineColor = QStringLiteral("#000000");
+    double shadow = 0; ///< Has no effect together with a background.
+    QString backgroundColor = QStringLiteral("#000000");
+    double backgroundOpacity = 0; ///< 0 shows no box behind the text.
+    double raised = 0; ///< From the usual place at the bottom (0) to the top (1).
+    bool always = false; ///< Also for subtitles with their own look.
+    bool operator==(const SubtitleStyle &) const = default;
+};
+
 /// What is known about a stream right now. Zero and empty mean unknown.
 struct StreamStats {
     QString videoCodec; ///< FFmpeg's name, such as "hevc".
@@ -137,6 +155,8 @@ public:
     virtual void stepFrame(bool forward) { Q_UNUSED(forward) }
     /// Stays until changed.
     virtual void setPictureShape(const PictureShape &shape) { Q_UNUSED(shape) }
+    /// Stays until changed.
+    virtual void setSubtitleStyle(const SubtitleStyle &style) { Q_UNUSED(style) }
     /// Writes the current picture to a file, whose suffix says the format.
     /// Answers with screenshotTaken().
     virtual void takeScreenshot(const QString &path, bool withSubtitles)
