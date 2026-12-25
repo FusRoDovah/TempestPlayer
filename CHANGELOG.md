@@ -2,6 +2,17 @@
 
 Older versions are described on the [Releases](https://github.com/FusRoDovah/TempestPlayer/releases) page.
 
+## 0.11.1
+
+### Changed
+
+- **TempestWatch is now called TempestTrack**, also in the settings here. The sync keeps working as before, with the old and the new version of it.
+- The app for Android is the same as in 0.11.0.
+
+### Install on Android
+
+Download `TempestPlayer-0.11.1-android.apk` on your phone and open it. It needs Android 9 or newer and a 64-bit ARM phone. It updates 0.11.0 and keeps your data.
+
 ## 0.11.0
 
 TempestPlayer is now on Android too. This is its first version there, so expect rough edges.
