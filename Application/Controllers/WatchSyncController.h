@@ -11,7 +11,7 @@ namespace tempest {
 
 class VideoController;
 
-/// Keeps the videos watched here and a tracker such as TempestWatch together.
+/// Keeps the videos watched here and a tracker such as TempestTrack together.
 /// Watched episodes and films go there, and what the tracker counts as
 /// watched is marked here. Neither side is ever taken back.
 class WatchSyncController : public QObject {

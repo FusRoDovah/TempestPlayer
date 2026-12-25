@@ -433,14 +433,14 @@ Item {
                     spacing: Theme.sm
 
                     Text {
-                        text: qsTr("TempestWatch")
+                        text: qsTr("TempestTrack")
                         font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
                         color: Theme.text
                     }
                     Toggle {
                         Layout.fillWidth: true
                         enabled: root.watchSync.available || root.watchSync.enabled
-                        text: qsTr("Sync with TempestWatch")
+                        text: qsTr("Sync with TempestTrack")
                         checked: root.watchSync.enabled
                         onToggled: root.watchSync.enabled = checked
                     }
@@ -448,8 +448,8 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: root.watchSync.available
-                            ? qsTr("Episodes and films you finish here, also streamed ones, are counted in TempestWatch, and what TempestWatch counts as watched is marked here. The first time, this includes everything you already watched. TempestWatch adds a title to its library by itself only when exactly one title of that name is found, and asks about the rest. Progress is never taken back on either side.")
-                            : qsTr("TempestWatch is not installed on this computer any more.")
+                            ? qsTr("Episodes and films you finish here, also streamed ones, are counted in TempestTrack, and what TempestTrack counts as watched is marked here. The first time, this includes everything you already watched. TempestTrack adds a title to its library by itself only when exactly one title of that name is found, and asks about the rest. Progress is never taken back on either side.")
+                            : qsTr("TempestTrack is not installed on this computer any more.")
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }

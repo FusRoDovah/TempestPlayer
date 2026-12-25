@@ -6,14 +6,14 @@
 
 namespace tempest {
 
-/// TempestWatch, through the folder "TempestPlayer" in its data folder:
+/// TempestTrack, through the folder "TempestPlayer" in its data folder:
 /// notes/*.json for what was watched here, library.json for the videos here,
-/// and watched.json, which TempestWatch writes, for what it counts as watched.
+/// and watched.json, which TempestTrack writes, for what it counts as watched.
 class TempestWatchFolder final : public IWatchTracker {
     Q_OBJECT
 
 public:
-    /// The data folder of TempestWatch, which need not exist.
+    /// The data folder of TempestTrack, which need not exist.
     explicit TempestWatchFolder(const QString &dataFolder, QObject *parent = nullptr);
 
     bool isInstalled() const override;

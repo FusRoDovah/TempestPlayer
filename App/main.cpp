@@ -199,7 +199,7 @@ int main(int argc, char *argv[])
     LyricsController lyrics(player, settings, &readLyrics, lyricsFinder);
     HistoryRecorder recorder(player, stores);
     const VideoProgressKeeper videoProgress(player, stores);
-    // TempestWatch, if it is installed. A test folder of our own never touches the real one.
+    // TempestTrack, if it is installed. Its data folder keeps the former name, TempestWatch. A test folder of our own never touches the real one.
     const QString watchHome = qEnvironmentVariable("TEMPESTWATCH_HOME");
     TempestWatchFolder watchFolder(!watchHome.isEmpty() || arguments.isSet(dataFolder)
                                        ? watchHome

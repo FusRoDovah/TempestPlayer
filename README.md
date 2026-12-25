@@ -59,9 +59,9 @@ Only titles that are the same count as a match. If one is wrong or missing, open
 
 The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. You can also set the status of any anime, such as *Watching* or *Planned*: use *Set a Status...* on the *Anime* page, or *AniList Status...* at a title in *Browse Online*. Episodes streamed from a plugin count as well once 90% was played, if the plugin numbers them and the title is known to AniList. If it is not, set its status at the title once, and the app remembers which anime you chose. The sign-in stays in Windows Credential Manager.
 
-### TempestWatch
+### TempestTrack
 
-If [TempestWatch](https://github.com/FusRoDovah/TempestWatch) 1.5 or newer is installed, *Sync with TempestWatch* in the settings shares what you watch with it. Episodes and films you finish, from your library or streamed from a plugin, are counted there, and what TempestWatch counts as watched is marked in your library. Progress is never taken back on either side. Videos under *Other* are not shared. Both apps only exchange small files in TempestWatch's data folder; nothing goes over the internet.
+If [TempestTrack](https://github.com/FusRoDovah/TempestTrack) (TempestWatch 1.5 or newer) is installed, *Sync with TempestTrack* in the settings shares what you watch with it. Episodes and films you finish, from your library or streamed from a plugin, are counted there, and what TempestTrack counts as watched is marked in your library. Progress is never taken back on either side. Videos under *Other* are not shared. Both apps only exchange small files in TempestTrack's data folder; nothing goes over the internet.
 
 ## TempestHome
 

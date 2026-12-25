@@ -98,7 +98,7 @@ class DefaultExtension extends MProvider {
 
     // One title. link is the one from the list. A title with one episode is
     // played as a film. Episode names like "Episode 3" give the number that
-    // AniList, TempestWatch and Discord show.
+    // AniList, TempestTrack and Discord show.
     async getDetail(link) {
         const { metadata } = await this.getJson("/metadata/" + encodeURIComponent(link));
         if (!metadata) throw new Error("This title is no longer available");

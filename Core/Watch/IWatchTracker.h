@@ -10,7 +10,7 @@
 
 namespace tempest {
 
-/// Something that was watched here, for a tracker such as TempestWatch.
+/// Something that was watched here, for a tracker such as TempestTrack.
 struct WatchedVideo {
     QString path;     ///< Of a file; its name says what it is. Empty for a stream.
     QString series;   ///< Of a stream.

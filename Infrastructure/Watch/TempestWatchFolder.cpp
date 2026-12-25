@@ -101,13 +101,13 @@ void TempestWatchFolder::send(const QList<WatchedVideo> &videos, const std::opti
                      {QStringLiteral("videos"), list}};
     if (at)
         note.insert(QStringLiteral("at"), at->toUTC().toString(Qt::ISODate));
-    // In the order they were written; TempestWatch reads them sorted by name.
+    // In the order they were written; TempestTrack reads them sorted by name.
     const QString name = QStringLiteral("%1-%2.json")
                              .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddHHmmsszzz")))
                              .arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
     const QString notes = QDir(m_folder).filePath(QStringLiteral("notes"));
     if (!QDir().mkpath(notes) || !write(QDir(notes).filePath(name), note))
-        qWarning("TempestWatch could not be told what was watched");
+        qWarning("TempestTrack could not be told what was watched");
 }
 
 WatchLinkState TempestWatchFolder::state() const
@@ -128,7 +128,7 @@ void TempestWatchFolder::setState(const WatchLinkState &state)
                               {QStringLiteral("sent"), QJsonArray::fromStringList(state.sent)},
                               {QStringLiteral("taken"), QJsonArray::fromStringList(state.taken)}};
     if (!write(QDir(m_folder).filePath(QStringLiteral("library.json")), content))
-        qWarning("TempestWatch could not be told about the video library");
+        qWarning("TempestTrack could not be told about the video library");
 }
 
 QStringList TempestWatchFolder::watched() const
