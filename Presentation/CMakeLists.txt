@@ -14,6 +14,8 @@ qt_add_qml_module(tempest_presentation
         CardList.qml
         CardRow.qml
         CastList.qml
+        RelatedList.qml
+        RelatedRow.qml
         CatalogPage.qml
         ConfirmDialog.qml
         CoverArt.qml

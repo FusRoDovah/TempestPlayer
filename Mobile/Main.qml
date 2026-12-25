@@ -16,6 +16,7 @@ ApplicationWindow {
     required property var extensions
     required property var stremio
     required property var cast
+    required property var related
     required property var animeSync
     required property var phone
     property bool playing: false
@@ -96,7 +97,7 @@ ApplicationWindow {
             Layout.leftMargin: Style.gap
             Layout.rightMargin: Style.gap
             HomePage { visible: window.page === 0; anchors.fill: parent; extensions: window.extensions; onBrowseRequested: window.page = 1 }
-            BrowsePage { visible: window.page === 1; anchors.fill: parent; extensions: window.extensions; onSourcesRequested: window.page = 3 }
+            BrowsePage { id: browsePage; visible: window.page === 1; anchors.fill: parent; extensions: window.extensions; onSourcesRequested: window.page = 3 }
             LibraryPage { id: libraryPage; visible: window.page === 2; anchors.fill: parent; library: window.library; playlists: window.playlists; player: window.player; videos: window.videos; media: window.media }
             SourcesPage { id: sources; visible: window.page === 3; anchors.fill: parent; extensions: window.extensions; stremio: window.stremio }
             SettingsPage { visible: window.page === 4; anchors.fill: parent; videos: window.videos; animeSync: window.animeSync; extensions: window.extensions; onSubtitlesRequested: subtitleSheet.open() }
@@ -132,7 +133,15 @@ ApplicationWindow {
         }
     }
 
-    ItemPage { visible: window.hasItem && !window.playing; anchors.fill: parent; extensions: window.extensions; cast: window.cast; onBackRequested: window.goBack() }
+    ItemPage {
+        visible: window.hasItem && !window.playing
+        anchors.fill: parent
+        extensions: window.extensions
+        cast: window.cast
+        related: window.related
+        onBackRequested: window.goBack()
+        onSearchRequested: title => { window.page = 1; browsePage.find(title); }
+    }
 
     NowPlaying { visible: window.nowPlaying && window.hasMusic; anchors.fill: parent; player: window.player; library: window.library; playlists: window.playlists; onBackRequested: window.goBack() }
 

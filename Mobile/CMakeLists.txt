@@ -8,6 +8,7 @@ qt_add_qml_module(tempest_mobile
         BigButton.qml
         BrowsePage.qml
         CastSheet.qml
+        RelatedSheet.qml
         Chip.qml
         ChoiceList.qml
         ColorRow.qml

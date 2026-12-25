@@ -9,8 +9,11 @@ Item {
     required property AnimeController anime
     required property AnimeSyncController animeSync
     required property LibraryController library
+    required property RelatedController related
 
     signal accountRequested()
+    /// For a title that is not in the library, with its page at AniList.
+    signal searchRequested(string title, string page)
 
     SeriesPage {
         anchors.fill: parent
@@ -21,6 +24,8 @@ Item {
         anime: root.anime
         animeSync: root.animeSync
         library: root.library
+        related: root.related
+        onSearchRequested: (title, page) => root.searchRequested(title, page)
     }
     Item {
         anchors.fill: parent

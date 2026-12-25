@@ -113,6 +113,20 @@ OnlineCast::OnlineCast(AniListClient &client, Options options, QObject *parent)
 {
 }
 
+std::optional<AnimeEntry> OnlineCast::entryOf(const Query &query, const QList<AnimeEntry> &entries)
+{
+    if (query.isFilm) {
+        const std::optional<AnimeEntry> film = filmOf(query.title, entries);
+        // Without an IMDb ID, a film can also be a special or a series that just began.
+        if (film || !query.imdb.isEmpty())
+            return film;
+    }
+    // "Name Season 2" with "S2 E5" is not the second season of that.
+    const int season = withoutSeason(query.title) == query.title ? query.season : 1;
+    const std::optional<AnimeMatch> match = matchAnime(query.title, season, query.episodes, entries);
+    return match ? std::optional(match->entry) : std::nullopt;
+}
+
 void OnlineCast::find(const Query &query, Done done)
 {
     cancel();
@@ -147,14 +161,7 @@ void OnlineCast::askAniList(Next next)
             m_failed = true;
             return next();
         }
-        std::optional<AnimeEntry> found = m_query.isFilm ? filmOf(m_query.title, *entries) : std::nullopt;
-        // Without an IMDb ID, a film can also be a special or a series that just began.
-        if (!found && !(m_query.isFilm && !m_query.imdb.isEmpty())) {
-            // "Name Season 2" with "S2 E5" is not the second season of that.
-            const int season = withoutSeason(m_query.title) == m_query.title ? m_query.season : 1;
-            if (const std::optional<AnimeMatch> match = matchAnime(m_query.title, season, m_query.episodes, *entries))
-                found = match->entry;
-        }
+        const std::optional<AnimeEntry> found = entryOf(m_query, *entries);
         if (!found)
             return next();
         m_question = m_client.ask(question(), {{QStringLiteral("id"), found->id}},

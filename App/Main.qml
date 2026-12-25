@@ -26,6 +26,8 @@ Window {
     required property ExtensionController extensions
     required property StremioController stremio
     required property CastController cast
+    required property RelatedController related
+    required property RelatedController seriesRelated
     required property PresenceController presence
     required property TagController tags
     required property YouTubeEngine youtube
@@ -66,6 +68,8 @@ Window {
         extensions: window.extensions
         stremio: window.stremio
         cast: window.cast
+        related: window.related
+        seriesRelated: window.seriesRelated
         presence: window.presence
         tags: window.tags
         website: window.youtube.website

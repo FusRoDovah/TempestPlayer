@@ -15,6 +15,30 @@ Item {
     readonly property bool isAnime: about.id !== undefined
     property alias pageTitle: header.title
     required property LibraryController library
+    required property RelatedController related
+    readonly property int animeId: about.id ?? 0
+    /// For a title that is not in the library, with its page at AniList.
+    signal searchRequested(string title, string page)
+
+    function loadRelated(): void {
+        if (visible && animeId > 0)
+            related.loadFor(animeId);
+    }
+    onAnimeIdChanged: loadRelated()
+    onVisibleChanged: loadRelated()
+    Component.onCompleted: loadRelated()
+
+    function openRelated(other: var): void {
+        const here = anime.seriesWith(other.id);
+        if (here.series !== undefined) {
+            videos.openSeries(here.series);
+            series.season = here.season;
+        } else if (other.isAnime) {
+            searchRequested(other.title, other.page);
+        } else {
+            Qt.openUrlExternally(other.page);
+        }
+    }
 
     function seasonName(season: int): string {
         return season === 0 ? qsTr("Specials") : qsTr("Season %1").arg(season);
@@ -182,6 +206,33 @@ Item {
                                                       : qsTr("%1 episodes").arg(root.animeSync.progress)
                     font { family: Theme.mono; pixelSize: 12 }
                     color: Theme.accent
+                }
+            }
+            Column {
+                visible: root.isAnime && root.related.id === root.animeId && relatedStrip.count > 0
+                width: parent.width
+                spacing: Theme.sm
+                Text {
+                    text: qsTr("Related Titles")
+                    font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                    color: Theme.text
+                }
+                ListView {
+                    id: relatedStrip
+                    objectName: "relatedStrip"
+                    width: parent.width
+                    height: 72 + Theme.md
+                    orientation: ListView.Horizontal
+                    spacing: Theme.sm
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    T.ScrollBar.horizontal: Scroller {}
+                    model: root.related.titles
+                    delegate: RelatedRow {
+                        width: 300
+                        mark: root.anime.seriesWith(modelData.id).series !== undefined ? qsTr("In your library") : ""
+                        onClicked: root.openRelated(modelData)
+                    }
                 }
             }
             TabStrip {

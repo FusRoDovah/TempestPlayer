@@ -26,6 +26,9 @@ Item {
     required property ExtensionController extensions
     required property StremioController stremio
     required property CastController cast
+    /// Of the title in the catalog, and of the series in the library.
+    required property RelatedController related
+    required property RelatedController seriesRelated
     required property PresenceController presence
     required property TagController tags
     /// Set while a player from this website covers the stage.
@@ -49,6 +52,15 @@ Item {
 
     signal fullscreenRequested(bool fullscreen)
 
+    /// Looks for a title in the catalog; without a source, opens its page instead.
+    function searchOnline(title: string, address: string): void {
+        if (extensions.sources.length === 0) {
+            Qt.openUrlExternally(address);
+            return;
+        }
+        catalogPage.find(title);
+        page = "catalog";
+    }
     function showVideo(): void {
         if (page !== "video")
             pageBeforeVideo = page;
@@ -273,6 +285,8 @@ Item {
         animeSync: root.animeSync
         library: root.library
         onAddFolderRequested: folderDialog.open()
+        related: root.seriesRelated
+        onSearchRequested: (title, page) => root.searchOnline(title, page)
     }
     AnimePage {
         visible: root.page === "anime"
@@ -282,6 +296,8 @@ Item {
         animeSync: root.animeSync
         library: root.library
         onAccountRequested: root.showAnimeSettings()
+        related: root.seriesRelated
+        onSearchRequested: (title, page) => root.searchOnline(title, page)
     }
     Item {
         id: spotifyArea
@@ -329,6 +345,7 @@ Item {
         anchors.fill: pageArea
         extensions: root.extensions
         cast: root.cast
+        related: root.related
         anime: root.anime
         animeSync: root.animeSync
         onExtensionsRequested: root.page = "plugins"

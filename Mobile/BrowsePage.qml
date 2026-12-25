@@ -19,6 +19,10 @@ Item {
         if (extensions.sourceId === "" && !isEmpty)
             extensions.openSource(extensions.sources[0].value);
     }
+    function find(title: string): void {
+        field.text = title;
+        extensions.show(search, title);
+    }
 
     ColumnLayout {
         anchors.fill: parent

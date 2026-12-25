@@ -233,6 +233,21 @@ std::optional<AnimeMatch> AnimeController::match(const SeriesItem &series, int s
     return found;
 }
 
+QVariantMap AnimeController::seriesWith(int id)
+{
+    for (const SeriesItem &series : m_videos.allSeries()) {
+        QSet<int> seasons;
+        for (const VideoItem &video : series.episodes)
+            seasons.insert(video.name.season);
+        for (const int season : std::as_const(seasons)) {
+            const std::optional<AnimeMatch> found = match(series, season);
+            if (found && std::ranges::any_of(found->parts, [id](const AnimeEntry &part) { return part.id == id; }))
+                return {{QStringLiteral("series"), series.id}, {QStringLiteral("season"), season}};
+        }
+    }
+    return {};
+}
+
 QUrl AnimeController::coverOf(const AnimeEntry &entry)
 {
     if (!m_covers.contains(entry.id)) {

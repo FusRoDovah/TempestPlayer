@@ -66,6 +66,9 @@ public:
 
     /// What a season of a series in the library is.
     std::optional<AnimeMatch> match(const SeriesItem &series, int season);
+    /// The series of the library with this entry as {series, season}; empty if
+    /// there is none.
+    Q_INVOKABLE QVariantMap seriesWith(int id);
     /// An episode as the service counts it.
     struct Identified {
         AnimeEntry entry;

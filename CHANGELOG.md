@@ -2,6 +2,17 @@
 
 Older versions are described on the [Releases](https://github.com/FusRoDovah/TempestPlayer/releases) page.
 
+## 0.15.0
+
+For Windows and Android:
+
+- **Related titles for anime:** see the sequels, films and side stories of an anime, and the manga or light novel it comes from. It is the *Related* tab beside the streams on Windows, and the *Related* button on the phone. Click a title to look for it in the same source; manga and light novels open at AniList.
+- **In your library too (Windows):** the page of an anime series shows its related titles. Those you have open right away, others are looked for online.
+
+### Install on Android
+
+Download `TempestPlayer-0.15.0-android.apk` on your phone and open it. It needs Android 9 or newer and a 64-bit ARM phone. It updates earlier versions and keeps your data.
+
 ## 0.14.0
 
 For Windows and Android, wherever you browse shows and films online:

@@ -4,6 +4,7 @@
 #include "Controllers/AnimeSyncController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/CastController.h"
+#include "Controllers/RelatedController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/ExtensionController.h"
 #include "Controllers/StremioController.h"
@@ -120,6 +121,13 @@ struct CastControllerQml {
     Q_GADGET
     QML_FOREIGN(tempest::CastController)
     QML_NAMED_ELEMENT(CastController)
+    QML_UNCREATABLE("Provided by the application")
+};
+
+struct RelatedControllerQml {
+    Q_GADGET
+    QML_FOREIGN(tempest::RelatedController)
+    QML_NAMED_ELEMENT(RelatedController)
     QML_UNCREATABLE("Provided by the application")
 };
 

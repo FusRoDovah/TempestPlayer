@@ -2,6 +2,7 @@
 #include "Controllers/AnimeSyncController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/CastController.h"
+#include "Controllers/RelatedController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/ExtensionController.h"
@@ -104,6 +105,16 @@ private slots:
             void cancel() override {}
         } castFinder;
         CastController cast(castFinder, settings, extensions);
+        class FakeRelated final : public IRelatedFinder {
+        public:
+            void find(const Query &, Done done) override
+            {
+                done(Related{QStringLiteral("Show"), 2018, {}, {{.id = 2, .title = QStringLiteral("Film"), .relation = QStringLiteral("SEQUEL"), .format = QStringLiteral("MOVIE")}}});
+            }
+            void cancel() override {}
+        } relatedFinder;
+        RelatedController related(relatedFinder, &extensions);
+        RelatedController seriesRelated(relatedFinder);
         StremioController stremio(addonHost);
         connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
         class NoPresence final : public IPresence {
@@ -196,6 +207,8 @@ private slots:
              {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
              {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
              {QStringLiteral("cast"), QVariant::fromValue(&cast)},
+             {QStringLiteral("related"), QVariant::fromValue(&related)},
+             {QStringLiteral("seriesRelated"), QVariant::fromValue(&seriesRelated)},
              {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
              {QStringLiteral("presence"), QVariant::fromValue(&presence)},
              {QStringLiteral("tags"), QVariant::fromValue(&tags)}}));
@@ -308,7 +321,10 @@ private slots:
         QTest::mouseClick(&window, Qt::LeftButton, {}, {340, 200});
         QVERIFY(videos.opened()->isOpen());
         QVERIFY(!anime.details().isEmpty());
-        QTest::qWait(50);
+        QCOMPARE(seriesRelated.state(), RelatedController::Found);
+        QTRY_VERIFY(std::ranges::any_of(shell->findChildren<QQuickItem *>(QStringLiteral("relatedStrip")), [](QQuickItem *strip) {
+            return strip->isVisible() && strip->property("count").toInt() == 1;
+        }));
         QVERIFY(!animeSync.canTrack());
         animeSync.signIn();
         QTRY_COMPARE(animeSync.status(), AnimeSyncController::Planned);
@@ -453,14 +469,23 @@ private slots:
         QTest::qWait(50);
         // The cast is only looked up when it is wanted.
         QCOMPARE(cast.state(), CastController::NotAsked);
-        auto *castTab = shell->findChild<QQuickItem *>(QStringLiteral("streamsOrCast"));
+        auto *castTab = shell->findChild<QQuickItem *>(QStringLiteral("besideEpisodes"));
         QVERIFY(castTab);
-        QMetaObject::invokeMethod(castTab, "selected", Q_ARG(QVariant, true));
+        QMetaObject::invokeMethod(castTab, "selected", Q_ARG(QVariant, QStringLiteral("cast")));
         QCOMPARE(cast.state(), CastController::Found);
         auto *castPeople = shell->findChild<QQuickItem *>(QStringLiteral("castPeople"));
         QVERIFY(castPeople);
         QTRY_VERIFY(castPeople->isVisible());
         QCOMPARE(castPeople->property("count").toInt(), 1);
+        QTest::qWait(50);
+        // Likewise what belongs to it.
+        QCOMPARE(related.state(), RelatedController::NotAsked);
+        QMetaObject::invokeMethod(castTab, "selected", Q_ARG(QVariant, QStringLiteral("related")));
+        QCOMPARE(related.state(), RelatedController::Found);
+        auto *relatedTitles = shell->findChild<QQuickItem *>(QStringLiteral("relatedTitles"));
+        QVERIFY(relatedTitles);
+        QTRY_VERIFY(relatedTitles->isVisible() && !castPeople->isVisible());
+        QCOMPARE(relatedTitles->property("count").toInt(), 1);
         QTest::qWait(50);
         // Its status at AniList, also for what is not in the library.
         for (QObject *dialog : shell->findChildren<QObject *>(QStringLiteral("animeListDialog"))) {

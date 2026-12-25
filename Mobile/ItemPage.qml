@@ -8,10 +8,12 @@ Rectangle {
     id: root
     required property var extensions
     required property var cast
+    required property var related
     readonly property var item: extensions.item ?? null
     readonly property bool isSeries: extensions.episodes.length > 1
     property bool showAll: false
     signal backRequested()
+    signal searchRequested(string title)
 
     color: Style.background
     onItemChanged: if (item === null) { showAll = false; list.touched = false; }
@@ -104,6 +106,7 @@ Rectangle {
                                 onClicked: root.extensions.toggleFavorite()
                             }
                             BigButton { symbol: "groups"; text: qsTr("Cast"); onClicked: castSheet.open() }
+                            BigButton { visible: root.item?.mayBeAnime ?? false; symbol: "account_tree"; text: qsTr("Related"); onClicked: relatedSheet.open() }
                         }
                     }
                 }
@@ -155,6 +158,7 @@ Rectangle {
         StreamList {}
     }
     CastSheet { id: castSheet; cast: root.cast }
+    RelatedSheet { id: relatedSheet; related: root.related; onSearchRequested: title => root.searchRequested(title) }
     Connections {
         target: root.extensions
         // Going on with a series chooses the episode by itself.

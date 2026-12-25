@@ -26,6 +26,9 @@ public:
     /// The client must outlive the object.
     OnlineCast(AniListClient &client, Options options, QObject *parent = nullptr);
 
+    /// The one of AniList's answers to the title that is meant.
+    static std::optional<AnimeEntry> entryOf(const Query &query, const QList<AnimeEntry> &entries);
+
     void find(const Query &query, Done done) override;
     void cancel() override;
 

@@ -2,7 +2,9 @@
 #include "Controllers/CastController.h"
 #include "Controllers/ExtensionController.h"
 #include "JsonSettingsStore.h"
+#include "Controllers/RelatedController.h"
 #include "OnlineCast.h"
+#include "OnlineRelated.h"
 #include "Support/FakeExtensionHost.h"
 
 #include <QJsonDocument>
@@ -51,6 +53,18 @@ public:
 };
 
 class FakeCast final : public ICastFinder {
+public:
+    void find(const Query &query, Done answer) override
+    {
+        asked = query;
+        done = std::move(answer);
+    }
+    void cancel() override { done = {}; }
+    Query asked;
+    Done done;
+};
+
+class FakeRelated final : public IRelatedFinder {
 public:
     void find(const Query &query, Done answer) override
     {
@@ -174,6 +188,107 @@ private slots:
         finder.cancel();
         QTest::qWait(200);
         QVERIFY(!isAnswered);
+    }
+
+    void findsRelatedTitles()
+    {
+        FakeServices services;
+        services.answers = {
+            {QStringLiteral("anime Slime"), "{'data':{'Page':{'media':[{'id':5,'title':{'english':'Slime'},'format':'TV','episodes':24}]}}}"},
+            {QStringLiteral("people 5"), "{'data':{'Media':{'title':{'english':'Slime'},'seasonYear':2018,'siteUrl':'https://a.example/5','relations':{'edges':["
+                                         "{'relationType':'CHARACTER','node':{'id':1,'type':'ANIME','format':'ONA','title':{'romaji':'Party'}}},"
+                                         "{'relationType':'SOURCE','node':{'id':2,'type':'MANGA','format':'MANGA','title':{'english':'Slime'},'siteUrl':'https://a.example/2'}},"
+                                         "{'relationType':'SEQUEL','node':{'id':3,'type':'ANIME','format':'OVA','title':{'english':null,'romaji':'Slime OVA'},'startDate':{'year':2019}}},"
+                                         "{'relationType':'SEQUEL','node':{'id':4,'type':'ANIME','format':'TV','title':{'english':'Slime 2'},'startDate':{'year':2021},'coverImage':{'large':'https://a.example/2.jpg'}}},"
+                                         "{'relationType':'SEQUEL','node':{'id':6,'type':'ANIME','isAdult':true,'title':{'english':'Late'}}}]}}}}"},
+        };
+        AniListClient client({.address = QUrl(services.address()), .gapMs = 1});
+        OnlineRelated finder(client, {});
+        std::optional<Related> related;
+        bool isAnswered = false;
+        const auto find = [&](const IRelatedFinder::Query &query) {
+            isAnswered = false;
+            services.asked.clear();
+            finder.find(query, [&](const std::optional<Related> &found) {
+                related = found;
+                isAnswered = true;
+            });
+            return QTest::qWaitFor([&] { return isAnswered; }, 5000);
+        };
+        QVERIFY(find({.title = QStringLiteral("Slime (Dub)"), .episodes = 24}));
+        QVERIFY(related);
+        QCOMPARE(related->title, QStringLiteral("Slime"));
+        QStringList titles;
+        for (const RelatedTitle &title : std::as_const(related->titles))
+            titles.append(title.title);
+        QCOMPARE(titles, (QStringList{QStringLiteral("Slime 2"), QStringLiteral("Slime OVA"), QStringLiteral("Slime"), QStringLiteral("Party")}));
+        QCOMPARE(related->titles.at(0).picture, QStringLiteral("https://a.example/2.jpg"));
+        QVERIFY(!related->titles.at(2).isAnime);
+        // Known by now, also by its number.
+        QVERIFY(find({.id = 5}));
+        QVERIFY(services.asked.isEmpty());
+        QCOMPARE(related->titles.size(), 4);
+        // Unknown is an answer, a broken service is none.
+        QVERIFY(find({.title = QStringLiteral("Nobody knows")}));
+        QVERIFY(related && related->titles.isEmpty());
+        services.isBroken = true;
+        QVERIFY(find({.id = 7}));
+        QVERIFY(!related);
+    }
+
+    void showsRelatedTitles()
+    {
+        JsonSettingsStore settings{QString()};
+        FakeExtensionHost host;
+        host.have.insert(QStringLiteral("1"), FakeExtensionHost::extension(QStringLiteral("1")));
+        host.answers[QStringLiteral("getPopular")] = json("{'list': [{'name': 'A', 'link': '/a'}]}");
+        host.answers[QStringLiteral("getDetail")] = json("{'name': 'Show', 'episodes': [{'name': 'S1 E1', 'url': '/1'}, {'name': 'S1 E2', 'url': '/2'}]}");
+        ExtensionController extensions(host, settings);
+        FakeRelated finder;
+        RelatedController related(finder, &extensions);
+        related.load(); // Nothing is open.
+        QCOMPARE(related.state(), RelatedController::NotAsked);
+        extensions.openSource(QStringLiteral("1"));
+        host.flush();
+        extensions.openItem(0);
+        related.load();
+        QVERIFY(!finder.done); // Waits for the details.
+        host.flush();
+        QVERIFY(finder.done);
+        QCOMPARE(finder.asked.title, QStringLiteral("Show"));
+        QCOMPARE(finder.asked.episodes, 2);
+        finder.done(Related{QStringLiteral("Show"), 2018, {}, {{.id = 4, .title = QStringLiteral("Show 2"), .relation = QStringLiteral("SEQUEL"), .format = QStringLiteral("TV"), .year = 2021}}});
+        QCOMPARE(related.state(), RelatedController::Found);
+        QCOMPARE(related.title(), QStringLiteral("Show (2018)"));
+        const QVariantMap row = related.titles().value(0).toMap();
+        QCOMPARE(row[QStringLiteral("relation")].toString(), QStringLiteral("Sequel"));
+        QCOMPARE(row[QStringLiteral("details")].toString(), QStringLiteral("TV series \u00b7 2021"));
+        extensions.closeItem();
+        QCOMPARE(related.state(), RelatedController::NotAsked);
+        QVERIFY(related.titles().isEmpty());
+
+        // What surely is no anime is not looked up.
+        host.answers[QStringLiteral("getDetail")] = json("{'name': 'Show', 'mayBeAnime': false, 'episodes': [{'name': 'S1 E1', 'url': '/1'}]}");
+        extensions.openItem(0);
+        host.flush();
+        finder.done = {};
+        related.load();
+        QVERIFY(!finder.done);
+        QCOMPARE(related.state(), RelatedController::NothingFound);
+
+        // For the library, by number.
+        FakeRelated libraryFinder;
+        RelatedController ofLibrary(libraryFinder);
+        ofLibrary.load();
+        ofLibrary.loadFor(5);
+        QCOMPARE(libraryFinder.asked.id, 5);
+        const auto answer = std::exchange(libraryFinder.done, {});
+        ofLibrary.loadFor(5);
+        QVERIFY(!libraryFinder.done);
+        answer(std::nullopt);
+        QCOMPARE(ofLibrary.state(), RelatedController::Failed);
+        ofLibrary.loadFor(5); // Again after a failure.
+        QVERIFY(libraryFinder.done);
     }
 
     void showsPeople()

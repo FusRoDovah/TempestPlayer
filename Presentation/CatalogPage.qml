@@ -11,15 +11,25 @@ Item {
 
     required property ExtensionController extensions
     required property CastController cast
+    required property RelatedController related
     required property AnimeController anime
     required property AnimeSyncController animeSync
     signal extensionsRequested()
     signal accountRequested()
 
     readonly property var item: extensions.item ?? null
-    /// Beside the episodes, instead of the streams.
-    property bool showsCast: false
-    onItemChanged: if (item === null) showsCast = false
+    /// Beside the episodes: "streams", "cast" or "related".
+    property string side: "streams"
+    readonly property bool canBeRelated: item?.mayBeAnime ?? false
+    onItemChanged: if (item === null) side = "streams"
+    /// Looks for a title in the chosen source, or else in the first one.
+    function find(title: string): void {
+        view = "browse";
+        if (extensions.sourceId === "")
+            extensions.openSource(extensions.sources[0].value);
+        search.text = title;
+        extensions.show(ExtensionController.Search, title);
+    }
     /// "browse" or "saved".
     property string view: "browse"
     readonly property bool hasSaved: extensions.watching.length > 0 || extensions.favorites.length > 0
@@ -310,7 +320,7 @@ Item {
                         details: modelData.details
                         current: root.extensions.episode === modelData.row
                         onClicked: {
-                            root.showsCast = false;
+                            root.side = "streams";
                             root.extensions.openEpisode(modelData.row);
                         }
                     }
@@ -321,25 +331,35 @@ Item {
                 Layout.preferredWidth: 1
                 spacing: Theme.sm
                 TabStrip {
-                    objectName: "streamsOrCast"
-                    options: [{ value: false, text: qsTr("Streams") }, { value: true, text: qsTr("Cast") }]
-                    current: root.showsCast
+                    objectName: "besideEpisodes"
+                    options: [{ value: "streams", text: qsTr("Streams") }, { value: "cast", text: qsTr("Cast") }]
+                        .concat(root.canBeRelated ? [{ value: "related", text: qsTr("Related") }] : [])
+                    current: root.side
                     implicitHeight: 32
                     onSelected: value => {
-                        root.showsCast = value;
-                        if (value)
+                        root.side = value;
+                        if (value === "cast")
                             root.cast.load();
+                        else if (value === "related")
+                            root.related.load();
                     }
                 }
                 CastList {
-                    visible: root.showsCast
+                    visible: root.side === "cast"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     cast: root.cast
                 }
+                RelatedList {
+                    visible: root.side === "related"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    related: root.related
+                    onSearchRequested: title => root.find(title)
+                }
                 Text {
                     Layout.fillWidth: true
-                    visible: text !== "" && !root.showsCast
+                    visible: text !== "" && root.side === "streams"
                     text: root.extensions.streamsError !== "" ? root.extensions.streamsError
                         : root.extensions.streamsLoading ? qsTr("Looking for streams...")
                         : root.extensions.episode < 0 && episodeList.count > 0 ? qsTr("Choose an episode.") : ""
@@ -350,7 +370,7 @@ Item {
                 }
                 ListView {
                     id: streamList
-                    visible: !root.showsCast
+                    visible: root.side === "streams"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true

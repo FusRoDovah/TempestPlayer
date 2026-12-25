@@ -6,6 +6,7 @@ tempest_add_layer(tempest_core
     Anime/IAnimeAccount.h
     Anime/IAnimeFinder.h
     Cast/ICastFinder.h
+    Related/IRelatedFinder.h
     Extensions/IExtensionHost.h
     Library/ArtistNames.cpp
     Library/ArtistNames.h

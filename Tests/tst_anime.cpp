@@ -329,6 +329,10 @@ private slots:
         QCOMPARE(anime->details().value(QStringLiteral("episodes")).toInt(), 22);
         videos.opened()->setSeason(4);
         QCOMPARE(anime->details().value(QStringLiteral("id")).toInt(), 110277);
+        // Which series has an entry, also one that is a later part of a season.
+        QCOMPARE(anime->seriesWith(110277), (QVariantMap{{QStringLiteral("series"), QStringLiteral("attackontitan")}, {QStringLiteral("season"), 4}}));
+        QCOMPARE(anime->seriesWith(104578).value(QStringLiteral("season")).toInt(), 3);
+        QVERIFY(anime->seriesWith(1).isEmpty());
 
         // The titles can be in another language, everywhere.
         finder.asked.clear();

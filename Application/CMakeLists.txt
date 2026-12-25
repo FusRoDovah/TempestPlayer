@@ -7,6 +7,8 @@ tempest_add_layer(tempest_application
     Controllers/AudioController.h
     Controllers/CastController.cpp
     Controllers/CastController.h
+    Controllers/RelatedController.cpp
+    Controllers/RelatedController.h
     Controllers/ChapterController.cpp
     Controllers/ChapterController.h
     Controllers/ExtensionController.cpp

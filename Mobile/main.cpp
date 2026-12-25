@@ -7,6 +7,7 @@
 #include "Controllers/AnimeController.h"
 #include "Controllers/AnimeSyncController.h"
 #include "Controllers/CastController.h"
+#include "Controllers/RelatedController.h"
 #include "Controllers/ExtensionController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -22,6 +23,7 @@
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoSurface.h"
 #include "OnlineCast.h"
+#include "OnlineRelated.h"
 #include "PhoneMedia.h"
 #include "PhoneScreen.h"
 #include "Services/MediaControlsLink.h"
@@ -152,6 +154,8 @@ int run(int argc, char *argv[])
     ExtensionController extensions(extensionHost, settings, &stremioAddons);
     OnlineCast castFinder(aniListClient, {.folder = data.filePath(QStringLiteral("anime"))});
     CastController cast(castFinder, settings, extensions);
+    OnlineRelated relatedFinder(aniListClient, data.filePath(QStringLiteral("anime")));
+    RelatedController related(relatedFinder, &extensions);
     StremioController stremio(stremioAddons);
     QObject::connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
     StreamedEpisodeKeeper streamedEpisodes(player);
@@ -237,6 +241,7 @@ int run(int argc, char *argv[])
         {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
         {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
         {QStringLiteral("cast"), QVariant::fromValue(&cast)},
+        {QStringLiteral("related"), QVariant::fromValue(&related)},
         {QStringLiteral("phone"), QVariant::fromValue(&screen)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
