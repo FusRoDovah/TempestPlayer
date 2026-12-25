@@ -1,11 +1,15 @@
 #include "AndroidKeyStore.h"
+#include "AndroidMediaControls.h"
 #include "AniList.h"
 #include "AniListAccount.h"
 #include "AniListClient.h"
+#include "ArtworkCache.h"
 #include "Controllers/AnimeController.h"
 #include "Controllers/AnimeSyncController.h"
 #include "Controllers/ExtensionController.h"
+#include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
+#include "Controllers/PlaylistController.h"
 #include "Controllers/StremioController.h"
 #include "Controllers/SubtitleStyleController.h"
 #include "Controllers/TrackController.h"
@@ -13,13 +17,19 @@
 #include "FileLogger.h"
 #include "JsonSettingsStore.h"
 #include "MangayomiExtensions.h"
+#include "MediaFiles.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoSurface.h"
+#include "PhoneMedia.h"
 #include "PhoneScreen.h"
+#include "Services/MediaControlsLink.h"
+#include "Services/QueueKeeper.h"
 #include "Services/StoreRunner.h"
 #include "Services/StreamedEpisodeKeeper.h"
+#include "Services/VideoProgressKeeper.h"
 #include "SqliteStore.h"
 #include "StremioAddons.h"
+#include "VideoProbe.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -70,6 +80,12 @@ QVariantList addSubtitleFonts(MpvPlaybackEngine &playback, const QDir &data)
     playback.setSubtitleFonts(folder.path());
     return choices;
 }
+
+/// Nothing is watched: the app looks again whenever it comes to the front.
+class NoFolderWatcher final : public IFolderWatcher {
+public:
+    void watch(const QStringList &) override {}
+};
 
 int run(int argc, char *argv[])
 {
@@ -147,19 +163,69 @@ int run(int argc, char *argv[])
     });
     QObject::connect(&videos, &VideoController::streamedRequested, &extensions, &ExtensionController::playNeighbour);
     QObject::connect(&player, &PlaybackController::mediaChanged, &extensions, [&] { extensions.setCurrent(player.source()); });
-    // Nobody sees the picture while another app is in front.
+
+    // The user's own music and videos.
+    const ArtworkCache artwork(data.filePath(QStringLiteral("artwork")));
+    MediaFiles mediaFiles(artwork);
+    VideoProbe videoProbe;
+    NoFolderWatcher folderWatcher;
+    LibraryController library({
+        .runner = stores,
+        .files = mediaFiles,
+        .watcher = folderWatcher,
+        .artworkUrl = [artwork](const QString &key) { return QUrl::fromLocalFile(artwork.pathFor(key)); },
+        .videos = &videoProbe,
+        .settings = &settings,
+    });
+    PlaylistController playlists(stores);
+    QueueKeeper queueKeeper(player, stores, settings);
+    const VideoProgressKeeper videoProgress(player, stores);
+    QObject::connect(&library, &LibraryController::playRequested, &player, &PlaybackController::playTracks);
+    QObject::connect(&library, &LibraryController::libraryChanged, &playlists, &PlaylistController::reload);
+    QObject::connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
+    QObject::connect(&library, &LibraryController::libraryChanged, &queueKeeper, &QueueKeeper::refresh);
+    QObject::connect(&playlists, &PlaylistController::playRequested, &player, &PlaybackController::playTracks);
+    QObject::connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
+    QObject::connect(&videoProgress, &VideoProgressKeeper::settled, &videos, &VideoController::reload);
+    PhoneMedia media;
+    const auto lookAtPhone = [&] {
+        const QString chosenKey = QStringLiteral("library.foldersChosen");
+        if ((media.music() || media.videos()) && !settings.value(chosenKey).toBool()) {
+            settings.setValue(chosenKey, true);
+            for (const QString &folder : media.usualFolders())
+                library.addFolder(QUrl::fromLocalFile(folder));
+        }
+        library.rescan();
+    };
+    QObject::connect(&media, &PhoneMedia::changed, &library, lookAtPhone);
+    lookAtPhone();
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, &library, [&](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive)
+            library.rescan();
+    });
+    AndroidMediaControls mediaControls;
+    const MediaControlsLink mediaControlsLink(player, mediaControls, [artwork](const QString &key) { return artwork.pathFor(key); });
+
+    // Nobody sees the picture while another app is in front. Music plays on.
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, &player, [&](Qt::ApplicationState state) {
         if (state == Qt::ApplicationSuspended) {
-            playback.pause();
+            if (player.trackId().isEmpty())
+                playback.pause();
             settings.save();
         }
     });
+
+    // Android ends the app without a word, often songs after it left the screen.
+    QObject::connect(player.queue(), &PlayQueue::currentIndexChanged, &app, [&] { settings.save(); });
 
     PhoneScreen screen;
     qmlRegisterType<MpvVideoSurface>("Tempest.Video", 1, 0, "VideoSurface");
     QQmlApplicationEngine engine;
     engine.setInitialProperties({
         {QStringLiteral("player"), QVariant::fromValue(&player)},
+        {QStringLiteral("library"), QVariant::fromValue(&library)},
+        {QStringLiteral("playlists"), QVariant::fromValue(&playlists)},
+        {QStringLiteral("media"), QVariant::fromValue(&media)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("subtitleStyle"), QVariant::fromValue(&subtitleStyle)},
         {QStringLiteral("videos"), QVariant::fromValue(&videos)},

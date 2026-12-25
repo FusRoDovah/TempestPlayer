@@ -62,6 +62,7 @@ qt_add_qml_module(tempest_presentation
         StatsPage.qml
         StremioPage.qml
         StatusBox.qml
+        SubtitleDialog.qml
         TabStrip.qml
         TagEditor.qml
         Theme.qml

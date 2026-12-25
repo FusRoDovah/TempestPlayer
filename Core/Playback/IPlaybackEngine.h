@@ -71,7 +71,7 @@ struct SubtitleStyle {
     bool bold = false;
     QString color = QStringLiteral("#FFFFFF");
     double opacity = 1;
-    double outline = 3; ///< Widths are in 720ths of the picture's height.
+    double outline = 3; ///< Widths go with the normal size of the text.
     QString outlineColor = QStringLiteral("#000000");
     double shadow = 0; ///< Has no effect together with a background.
     QString backgroundColor = QStringLiteral("#000000");

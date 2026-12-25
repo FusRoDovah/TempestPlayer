@@ -7,6 +7,8 @@ AbstractButton {
     property string title
     property string details
     property string cover
+    property real ratio: 1.5 ///< Height by width.
+    property string symbol: "movie" ///< Without a cover.
     implicitHeight: picture.height + 46
     opacity: enabled ? 1 : 0.5
     Accessible.name: title
@@ -14,13 +16,13 @@ AbstractButton {
         Rectangle {
             id: picture
             width: parent.width
-            height: width * 1.5
+            height: width * root.ratio
             radius: Style.radius
             color: Style.surface
             Text {
                 anchors.centerIn: parent
                 visible: image.status !== Image.Ready
-                text: "movie"
+                text: root.symbol
                 font { family: Style.icons; pixelSize: 36 }
                 color: Style.outline
             }
@@ -28,7 +30,7 @@ AbstractButton {
                 id: image
                 anchors.fill: parent
                 source: root.cover
-                sourceSize: Qt.size(300, 450)
+                sourceSize: Qt.size(300, 300 * root.ratio)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 // There may have been no connection. Tries again when it is shown again.

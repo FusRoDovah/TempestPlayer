@@ -257,16 +257,20 @@ void MpvPlaybackEngine::setSubtitleStyle(const SubtitleStyle &style)
     const QByteArray background = color(style.backgroundColor, style.backgroundOpacity);
     const QByteArray shadow = color(QStringLiteral("#000000"), style.opacity * 0.75);
 
+    // Newer versions have smaller text and thinner lines, one colour for box and
+    // shadow, and an option that says which. Older ones draw a box whenever
+    // its colour can be seen.
+    char *kind = mpv_get_property_string(m_mpv.get(), "sub-border-style");
+    const double normalSize = kind ? 38 : 55;
+    const double thickness = kind ? 0.55 : 1;
+
     setText("sub-font", style.font.isEmpty() ? QByteArrayLiteral("sans-serif") : style.font.toUtf8());
-    setText("sub-font-size", number(55 * style.size));
+    setText("sub-font-size", number(normalSize * style.size));
     setText("sub-bold", style.bold ? "yes" : "no");
     setText("sub-color", color(style.color, style.opacity));
     setText("sub-border-color", color(style.outlineColor, style.opacity));
-    setText("sub-border-size", number(style.outline));
-    setText("sub-shadow-offset", number(boxed ? 6 : style.shadow)); // Around the text in a box.
-    // Newer versions have one colour for box and shadow, and an option that
-    // says which. Older ones draw a box whenever its colour can be seen.
-    char *kind = mpv_get_property_string(m_mpv.get(), "sub-border-style");
+    setText("sub-border-size", number(thickness * style.outline));
+    setText("sub-shadow-offset", number(thickness * (boxed ? 6 : style.shadow))); // Around the text in a box.
     if (kind) {
         setText("sub-border-style", boxed ? "background-box" : "outline-and-shadow");
         setText("sub-back-color", boxed ? background : shadow);

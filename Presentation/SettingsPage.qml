@@ -17,6 +17,7 @@ Item {
     required property HomeShareController homeShare
     signal addFolderRequested()
     signal shortcutsRequested()
+    signal subtitleStyleRequested()
 
     /// Scrolls to the part about anime.
     function showAnime(): void {
@@ -239,6 +240,36 @@ Item {
                         font { family: Theme.body; pixelSize: 13 }
                         color: Theme.textMuted
                     }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: subtitles.implicitHeight + 2 * Theme.lg
+                radius: Theme.radiusLarge
+                color: Theme.surface
+                border.width: Theme.borderWidth
+                border.color: Theme.outlineVariant
+
+                ColumnLayout {
+                    id: subtitles
+                    x: Theme.lg; y: Theme.lg
+                    width: parent.width - 2 * Theme.lg
+                    spacing: Theme.md
+
+                    Text {
+                        text: qsTr("Subtitles")
+                        font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
+                        color: Theme.text
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Font, size, colors, outline, background and height. While a video plays, the button is also next to its subtitles.")
+                        font { family: Theme.body; pixelSize: 13 }
+                        color: Theme.textMuted
+                    }
+                    ActionButton { large: true; text: qsTr("How Subtitles Look..."); icon.name: "format_size"; onClicked: root.subtitleStyleRequested() }
                 }
             }
 

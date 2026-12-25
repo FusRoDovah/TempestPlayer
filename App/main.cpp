@@ -18,6 +18,7 @@
 #include "Controllers/StatsController.h"
 #include "Controllers/StreamController.h"
 #include "Controllers/StremioController.h"
+#include "Controllers/SubtitleStyleController.h"
 #include "Controllers/TrackController.h"
 #include "Controllers/VideoController.h"
 #include "Controllers/LookController.h"
@@ -67,6 +68,7 @@
 #include <QCommandLineParser>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -144,6 +146,13 @@ int main(int argc, char *argv[])
     PlaybackController player(playback, settings);
     AudioController audio(playback, settings);
     TrackController tracks(playback, player);
+    // The first is whatever mpv takes by itself.
+    QVariantList subtitleFonts{QVariantMap{{QStringLiteral("text"), QStringLiteral("Default")}, {QStringLiteral("value"), QString()}}};
+    for (const QString &family : QFontDatabase::families()) {
+        if (!QFontDatabase::isPrivateFamily(family) && QFontDatabase::isSmoothlyScalable(family))
+            subtitleFonts << QVariantMap{{QStringLiteral("text"), family}, {QStringLiteral("value"), family}};
+    }
+    SubtitleStyleController subtitleStyle(mpvEngine, settings, subtitleFonts);
     StreamController streams(playback, player);
     ChapterController chapters(playback, player);
     PictureController picture(playback, player, settings,
@@ -294,6 +303,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("artist"), QVariant::fromValue(&artist)},
                                  {QStringLiteral("audio"), QVariant::fromValue(&audio)},
                                  {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
+                                 {QStringLiteral("subtitleStyle"), QVariant::fromValue(&subtitleStyle)},
                                  {QStringLiteral("videos"), QVariant::fromValue(&videos)},
                                  {QStringLiteral("anime"), QVariant::fromValue(&anime)},
                                  {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},

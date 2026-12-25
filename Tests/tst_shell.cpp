@@ -100,6 +100,7 @@ private slots:
             void setActivity(const std::optional<PresenceActivity> &) override {}
             bool isConnected() const override { return false; }
         } noPresence;
+        SubtitleStyleController subtitleStyle(engine, settings, {QVariantMap{{QStringLiteral("text"), QStringLiteral("Default")}, {QStringLiteral("value"), QString()}}});
         PresenceController presence(player, noPresence, settings, [](bool) {});
         connect(&library, &LibraryController::libraryChanged, &videos, &VideoController::reload);
         connect(&playlists, &PlaylistController::enqueueRequested, &player, &PlaybackController::enqueue);
@@ -172,6 +173,7 @@ private slots:
              {QStringLiteral("artist"), QVariant::fromValue(&artist)},
              {QStringLiteral("audio"), QVariant::fromValue(&audio)},
              {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
+             {QStringLiteral("subtitleStyle"), QVariant::fromValue(&subtitleStyle)},
              {QStringLiteral("videos"), QVariant::fromValue(&videos)},
              {QStringLiteral("anime"), QVariant::fromValue(&anime)},
              {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
@@ -248,6 +250,17 @@ private slots:
         QTRY_COMPARE(player.queue()->count(), int(2 * library.trackIds().size()));
         history.reload();
         visitAll();
+
+        // The look of subtitles.
+        auto *subtitleDialog = shell->findChild<QObject *>(QStringLiteral("subtitleStyleDialog"));
+        QVERIFY(subtitleDialog);
+        QMetaObject::invokeMethod(subtitleDialog, "open");
+        QTRY_VERIFY(subtitleDialog->property("opened").toBool());
+        subtitleStyle.setProperty("backgroundOpacity", 0.5);
+        QCOMPARE(engine.subtitleStyle().backgroundOpacity, 0.5);
+        QTest::qWait(50);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QTRY_VERIFY(!subtitleDialog->property("visible").toBool());
 
         // Films and series, and Escape leads back from a series.
         services.runner.write(&videos, [&](IStore &store) {

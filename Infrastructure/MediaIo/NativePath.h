@@ -7,6 +7,7 @@
 
 namespace tempest {
 
+#ifdef Q_OS_WIN
 /// For Windows functions and TagLib: long paths need a prefix.
 inline std::wstring nativePath(const QString &path)
 {
@@ -18,5 +19,12 @@ inline std::wstring nativePath(const QString &path)
     }
     return native.toStdWString();
 }
+#else
+/// For TagLib.
+inline std::string nativePath(const QString &path)
+{
+    return path.toStdString();
+}
+#endif
 
 } // namespace tempest

@@ -1,4 +1,4 @@
-qt_add_executable(tempest_mobile main.cpp PhoneScreen.h)
+qt_add_executable(tempest_mobile main.cpp PhoneMedia.cpp PhoneMedia.h PhoneScreen.h)
 set_source_files_properties(Style.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(tempest_mobile
     URI Tempest.Mobile
@@ -14,8 +14,12 @@ qt_add_qml_module(tempest_mobile
         Field.qml
         HomePage.qml
         ItemPage.qml
+        LibraryPage.qml
         ListRow.qml
         Main.qml
+        MiniPlayer.qml
+        MusicPart.qml
+        NowPlaying.qml
         OptionsSheet.qml
         PageTitle.qml
         PlayerPage.qml
@@ -25,7 +29,10 @@ qt_add_qml_module(tempest_mobile
         Style.qml
         SubtitleSheet.qml
         Toggle.qml
+        TrackMenu.qml
+        TrackRow.qml
         ValueSlider.qml
+        VideoPart.qml
 )
 qt_add_resources(tempest_mobile fonts PREFIX /tempest BASE ../Presentation FILES
     ../Presentation/Fonts/MaterialSymbolsOutlined.ttf
@@ -48,6 +55,8 @@ target_link_libraries(tempest_mobile PRIVATE
     tempest_database
     tempest_extensions
     tempest_logging
+    tempest_media_controls_android
+    tempest_media_io
     tempest_platform_android
     tempest_settings
 )

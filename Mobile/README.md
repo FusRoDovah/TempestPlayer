@@ -8,6 +8,10 @@ The phone app shares Core, Application, the mpv backend and the extension hosts 
 
 Third-party parts are pinned: libmpv in `third_party/mpv/Android.cmake` (LGPL build), OpenSSL in `third_party/openssl`.
 
+## Music and own files
+
+*Library* lists the music and videos in the folders chosen there (Music, Movies and Download at first). Music plays on in the background, with controls in the notification area and on the lock screen; videos pause. `Infrastructure/Platform/Android` connects the player with Android: media session, audio focus, unplugged headphones and the service that keeps the app alive. Tags are read but not changed.
+
 ## Differences from Windows
 
 - Video is drawn through OpenGL (`MpvVideoSurface`), not Direct3D.

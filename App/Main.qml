@@ -13,6 +13,7 @@ Window {
     required property ArtistController artist
     required property AudioController audio
     required property TrackController tracks
+    required property SubtitleStyleController subtitleStyle
     required property VideoController videos
     required property AnimeController anime
     required property AnimeSyncController animeSync
@@ -51,6 +52,7 @@ Window {
         artist: window.artist
         audio: window.audio
         tracks: window.tracks
+        subtitleStyle: window.subtitleStyle
         videos: window.videos
         anime: window.anime
         animeSync: window.animeSync

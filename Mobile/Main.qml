@@ -3,19 +3,25 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Four pages with a bar to switch between them. A title and the player cover them.
+// Five pages with a bar to switch between them. A title and the player cover them.
 ApplicationWindow {
     id: window
     required property var player
     required property var tracks
     required property var subtitleStyle
     required property var videos
+    required property var library
+    required property var playlists
+    required property var media
     required property var extensions
     required property var stremio
     required property var animeSync
     required property var phone
     property bool playing: false
+    property bool nowPlaying: false
     property int page: 0
+    /// Music from the library, also after a restart.
+    readonly property bool hasMusic: !playing && player.trackId !== ""
     property string noticeText
     readonly property bool hasItem: extensions.item !== null && extensions.item !== undefined
 
@@ -42,9 +48,11 @@ ApplicationWindow {
             videos.cancelUpNext();
             player.stop();
             playing = false;
+        } else if (nowPlaying) {
+            nowPlaying = false;
         } else if (hasItem) {
             extensions.closeItem();
-        } else if (page === 2 && sources.goBack()) {
+        } else if (page === 2 && libraryPage.goBack() || page === 3 && sources.goBack()) {
             return true;
         } else if (page !== 0) {
             page = 0;
@@ -70,6 +78,8 @@ ApplicationWindow {
         function onPlayRequested() { window.playing = true; }
         function onNotice(text) { window.showNotice(text); }
     }
+    Connections { target: window.videos; function onOpenRequested() { window.nowPlaying = false; window.playing = true; } }
+    Connections { target: window.playlists; function onNotice(text) { window.showNotice(text); } }
     Connections { target: window.stremio; function onNotice(text) { window.showNotice(text); } }
     Connections { target: window.animeSync; function onNotice(text) { window.showNotice(text); } }
     Timer { id: notice; interval: 4000; onTriggered: window.noticeText = "" }
@@ -85,10 +95,12 @@ ApplicationWindow {
             Layout.leftMargin: Style.gap
             Layout.rightMargin: Style.gap
             HomePage { visible: window.page === 0; anchors.fill: parent; extensions: window.extensions; onBrowseRequested: window.page = 1 }
-            BrowsePage { visible: window.page === 1; anchors.fill: parent; extensions: window.extensions; onSourcesRequested: window.page = 2 }
-            SourcesPage { id: sources; visible: window.page === 2; anchors.fill: parent; extensions: window.extensions; stremio: window.stremio }
-            SettingsPage { visible: window.page === 3; anchors.fill: parent; videos: window.videos; animeSync: window.animeSync; extensions: window.extensions; onSubtitlesRequested: subtitleSheet.open() }
+            BrowsePage { visible: window.page === 1; anchors.fill: parent; extensions: window.extensions; onSourcesRequested: window.page = 3 }
+            LibraryPage { id: libraryPage; visible: window.page === 2; anchors.fill: parent; library: window.library; playlists: window.playlists; player: window.player; videos: window.videos; media: window.media }
+            SourcesPage { id: sources; visible: window.page === 3; anchors.fill: parent; extensions: window.extensions; stremio: window.stremio }
+            SettingsPage { visible: window.page === 4; anchors.fill: parent; videos: window.videos; animeSync: window.animeSync; extensions: window.extensions; onSubtitlesRequested: subtitleSheet.open() }
         }
+        MiniPlayer { visible: window.hasMusic && !Qt.inputMethod.visible; Layout.fillWidth: true; player: window.player; library: window.library; onClicked: window.nowPlaying = true }
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 64 + window.SafeArea.margins.bottom
@@ -99,13 +111,13 @@ ApplicationWindow {
                 height: 64
                 Repeater {
                     model: [{ text: qsTr("Home"), symbol: "home" }, { text: qsTr("Browse"), symbol: "travel_explore" },
-                            { text: qsTr("Sources"), symbol: "extension" }, { text: qsTr("Settings"), symbol: "settings" }]
+                            { text: qsTr("Library"), symbol: "library_music" }, { text: qsTr("Sources"), symbol: "extension" }, { text: qsTr("Settings"), symbol: "settings" }]
                     AbstractButton {
                         id: tab
                         required property int index
                         required property var modelData
                         readonly property color ink: window.page === index ? Style.accent : Style.textMuted
-                        width: parent.width / 4
+                        width: parent.width / 5
                         height: 64
                         Accessible.name: modelData.text
                         contentItem: Item {
@@ -120,6 +132,8 @@ ApplicationWindow {
     }
 
     ItemPage { visible: window.hasItem && !window.playing; anchors.fill: parent; extensions: window.extensions; onBackRequested: window.goBack() }
+
+    NowPlaying { visible: window.nowPlaying && window.hasMusic; anchors.fill: parent; player: window.player; library: window.library; playlists: window.playlists; onBackRequested: window.goBack() }
 
     // Always there, because the picture has to exist before a file is loaded.
     PlayerPage {

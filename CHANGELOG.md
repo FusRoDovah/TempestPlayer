@@ -2,6 +2,25 @@
 
 Older versions are described on the [Releases](https://github.com/FusRoDovah/TempestPlayer/releases) page.
 
+## 0.12.0
+
+### Android: your music and videos
+
+- **Music player:** the new *Library* tab shows the music on your phone by song, album, artist, playlist and genre, with search, favorites, shuffle, repeat and a queue that is still there next time.
+- **Playback in the background:** music plays on with the screen off, with controls in the notification area and on the lock screen. It pauses for calls and when you unplug your headphones.
+- **Your own videos:** they continue where you stopped.
+- The app asks before it reads your files, for music and videos separately. Nothing leaves the phone.
+- Not included: lyrics, the equalizer and editing tags.
+- This part has only been tested on an emulator so far. If your phone stops the music after a while, set the battery usage of TempestPlayer to "Unrestricted" in Android's settings.
+
+### Windows
+
+- **How subtitles look:** font, size, color, transparency, outline, shadow, background and height, with a live example. Open it in the settings or beside a playing video. Subtitles that bring their own look, as many for anime do, keep it unless you choose otherwise.
+
+### Install on Android
+
+Download `TempestPlayer-0.12.0-android.apk` on your phone and open it. It needs Android 9 or newer and a 64-bit ARM phone. It updates 0.11 and keeps your data.
+
 ## 0.11.1
 
 ### Changed

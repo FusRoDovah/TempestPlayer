@@ -22,6 +22,7 @@ Item {
     signal backRequested()
     signal fullscreenRequested(bool fullscreen)
     signal subtitlesRequested()
+    signal subtitleStyleRequested()
 
     readonly property bool controlsVisible: !fullscreen || embedded || !player.playing || awake.running || controlsHover.hovered
                                             || audioBox.popup.visible || subtitleBox.popup.visible
@@ -357,6 +358,11 @@ Item {
                     label: qsTr("Load a subtitle file")
                     icon.name: "upload_file"
                     onClicked: root.subtitlesRequested()
+                }
+                SquareButton {
+                    label: qsTr("How subtitles look")
+                    icon.name: "format_size"
+                    onClicked: root.subtitleStyleRequested()
                 }
                 DelayBox {
                     label: qsTr("Sub")

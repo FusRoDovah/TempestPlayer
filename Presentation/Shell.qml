@@ -13,6 +13,7 @@ Item {
     required property ArtistController artist
     required property AudioController audio
     required property TrackController tracks
+    required property SubtitleStyleController subtitleStyle
     required property VideoController videos
     required property AnimeController anime
     required property AnimeSyncController animeSync
@@ -30,7 +31,7 @@ Item {
     property url website
     readonly property bool embedded: website.toString() !== ""
     /// Something lies over the stage, which an embedded player would hide.
-    readonly property bool stageCovered: shortcutsDialog.visible || dropArea.containsDrag
+    readonly property bool stageCovered: shortcutsDialog.visible || subtitleStyleDialog.visible || dropArea.containsDrag
     property string pageBeforeVideo: "home"
     property bool fullscreen: false
     property string page: "home"
@@ -353,6 +354,7 @@ Item {
         homeShare: root.homeShare
         onAddFolderRequested: folderDialog.open()
         onShortcutsRequested: shortcutsDialog.open()
+        onSubtitleStyleRequested: subtitleStyleDialog.open()
     }
     NowPlayingPage {
         visible: root.page === "nowplaying"
@@ -388,6 +390,7 @@ Item {
         fullscreen: root.fullscreen
         website: root.website
         onSubtitlesRequested: subtitleDialog.open()
+        onSubtitleStyleRequested: subtitleStyleDialog.open()
         onBackRequested: root.page = root.pageBeforeVideo
         onFullscreenRequested: fullscreen => root.fullscreenRequested(fullscreen)
     }
@@ -415,6 +418,7 @@ Item {
 
     NameDialog { id: nameDialog }
     ConfirmDialog { id: confirmDialog }
+    SubtitleDialog { id: subtitleStyleDialog; objectName: "subtitleStyleDialog"; look: root.subtitleStyle }
     ShortcutsDialog { id: shortcutsDialog; shortcuts: shortcuts }
     TrackMenu {
         id: trackMenu

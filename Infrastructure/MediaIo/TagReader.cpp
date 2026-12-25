@@ -100,7 +100,7 @@ QByteArray frontCover(const TagLib::FileRef &file)
 
 std::optional<TrackMetadata> readTags(const QString &path)
 {
-    const std::wstring native = nativePath(path);
+    const auto native = nativePath(path);
     const TagLib::FileRef file(native.c_str());
     if (file.isNull() || !file.file()->isValid() || !file.audioProperties())
         return std::nullopt;
@@ -135,7 +135,7 @@ std::optional<TrackMetadata> readTags(const QString &path)
 
 QString readLyrics(const QString &path)
 {
-    const std::wstring native = nativePath(path);
+    const auto native = nativePath(path);
     const TagLib::FileRef file(native.c_str(), false);
     if (file.isNull() || !file.file()->isValid())
         return {};

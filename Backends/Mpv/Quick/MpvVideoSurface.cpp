@@ -102,7 +102,9 @@ MpvVideoSurface::MpvVideoSurface(QQuickItem *parent) : QQuickFramebufferObject(p
         // drops the video track, so it has to be chosen again.
         if (m_hadRenderer) {
             mpv_command_string(m_mpv.get(), "set vid auto");
-            mpv_command_string(m_mpv.get(), "seek 0 relative+exact"); // Draws, also while paused.
+            int64_t video = 0;
+            if (mpv_get_property(m_mpv.get(), "vid", MPV_FORMAT_INT64, &video) >= 0) // Not while music plays.
+                mpv_command_string(m_mpv.get(), "seek 0 relative+exact"); // Draws, also while paused.
         }
         m_hadRenderer = true;
     }, Qt::QueuedConnection);

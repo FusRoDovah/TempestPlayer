@@ -144,9 +144,9 @@ private slots:
         engine.setSubtitleStyle(style);
         QTRY_COMPARE(property("sub-pos").toDouble(), 75.0);
         QCOMPARE(property("sub-font"), QStringLiteral("ARIAL"));
-        QCOMPARE(property("sub-font-size").toDouble(), 82.5);
+        QCOMPARE(property("sub-font-size").toDouble(), 57.0);
         QCOMPARE(property("sub-color"), QStringLiteral("#80FFEB3B"));
-        QCOMPARE(property("sub-shadow-offset").toDouble(), 2.0);
+        QCOMPARE(property("sub-shadow-offset").toDouble(), 1.1);
         QCOMPARE(property("sub-border-style"), QStringLiteral("OUTLINE-AND-SHADOW"));
 
         style.backgroundColor = QStringLiteral("#102030");
