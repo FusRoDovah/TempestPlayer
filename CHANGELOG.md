@@ -2,6 +2,17 @@
 
 Older versions are described on the [Releases](https://github.com/FusRoDovah/TempestPlayer/releases) page.
 
+## 0.14.0
+
+For Windows and Android, wherever you browse shows and films online:
+
+- **Cast:** see who plays or voices whom, with pictures. For anime you can choose the language of the voices. It is the *Cast* tab beside the streams on Windows, and the *Cast* button on the phone. The data comes from AniList for anime and from TVmaze for other series; for other films there are only a few names. It is looked up only when you open it, and only the title or IMDb ID is sent.
+- **AniList only for anime:** films and series from Stremio addons that are no anime no longer show *AniList Status...* on Windows, and their episodes no longer count for AniList. Before, a series with actors could count as the anime of the same name. Chinese and Korean anime still count. Mangayomi extensions do not say what is anime, so nothing changes for their titles.
+
+### Install on Android
+
+Download `TempestPlayer-0.14.0-android.apk` on your phone and open it. It needs Android 9 or newer and a 64-bit ARM phone. It updates earlier versions and keeps your data.
+
 ## 0.13.0
 
 For Windows and Android, wherever you browse shows and anime online:

@@ -84,7 +84,9 @@ class ExtensionController : public QObject {
     Q_PROPERTY(bool loading READ isLoading NOTIFY resultsChanged)
     Q_PROPERTY(QString resultsError READ resultsError NOTIFY resultsChanged)
 
-    /// Null or {title, cover, description, genres, status, author, loading, error}.
+    /// Null or {title, cover, description, genres, status, author, imdb, isFilm,
+    /// mayBeAnime, loading, error}. The IMDb ID is empty if it is not known;
+    /// mayBeAnime is false only for what surely is no anime.
     Q_PROPERTY(QVariant item READ item NOTIFY itemChanged)
     /// A list of {title, details}.
     Q_PROPERTY(QVariantList episodes READ episodes NOTIFY itemChanged)
@@ -307,6 +309,7 @@ private:
         QList<Episode> episodes;
         int episode = -1;
         Stream stream;
+        bool mayBeAnime = true;
     };
     /// A title kept across plugins.
     struct Saved {

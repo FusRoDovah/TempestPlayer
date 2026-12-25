@@ -57,7 +57,7 @@ The *Anime* page can show which of your series are anime, with covers, descripti
 
 Only titles that are the same count as a match. If one is wrong or missing, open the series and choose *Wrong Anime?* or *Find Anime...*.
 
-The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. You can also set the status of any anime, such as *Watching* or *Planned*: use *Set a Status...* on the *Anime* page, or *AniList Status...* at a title in *Browse Online*. Episodes streamed from a plugin count as well once 90% was played, if the plugin numbers them and the title is known to AniList. If it is not, set its status at the title once, and the app remembers which anime you chose. The sign-in stays in Windows Credential Manager.
+The titles can be shown in English, also where the files use the Japanese ones. If you connect your AniList account in the settings, finished episodes are added to your list, and episodes that your list counts as watched are marked in the library. Progress is never taken back on either side. You can also set the status of any anime, such as *Watching* or *Planned*: use *Set a Status...* on the *Anime* page, or *AniList Status...* at a title in *Browse Online*, where films and series from Stremio addons that are no anime do not have it. Episodes streamed from a plugin count as well once 90% was played, if the plugin numbers them and the title is known to AniList. If it is not, set its status at the title once, and the app remembers which anime you chose. The sign-in stays in Windows Credential Manager.
 
 ### TempestTrack
 
@@ -108,6 +108,8 @@ No repository is included, and the ones you add are made by other people. Use on
 [Plugins/Mangayomi](Plugins/Mangayomi) has an example for public domain films from the Internet Archive. To try it, run `python -m http.server 8123 --bind 127.0.0.1` in that folder and add `http://127.0.0.1:8123/index.json`.
 
 When an episode ends, the next one starts after a countdown of five seconds, which you can cancel. This works for videos of the library and for episodes from extensions and addons, across seasons. For streamed episodes, TempestPlayer looks for the streams of the next episode and takes the one most like the last, such as the same addon, quality and release. *Previous video* and *Next video* under the picture do the same at any time, and the button *Play the next episode automatically* there switches the countdown off. If a stream breaks off before the last tenth of the episode, nothing follows.
+
+**Cast.** *Cast* beside the streams of a title shows who plays or voices whom, with pictures. For anime, also from China and Korea, characters and voice actors come from [AniList](https://anilist.co), with a choice of the language; for other series, the actors come from [TVmaze](https://www.tvmaze.com) (CC BY-SA); for other films there are only a few names, from Stremio's Cinemeta. It is looked up only when you open it, and only the title or IMDb ID is sent. Titles without an IMDb ID, as from extensions, are found by their exact name, so the title that was found is shown above the list.
 
 ## Stremio addons
 

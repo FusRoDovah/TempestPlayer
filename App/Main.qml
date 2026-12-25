@@ -25,6 +25,7 @@ Window {
     required property LyricsController lyrics
     required property ExtensionController extensions
     required property StremioController stremio
+    required property CastController cast
     required property PresenceController presence
     required property TagController tags
     required property YouTubeEngine youtube
@@ -64,6 +65,7 @@ Window {
         lyrics: window.lyrics
         extensions: window.extensions
         stremio: window.stremio
+        cast: window.cast
         presence: window.presence
         tags: window.tags
         website: window.youtube.website

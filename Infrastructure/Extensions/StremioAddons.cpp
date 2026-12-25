@@ -1,5 +1,7 @@
 #include "StremioAddons.h"
 
+#include "Anime/AnimeMatch.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -165,6 +167,7 @@ QJsonObject detailOf(const QJsonObject &meta, const QString &type, const QString
         episodes.append(QJsonObject{{QStringLiteral("name"), textOf(meta[u"name"]).isEmpty() ? StremioAddons::tr("Film") : textOf(meta[u"name"])},
                                     {QStringLiteral("url"), type + u'/' + (videoId.isEmpty() ? id : videoId)}});
     }
+    static const QRegularExpression imdb(QStringLiteral("^tt\\d+$"));
     QString description = textOf(meta[u"description"]);
     if (const QString when = textOf(meta[u"releaseInfo"]); !when.isEmpty())
         description = description.isEmpty() ? when : when + QStringLiteral(" · ") + description;
@@ -173,6 +176,9 @@ QJsonObject detailOf(const QJsonObject &meta, const QString &type, const QString
             {QStringLiteral("description"), description},
             {QStringLiteral("genre"), QJsonArray::fromStringList(genres)},
             {QStringLiteral("author"), directors.join(QStringLiteral(", "))},
+            {QStringLiteral("imdb"), imdb.match(id).hasMatch() ? id : QString()},
+            {QStringLiteral("isFilm"), type == u"movie"},
+            {QStringLiteral("mayBeAnime"), StremioAddons::mayBeAnime(id, genres, textOf(meta[u"country"]))},
             {QStringLiteral("episodes"), episodes}};
 }
 
@@ -272,6 +278,17 @@ void StremioAddons::fetchIndex(const QUrl &manifest, IndexDone done)
         const std::optional<ExtensionInfo> addon = readManifest(data, manifest, &problem);
         done(addon ? ExtensionIndex{{*addon}, 0} : ExtensionIndex{}, problem);
     });
+}
+
+bool StremioAddons::mayBeAnime(const QString &id, const QStringList &genres, const QString &country)
+{
+    // Others, such as "kitsu:", are of anime addons.
+    if (!id.startsWith(u"tt") && !id.startsWith(u"tmdb:"))
+        return true;
+    // In several languages, such as "Animación".
+    if (!genres.isEmpty() && std::ranges::none_of(genres, [](const QString &genre) { return genre.contains(u"anim", Qt::CaseInsensitive); }))
+        return false;
+    return country.isEmpty() || isAnimeCountry(country);
 }
 
 std::optional<ExtensionInfo> StremioAddons::readManifest(const QByteArray &json, const QUrl &address, QString *error)

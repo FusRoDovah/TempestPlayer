@@ -6,6 +6,7 @@
 #include "ArtworkCache.h"
 #include "Controllers/AnimeController.h"
 #include "Controllers/AnimeSyncController.h"
+#include "Controllers/CastController.h"
 #include "Controllers/ExtensionController.h"
 #include "Controllers/LibraryController.h"
 #include "Controllers/PlaybackController.h"
@@ -20,6 +21,7 @@
 #include "MediaFiles.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoSurface.h"
+#include "OnlineCast.h"
 #include "PhoneMedia.h"
 #include "PhoneScreen.h"
 #include "Services/MediaControlsLink.h"
@@ -148,6 +150,8 @@ int run(int argc, char *argv[])
     MangayomiExtensions extensionHost(data.filePath(QStringLiteral("extensions")));
     StremioAddons stremioAddons(data.filePath(QStringLiteral("stremio")));
     ExtensionController extensions(extensionHost, settings, &stremioAddons);
+    OnlineCast castFinder(aniListClient, {.folder = data.filePath(QStringLiteral("anime"))});
+    CastController cast(castFinder, settings, extensions);
     StremioController stremio(stremioAddons);
     QObject::connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
     StreamedEpisodeKeeper streamedEpisodes(player);
@@ -232,6 +236,7 @@ int run(int argc, char *argv[])
         {QStringLiteral("animeSync"), QVariant::fromValue(&animeSync)},
         {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
         {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
+        {QStringLiteral("cast"), QVariant::fromValue(&cast)},
         {QStringLiteral("phone"), QVariant::fromValue(&screen)},
     });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

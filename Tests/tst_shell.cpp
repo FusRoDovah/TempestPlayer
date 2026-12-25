@@ -1,6 +1,7 @@
 #include "Controllers/AnimeController.h"
 #include "Controllers/AnimeSyncController.h"
 #include "Controllers/AudioController.h"
+#include "Controllers/CastController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/PresenceController.h"
 #include "Controllers/ExtensionController.h"
@@ -93,6 +94,16 @@ private slots:
                                    "'behaviorHints': {'configurable': true}, 'description': 'Lists films.'}");
         addon(QStringLiteral("b"), "{'resources': [{'name': 'stream', 'types': ['movie'], 'idPrefixes': ['tt']}], 'types': ['movie']}");
         ExtensionController extensions(extensionHost, settings, &addonHost);
+        class FakeCast final : public ICastFinder {
+        public:
+            void find(const Query &, Done done) override
+            {
+                done(Cast{QStringLiteral("Film"), 1927, QStringLiteral("AniList"), QStringLiteral("https://a.example/"),
+                          {{QStringLiteral("Maria"), {}, true, true, {{QStringLiteral("A"), QStringLiteral("Japanese"), {}}, {QStringLiteral("B"), QStringLiteral("English"), {}}}}}});
+            }
+            void cancel() override {}
+        } castFinder;
+        CastController cast(castFinder, settings, extensions);
         StremioController stremio(addonHost);
         connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
         class NoPresence final : public IPresence {
@@ -184,6 +195,7 @@ private slots:
              {QStringLiteral("picture"), QVariant::fromValue(&picture)},
              {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
              {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
+             {QStringLiteral("cast"), QVariant::fromValue(&cast)},
              {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
              {QStringLiteral("presence"), QVariant::fromValue(&presence)},
              {QStringLiteral("tags"), QVariant::fromValue(&tags)}}));
@@ -438,6 +450,17 @@ private slots:
         extensions.openItem(0);
         extensionHost.flush();
         QCOMPARE(extensions.streams().size(), 1);
+        QTest::qWait(50);
+        // The cast is only looked up when it is wanted.
+        QCOMPARE(cast.state(), CastController::NotAsked);
+        auto *castTab = shell->findChild<QQuickItem *>(QStringLiteral("streamsOrCast"));
+        QVERIFY(castTab);
+        QMetaObject::invokeMethod(castTab, "selected", Q_ARG(QVariant, true));
+        QCOMPARE(cast.state(), CastController::Found);
+        auto *castPeople = shell->findChild<QQuickItem *>(QStringLiteral("castPeople"));
+        QVERIFY(castPeople);
+        QTRY_VERIFY(castPeople->isVisible());
+        QCOMPARE(castPeople->property("count").toInt(), 1);
         QTest::qWait(50);
         // Its status at AniList, also for what is not in the library.
         for (QObject *dialog : shell->findChildren<QObject *>(QStringLiteral("animeListDialog"))) {

@@ -32,6 +32,9 @@ target_compile_definitions(tst_lyrics PRIVATE TEMPEST_FIXTURES="${CMAKE_CURRENT_
 tempest_add_test(tst_anime
     LIBRARIES tempest_application tempest_anime tempest_database tempest_settings Qt6::Network
 )
+tempest_add_test(tst_cast
+    LIBRARIES tempest_application tempest_anime tempest_settings Qt6::Network
+)
 tempest_add_test(tst_animesync
     SOURCES Support/FakePlaybackEngine.cpp Support/FakePlaybackEngine.h
     LIBRARIES tempest_application tempest_anime tempest_database tempest_settings Qt6::Network

@@ -10,12 +10,16 @@ Item {
     id: root
 
     required property ExtensionController extensions
+    required property CastController cast
     required property AnimeController anime
     required property AnimeSyncController animeSync
     signal extensionsRequested()
     signal accountRequested()
 
     readonly property var item: extensions.item ?? null
+    /// Beside the episodes, instead of the streams.
+    property bool showsCast: false
+    onItemChanged: if (item === null) showsCast = false
     /// "browse" or "saved".
     property string view: "browse"
     readonly property bool hasSaved: extensions.watching.length > 0 || extensions.favorites.length > 0
@@ -246,6 +250,8 @@ Item {
                         onClicked: root.extensions.toggleFavorite()
                     }
                     ActionButton {
+                        objectName: "anilistStatus"
+                        visible: root.item?.loading === false && root.item.mayBeAnime
                         text: qsTr("AniList Status...")
                         icon.name: "playlist_add_check"
                         onClicked: listDialog.ask(root.item?.title ?? "")
@@ -303,7 +309,10 @@ Item {
                         text: modelData.title
                         details: modelData.details
                         current: root.extensions.episode === modelData.row
-                        onClicked: root.extensions.openEpisode(modelData.row)
+                        onClicked: {
+                            root.showsCast = false;
+                            root.extensions.openEpisode(modelData.row);
+                        }
                     }
                 }
             }
@@ -311,14 +320,26 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: Theme.sm
-                Text {
-                    text: qsTr("Streams")
-                    font { family: Theme.headline; pixelSize: 18; variableAxes: ({ "wght": 600 }) }
-                    color: Theme.text
+                TabStrip {
+                    objectName: "streamsOrCast"
+                    options: [{ value: false, text: qsTr("Streams") }, { value: true, text: qsTr("Cast") }]
+                    current: root.showsCast
+                    implicitHeight: 32
+                    onSelected: value => {
+                        root.showsCast = value;
+                        if (value)
+                            root.cast.load();
+                    }
+                }
+                CastList {
+                    visible: root.showsCast
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    cast: root.cast
                 }
                 Text {
                     Layout.fillWidth: true
-                    visible: text !== ""
+                    visible: text !== "" && !root.showsCast
                     text: root.extensions.streamsError !== "" ? root.extensions.streamsError
                         : root.extensions.streamsLoading ? qsTr("Looking for streams...")
                         : root.extensions.episode < 0 && episodeList.count > 0 ? qsTr("Choose an episode.") : ""
@@ -329,6 +350,7 @@ Item {
                 }
                 ListView {
                     id: streamList
+                    visible: !root.showsCast
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true

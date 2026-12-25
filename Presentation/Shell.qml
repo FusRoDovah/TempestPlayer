@@ -25,6 +25,7 @@ Item {
     required property LyricsController lyrics
     required property ExtensionController extensions
     required property StremioController stremio
+    required property CastController cast
     required property PresenceController presence
     required property TagController tags
     /// Set while a player from this website covers the stage.
@@ -327,6 +328,7 @@ Item {
         visible: root.page === "catalog"
         anchors.fill: pageArea
         extensions: root.extensions
+        cast: root.cast
         anime: root.anime
         animeSync: root.animeSync
         onExtensionsRequested: root.page = "plugins"

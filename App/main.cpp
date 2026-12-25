@@ -3,6 +3,7 @@
 #include "AniListClient.h"
 #include "Controllers/AnimeController.h"
 #include "Controllers/AnimeSyncController.h"
+#include "Controllers/CastController.h"
 #include "Controllers/AudioController.h"
 #include "Controllers/ChapterController.h"
 #include "Controllers/ExtensionController.h"
@@ -41,6 +42,7 @@
 #include "TagWriter.h"
 #include "MpvPlaybackEngine.h"
 #include "MpvVideoItem.h"
+#include "OnlineCast.h"
 #include "Services/DisplayKeeper.h"
 #include "Services/HistoryRecorder.h"
 #include "Services/MediaControlsLink.h"
@@ -247,6 +249,8 @@ int main(int argc, char *argv[])
     MangayomiExtensions extensionHost(localData.filePath(QStringLiteral("extensions")));
     StremioAddons stremioAddons(localData.filePath(QStringLiteral("stremio")));
     ExtensionController extensions(extensionHost, settings, &stremioAddons);
+    OnlineCast castFinder(aniListClient, {.folder = localData.filePath(QStringLiteral("anime"))});
+    CastController cast(castFinder, settings, extensions);
     StremioController stremio(stremioAddons);
     QObject::connect(&stremio, &StremioController::addonsChanged, &extensions, &ExtensionController::addonsChanged);
     StreamedEpisodeKeeper streamedEpisodes(player);
@@ -315,6 +319,7 @@ int main(int argc, char *argv[])
                                  {QStringLiteral("lyrics"), QVariant::fromValue(&lyrics)},
                                  {QStringLiteral("extensions"), QVariant::fromValue(&extensions)},
                                  {QStringLiteral("stremio"), QVariant::fromValue(&stremio)},
+                                 {QStringLiteral("cast"), QVariant::fromValue(&cast)},
                                  {QStringLiteral("presence"), QVariant::fromValue(&presence)},
                                  {QStringLiteral("tags"), QVariant::fromValue(&tags)},
                                  {QStringLiteral("youtube"), QVariant::fromValue(&youtube)},

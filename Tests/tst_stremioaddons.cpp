@@ -177,9 +177,13 @@ private slots:
         QCOMPARE(show[u"episodes"][0][u"url"].toString(), QStringLiteral("series/tt9:1:1"));
         QVERIFY(show[u"episodes"][1][u"dateUpload"].toString().toLongLong() > 0);
         QCOMPARE(show[u"genre"].toArray().first().toString(), QStringLiteral("Drama"));
+        QCOMPARE(show[u"imdb"].toString(), QStringLiteral("tt9"));
+        QVERIFY(!show[u"isFilm"].toBool(true));
+        QVERIFY(!show[u"mayBeAnime"].toBool(true)); // A drama.
         // A film is its only episode.
         auto [film, filmError] = call(addons, id, QStringLiteral("getDetail"), {QStringLiteral("movie/tt1")});
         QCOMPARE(film[u"episodes"].toArray().size(), 1);
+        QVERIFY(film[u"isFilm"].toBool());
         QCOMPARE(film[u"episodes"][0][u"url"].toString(), QStringLiteral("movie/tt1"));
         // One no addon has details of shows what its catalog said.
         auto [listed, listedError] = call(addons, id, QStringLiteral("getDetail"), {QStringLiteral("movie/tt2")});
@@ -230,8 +234,33 @@ private slots:
         // Not an IMDb title: what the catalog said, but no episodes to pretend.
         auto [anime, animeError] = call(addons, id, QStringLiteral("getDetail"), {QStringLiteral("series/kitsu:5")});
         QCOMPARE(anime[u"name"].toString(), QStringLiteral("Anime"));
+        QCOMPARE(anime[u"imdb"].toString(), QString());
         QVERIFY(anime[u"episodes"].toArray().isEmpty());
         QVERIFY(!animeError.isEmpty());
+    }
+
+    void tellsWhatIsNoAnime()
+    {
+        // As Cinemeta answered in December 2026.
+        const auto may = [](const char *id, const QStringList &genres, const char *country) {
+            return StremioAddons::mayBeAnime(QString::fromLatin1(id), genres, QString::fromLatin1(country));
+        };
+        const QString animation = QStringLiteral("Animation");
+        QVERIFY(!may("tt0412142", {QStringLiteral("Drama")}, "United States")); // House
+        QVERIFY(!may("tt4154796", {QStringLiteral("Action"), QStringLiteral("Sci-Fi")}, "United States"));
+        QVERIFY(!may("tt11737520", {QStringLiteral("Action")}, "United Kingdom, United States, South Africa, Japan")); // One Piece with actors
+        QVERIFY(!may("tt2861424", {animation}, "United States")); // Rick and Morty
+        QVERIFY(!may("tt0417299", {animation}, "United States, South Korea")); // Avatar
+        QVERIFY(may("tt0388629", {animation}, "Japan"));
+        QVERIFY(may("tt21209876", {animation}, "Japan, South Korea"));
+        QVERIFY(may("tt14976292", {animation}, "Japan, China")); // Link Click
+        QVERIFY(may("tt8948436", {animation}, "China")); // Soul Land
+        QVERIFY(may("tt22297722", {animation}, "South Korea")); // Lookism
+        QVERIFY(!may("tt10732794", {QStringLiteral("Action")}, "China")); // The King's Avatar with actors
+        // Kept when in doubt.
+        QVERIFY(may("tt1", {}, ""));
+        QVERIFY(may("tt1", {QStringLiteral("Animaci\u00f3n")}, ""));
+        QVERIFY(may("kitsu:5", {QStringLiteral("Drama")}, ""));
     }
 
     void browsesThroughTheExtensionPages()
@@ -252,6 +281,10 @@ private slots:
         controller.openEpisode(0);
         QTRY_VERIFY(!controller.areStreamsLoading());
         QCOMPARE(controller.streams().size(), 1); // The torrent is left out.
+        bool mayBeAnime = true;
+        connect(&controller, &ExtensionController::playRequested, this, [&](const StreamRequest &stream) { mayBeAnime = stream.episode.mayBeAnime; });
+        controller.play(0);
+        QVERIFY(!mayBeAnime);
         controller.toggleFavorite();
         QCOMPARE(controller.favorites().size(), 1);
         QVERIFY(controller.favorites().at(0).toMap().value(QStringLiteral("available")).toBool());

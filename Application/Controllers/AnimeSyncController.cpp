@@ -220,7 +220,7 @@ IAnimeAccount::Change AnimeSyncController::progressChange(int watched, int episo
 
 void AnimeSyncController::addStreamed(const StreamedEpisode &episode)
 {
-    if (!m_account.isSignedIn() || episode.series.isEmpty())
+    if (!m_account.isSignedIn() || episode.series.isEmpty() || !episode.mayBeAnime)
         return;
     m_anime.identify(episode, [this, episode, session = m_session](const std::optional<AnimeController::Identified> &found) {
         if (session != m_session)

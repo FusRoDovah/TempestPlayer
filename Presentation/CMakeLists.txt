@@ -13,6 +13,7 @@ qt_add_qml_module(tempest_presentation
         ArtistText.qml
         CardList.qml
         CardRow.qml
+        CastList.qml
         CatalogPage.qml
         ConfirmDialog.qml
         CoverArt.qml

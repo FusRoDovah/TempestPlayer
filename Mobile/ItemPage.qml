@@ -7,6 +7,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     required property var extensions
+    required property var cast
     readonly property var item: extensions.item ?? null
     readonly property bool isSeries: extensions.episodes.length > 1
     property bool showAll: false
@@ -93,11 +94,16 @@ Rectangle {
                             maximumLineCount: 3
                             elide: Text.ElideRight
                         }
-                        BigButton {
-                            visible: root.extensions.favoritesOn
-                            text: root.extensions.favorite ? qsTr("In Favorites") : qsTr("Favorite")
-                            symbol: root.extensions.favorite ? "check" : "favorite"
-                            onClicked: root.extensions.toggleFavorite()
+                        Flow {
+                            width: parent.width
+                            spacing: 8
+                            BigButton {
+                                visible: root.extensions.favoritesOn
+                                text: root.extensions.favorite ? qsTr("In Favorites") : qsTr("Favorite")
+                                symbol: root.extensions.favorite ? "check" : "favorite"
+                                onClicked: root.extensions.toggleFavorite()
+                            }
+                            BigButton { symbol: "groups"; text: qsTr("Cast"); onClicked: castSheet.open() }
                         }
                     }
                 }
@@ -148,6 +154,7 @@ Rectangle {
         title: root.extensions.episodes[root.extensions.episode]?.title ?? ""
         StreamList {}
     }
+    CastSheet { id: castSheet; cast: root.cast }
     Connections {
         target: root.extensions
         // Going on with a series chooses the episode by itself.

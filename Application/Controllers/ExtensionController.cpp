@@ -751,6 +751,8 @@ void ExtensionController::openLink(const CatalogItem &chosen)
             {QStringLiteral("genres"), genres},
             {QStringLiteral("status"), statusText(result[u"status"])},
             {QStringLiteral("author"), textOf(result[u"author"])},
+            {QStringLiteral("imdb"), textOf(result[u"imdb"])},
+            {QStringLiteral("mayBeAnime"), result[u"mayBeAnime"].toBool(true)},
             {QStringLiteral("loading"), false},
             {QStringLiteral("error"), error},
         };
@@ -766,6 +768,8 @@ void ExtensionController::openLink(const CatalogItem &chosen)
         }
         if (isListedNewestFirst(m_episodes))
             std::ranges::reverse(m_episodes);
+        // Extensions do not tell films apart, addons do.
+        m_item->insert(QStringLiteral("isFilm"), result[u"isFilm"].toBool(m_episodes.size() == 1 && m_episodes.constFirst().season == 0));
         m_season = seasonToShow();
         emit shownChanged();
         emit itemChanged();
@@ -1005,7 +1009,8 @@ void ExtensionController::play(int stream)
            .cover = m_item->value(QStringLiteral("cover")).toString(),
            .episodes = m_episodes,
            .episode = m_episode,
-           .stream = m_streams.at(stream)});
+           .stream = m_streams.at(stream),
+           .mayBeAnime = m_item->value(QStringLiteral("mayBeAnime")).toBool()});
 }
 
 void ExtensionController::start(const Playing &playing)
@@ -1017,7 +1022,7 @@ void ExtensionController::start(const Playing &playing)
     EpisodeLabel label = readEpisodeLabel(episode.title);
     if (m_playing.episodes.size() == 1 && label.number == 0)
         label.number = 1; // A film, or the first of a new series.
-    request.episode = {.series = m_playing.title, .season = label.season, .number = label.number};
+    request.episode = {.series = m_playing.title, .season = label.season, .number = label.number, .mayBeAnime = m_playing.mayBeAnime};
     for (const Episode &each : std::as_const(m_playing.episodes)) {
         if (const EpisodeLabel other = readEpisodeLabel(each.title); other.season == label.season)
             request.episode.last = std::max(request.episode.last, other.number);

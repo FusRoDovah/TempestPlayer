@@ -276,6 +276,11 @@ private slots:
         QCOMPARE(add("Show", 0, 0, 3), QString());
         QCOMPARE(add("Odd Name", 0, 4, 12), QString());
         QCOMPARE(notices.size(), 3);
+        // What surely is no anime is not asked about, also with the name of one.
+        sync.addStreamed({.series = QStringLiteral("Show"), .number = 3, .last = 3, .mayBeAnime = false});
+        QTest::qWait(700);
+        QVERIFY(account.saved.isEmpty());
+        QCOMPARE(notices.size(), 3);
         anime.rememberStreamed(QStringLiteral("Odd Name (Dub)"), 8, 12);
         QCOMPARE(add("Odd Name", 0, 4, 12), QStringLiteral("8:0:4"));
         account.broken = true;

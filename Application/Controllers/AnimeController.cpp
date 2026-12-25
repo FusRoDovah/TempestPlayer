@@ -325,6 +325,8 @@ void AnimeController::identify(const StreamedEpisode &episode, std::function<voi
 {
     if (!m_online)
         return;
+    if (!episode.mayBeAnime)
+        return done(std::nullopt); // Another "One Piece", with actors.
     m_jobs.insert(m_isBusy ? 1 : 0, {.kind = Job::Title,
                                      .query = {.title = withoutDubNote(episode.series).simplified()},
                                      .done = [this, episode, done = std::move(done)](const QList<AnimeEntry> &entries) {

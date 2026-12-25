@@ -13,6 +13,7 @@ struct StreamedEpisode {
     int season = 0; ///< 0 if not stated.
     int number = 0; ///< 0 if not known.
     int last = 0;   ///< The highest number in the list of that season.
+    bool mayBeAnime = true; ///< False only if it surely is none.
     bool operator==(const StreamedEpisode &) const = default;
 };
 

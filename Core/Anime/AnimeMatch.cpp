@@ -145,6 +145,14 @@ std::optional<AnimeMatch> bestOf(const QList<Candidate> &candidates, const QList
 
 } // namespace
 
+bool isAnimeCountry(const QString &countries)
+{
+    if (countries.contains(u"Japan") || countries.contains(u"China"))
+        return true;
+    // The first is the main one: much western animation is drawn in Korea.
+    return countries.startsWith(u"South Korea") || countries.startsWith(u"Taiwan") || countries.startsWith(u"Hong Kong");
+}
+
 QString withoutSeason(const QString &title)
 {
     static const QRegularExpression end(

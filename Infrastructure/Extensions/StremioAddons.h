@@ -47,6 +47,8 @@ public:
     QJsonObject options(const QString &) const override { return {}; }
     void setOption(const QString &, const QString &, const QJsonValue &) override {}
 
+    /// False only if a title surely is no anime.
+    static bool mayBeAnime(const QString &id, const QStringList &genres, const QString &country);
     /// The addon a manifest describes, or an error.
     static std::optional<ExtensionInfo> readManifest(const QByteArray &json, const QUrl &address, QString *error = nullptr);
     /// Whether an addon answers for this resource, such as "stream", for this

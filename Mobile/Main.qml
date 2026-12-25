@@ -15,6 +15,7 @@ ApplicationWindow {
     required property var media
     required property var extensions
     required property var stremio
+    required property var cast
     required property var animeSync
     required property var phone
     property bool playing: false
@@ -131,7 +132,7 @@ ApplicationWindow {
         }
     }
 
-    ItemPage { visible: window.hasItem && !window.playing; anchors.fill: parent; extensions: window.extensions; onBackRequested: window.goBack() }
+    ItemPage { visible: window.hasItem && !window.playing; anchors.fill: parent; extensions: window.extensions; cast: window.cast; onBackRequested: window.goBack() }
 
     NowPlaying { visible: window.nowPlaying && window.hasMusic; anchors.fill: parent; player: window.player; library: window.library; playlists: window.playlists; onBackRequested: window.goBack() }
 

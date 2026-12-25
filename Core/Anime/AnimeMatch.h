@@ -44,6 +44,9 @@ struct AnimeMatch {
 /// The last episode tells remakes apart.
 std::optional<AnimeMatch> matchAnime(const QString &title, int season, int lastEpisode, const QList<AnimeEntry> &entries);
 
+/// Whether AniList would list animation from there, such as "China, Japan".
+bool isAnimeCountry(const QString &countries);
+
 /// "Name" for "Name Season 2" and "Name 2nd Season Part 2".
 QString withoutSeason(const QString &title);
 
